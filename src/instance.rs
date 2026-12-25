@@ -78,7 +78,8 @@ pub fn resolve_remote(
             if reply_to_open(running_version, sender_version) == OpenReply::Quit {
                 RemoteAction::Exit { handover: true }
             } else {
-                RemoteAction::Pick
+                // A second Open brings the running instance's settings window forward.
+                RemoteAction::Settings
             }
         }
         Remote::Pick => RemoteAction::Pick,
@@ -244,8 +245,8 @@ mod tests {
             resolve_remote(Remote::Open, older, newer),
             RemoteAction::Exit { handover: true }
         );
-        assert_eq!(resolve_remote(Remote::Open, newer, older), RemoteAction::Pick);
-        assert_eq!(resolve_remote(Remote::Open, older, older), RemoteAction::Pick);
+        assert_eq!(resolve_remote(Remote::Open, newer, older), RemoteAction::Settings);
+        assert_eq!(resolve_remote(Remote::Open, older, older), RemoteAction::Settings);
         assert_eq!(resolve_remote(Remote::Pick, older, older), RemoteAction::Pick);
         assert_eq!(
             resolve_remote(Remote::Settings, older, newer),

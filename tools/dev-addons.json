@@ -17,8 +17,8 @@
                        "files":  {
                                      "x64":  {
                                                  "url":  "https://github.com/MrNizzy/mrpicker/releases/download/v0.1.0/mrpicker-0.1.0-x64.zip",
-                                                 "sha256":  "b8053bfb2d1891d7e8386ca70e39d4c23cfb357b8026cd1a27c5183df5d16ce2",
-                                                 "size":  508244
+                                                 "sha256":  "2d6658987bf2f5f850e946a138f96673b02f795eb62ce50eda8965381b89cc80",
+                                                 "size":  508205
                                              }
                                  }
                    }

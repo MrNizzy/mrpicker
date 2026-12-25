@@ -34,7 +34,7 @@ Pick any pixel on screen with a global hotkey (Ctrl+Alt+C by default) and copy i
 ## Usage
 
 ```text
-Press Ctrl+Alt+C (or left-click the tray icon, or choose Pick color in the tray menu) to open the magnifier overlay, then left-click to copy the sampled colour. Press Esc or right-click to cancel. Open Settings from the tray menu to change the hotkey, default format, history, autostart and language. CLI: --pick, --settings, --resident, --quit, --uninstall, --theme <system|light|dark|black>, --lang <code>.
+Open mrpicker from the add-ons page (or double-click mrpicker.exe) to open its Settings window. Press Ctrl+Alt+C (or left-click the tray icon, or choose Pick color in the tray menu) to open the magnifier overlay, then left-click to copy the sampled colour. Press Esc or right-click to cancel. Open Settings from the tray menu to change the hotkey, default format, history, autostart and language. CLI: --pick, --settings, --resident, --quit, --uninstall, --theme <system|light|dark|black>, --lang <code>.
 ```
 
 ## Behaviour notes (for reviewers)

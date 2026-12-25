@@ -100,3 +100,7 @@ hotkey Ctrl+Alt+C, autostart opt-in, language System/English/Español). Final ch
 69e80ee8d93e21cd8b147cffd49c0c2d67f21f0afbba4472a209906b58c41176, exe 1074688 bytes).
 Pending external steps (user): create remote repo, push, tag v0.1.0, open PR to addons.json. Arm64 build only
 on CI; tray icon uses the system default; optional parity items (custom formats, colour names) not implemented.
+
+L11 (user bug report + fix): "Le di click pero no abrió nada, solo salio un log en la consola, continua".
+Reproduced: a bare start ran resident with tray only (no visible window) and the release binary was a console-subsystem exe.
+Fixed: release builds use `windows_subsystem = "windows"`; a bare start / add-ons Open opens the settings window (first launch and takeover) and a second Open brings the running instance's settings forward; README/listing updated. Verified visually (settings window opens on bare start) and tests 127 pass.

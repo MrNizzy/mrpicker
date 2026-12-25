@@ -147,9 +147,11 @@ flags are present, the strongest wins in this order:
 - `--lang <code>` — fallback language code; only English and Spanish strings
   are embedded, with English fallback for missing/unknown languages.
 
-A bare start is **Open**: it signals a running instance (a newer version asks
-an older instance to quit and takes over; an older launch never evicts a newer
-one), or starts resident when none is running.
+A bare start is **Open**: it opens the settings window (with a running
+instance, it brings that instance's settings forward; a newer version asks an
+older instance to quit and takes over; an older launch never evicts a newer
+one), or starts resident with the settings window open when none is running.
+`--resident` (used by autostart) is the windowless tray+hotkey mode.
 
 Layout detection uses the executable path and `installed.json`:
 

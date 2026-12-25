@@ -1,4 +1,7 @@
 // mrpicker: lean Win32 tray + hotkey + non-activating pick overlay.
+// Release builds are GUI-subsystem apps: no console window appears when
+// mrpicker is launched from rustyfiles or double-clicked.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![allow(dead_code)]
 
 mod args;
@@ -157,7 +160,7 @@ fn run_open(
                     if !instance::wait_for_host_gone(instance::SHUTDOWN_WAIT_MS) {
                         eprintln!("mrpicker: previous instance did not exit within 3 s");
                     }
-                    return run_resident(config.clone(), look.clone(), lang, false);
+                    return run_resident(config.clone(), look.clone(), lang, true);
                 }
             },
             instance::SendOutcome::NoInstance => {}
@@ -167,7 +170,9 @@ fn run_open(
             }
         }
     }
-    run_resident(config.clone(), look.clone(), lang, false)
+    // Open (a bare start or the add-ons page Open button) shows the settings
+    // window instead of staying quietly in the tray.
+    run_resident(config.clone(), look.clone(), lang, true)
 }
 
 fn run_resident_command(
