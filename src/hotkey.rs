@@ -76,6 +76,10 @@ pub fn default_hotkey() -> Hotkey {
     Hotkey::new(MOD_CONTROL | MOD_ALT, b'C' as u32)
 }
 
+pub fn parse_hotkey_or_default(spec: &str) -> Hotkey {
+    parse_hotkey(spec).unwrap_or_else(|_| default_hotkey())
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HotkeyParseError {
     Empty,
@@ -267,6 +271,18 @@ mod tests {
         assert_eq!(hotkey.modifiers, MOD_CONTROL | MOD_ALT);
         assert_eq!(hotkey.vk, b'C' as u32);
         assert_eq!(hotkey.format(), "Ctrl+Alt+C");
+    }
+
+    #[test]
+    fn configured_hotkey_parses_custom_value_and_invalid_falls_back_to_default() {
+        assert_eq!(
+            parse_hotkey_or_default("Ctrl+Shift+H"),
+            Hotkey::new(MOD_CONTROL | MOD_SHIFT, b'H' as u32)
+        );
+        assert_eq!(parse_hotkey_or_default("Alt+F9"), Hotkey::new(MOD_ALT, 0x70 + 8));
+        assert_eq!(parse_hotkey_or_default(""), default_hotkey());
+        assert_eq!(parse_hotkey_or_default("Ctrl+Alt"), default_hotkey());
+        assert_eq!(parse_hotkey_or_default("no-such-key"), default_hotkey());
     }
 
     #[test]

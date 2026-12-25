@@ -1,9 +1,11 @@
-//! Hidden message-only window that owns the tray icon and global hotkey.
+//! Hidden message-only window that owns the tray icon, global hotkey and IPC.
 
 use std::fmt;
 
+pub const HOST_WINDOW_CLASS: &str = "MrPickerHost";
 pub const WM_APP_TRAY: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 1;
 pub const WM_APP_DO_PICK: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 2;
+pub const WM_APP_REMOTE: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 3;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostError {
@@ -22,9 +24,18 @@ impl std::error::Error for HostError {}
 pub use platform::{HostState, create_host_window, destroy_host_window};
 
 #[cfg(windows)]
+pub fn host_class_wide() -> Vec<u16> {
+    HOST_WINDOW_CLASS
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect()
+}
+
+#[cfg(windows)]
 mod platform {
-    use super::{HostError, WM_APP_DO_PICK, WM_APP_TRAY};
+    use super::{HostError, WM_APP_DO_PICK, WM_APP_REMOTE, WM_APP_TRAY};
     use crate::hotkey::HotkeyRegistration;
+    use crate::instance::{RemoteAction, current_packed_version, decode_remote_command, resolve_remote};
     use crate::overlay;
     use crate::tray::{TrayClick, TrayCommand, TrayIcon};
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
@@ -34,7 +45,7 @@ mod platform {
         PostQuitMessage, RegisterClassExW, SetWindowLongPtrW, WINDOW_EX_STYLE, WINDOW_STYLE,
         WM_DESTROY, WM_HOTKEY, WNDCLASSEXW, GWLP_USERDATA,
     };
-    use windows::core::w;
+    use windows::core::{PCWSTR, w};
 
     #[derive(Default)]
     pub struct HostState {
@@ -98,6 +109,30 @@ mod platform {
                 }
                 return LRESULT(0);
             }
+            WM_APP_REMOTE => {
+                let code = wparam.0 as u32;
+                let sender_version = lparam.0 as u32;
+                let Some(command) = decode_remote_command(code) else {
+                    return LRESULT(0);
+                };
+                let action = resolve_remote(command, current_packed_version(), sender_version);
+                match action {
+                    RemoteAction::Exit { .. } => unsafe {
+                        PostQuitMessage(0);
+                    },
+                    RemoteAction::Pick => {
+                        if overlay::is_active() {
+                            overlay::request_cancel();
+                        } else {
+                            post_pick(hwnd);
+                        }
+                    }
+                    RemoteAction::Settings => {
+                        eprintln!("mrpicker: settings window is not available yet");
+                    }
+                }
+                return LRESULT(action.reply_code());
+            }
             WM_DESTROY => {
                 unsafe {
                     PostQuitMessage(0);
@@ -113,20 +148,22 @@ mod platform {
         let hinstance = unsafe { GetModuleHandleW(None) }.map_err(|error| HostError {
             code: error.code().0 as u32,
         })?;
-        let class = WNDCLASSEXW {
+        let class_wide = super::host_class_wide();
+        let class = PCWSTR(class_wide.as_ptr());
+        let window_class = WNDCLASSEXW {
             cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
             lpfnWndProc: Some(host_wndproc),
             hInstance: hinstance.into(),
-            lpszClassName: w!("MrPickerHostWindow"),
+            lpszClassName: class,
             ..Default::default()
         };
         unsafe {
-            let _ = RegisterClassExW(&class);
+            let _ = RegisterClassExW(&window_class);
         }
         unsafe {
             CreateWindowExW(
                 WINDOW_EX_STYLE(0),
-                w!("MrPickerHostWindow"),
+                class,
                 w!("mrpicker"),
                 WINDOW_STYLE(0),
                 0,

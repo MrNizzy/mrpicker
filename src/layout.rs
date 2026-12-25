@@ -20,6 +20,10 @@ pub enum Layout {
 }
 
 impl Layout {
+    pub fn detect(exe_path: &Path) -> Layout {
+        detect_layout(exe_path)
+    }
+
     pub fn run_target(&self) -> Option<PathBuf> {
         match self {
             Layout::Addon { root, .. } | Layout::Launcher { root, .. } => {
