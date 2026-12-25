@@ -17,17 +17,19 @@ pub const GRID_TOP: i32 = PANEL_PAD;
 pub const SWATCH_SIZE: i32 = 28;
 pub const SWATCH_GAP: i32 = 8;
 pub const SWATCH_TOP: i32 = GRID_TOP + GRID_PX + SWATCH_GAP;
-pub const PANEL_W: i32 = GRID_PX + PANEL_PAD * 2;
+pub const PANEL_W: i32 = 220;
 pub const PANEL_H: i32 = SWATCH_TOP + SWATCH_SIZE + PANEL_PAD;
 pub const TEXT_LEFT: i32 = PANEL_PAD + SWATCH_SIZE + SWATCH_GAP;
 pub const LOUPE_GAP: i32 = 16;
 pub const DIM_PERCENT: u32 = 55;
 pub const FRAME_INTERVAL_MS: u32 = 16;
 pub const TIMER_ID: usize = 1;
+pub const CONFIRMATION_MS: u32 = 600;
+pub const CONFIRM_TIMER_ID: usize = 2;
 
 const _: () = {
     assert!(GRID_LEFT >= 0 && GRID_TOP >= 0);
-    assert!(GRID_LEFT + GRID_PX == PANEL_W - PANEL_PAD);
+    assert!(GRID_LEFT + GRID_PX <= PANEL_W - PANEL_PAD);
     assert!(SWATCH_TOP > GRID_TOP + GRID_PX);
     assert!(TEXT_LEFT > PANEL_PAD + SWATCH_SIZE);
     assert!(SWATCH_TOP + SWATCH_SIZE + PANEL_PAD == PANEL_H);
@@ -338,15 +340,16 @@ pub use platform::pick_once;
 #[cfg(windows)]
 mod platform {
     use super::{
-        ACTIVE_OVERLAY, CELL_PX, DIM_PERCENT, FrameAction, GRID_CELLS, GRID_LEFT, GRID_PX,
-        GRID_RADIUS, GRID_TOP, HookTracker, LOUPE_GAP, MOVE_POSTED, OverlayError, PANEL_H, PANEL_W,
-        PENDING_MOVE, PICK_POINT, PANEL_PAD, PickOutcome, Rect, SWATCH_SIZE, SWATCH_TOP, TEXT_LEFT,
-        TIMER_ID, WM_APP_OVERLAY_CANCEL, WM_APP_OVERLAY_MOVE, WM_APP_OVERLAY_PICK,
-        clamp_loupe_position, dim_bgra, draw_border, fill_bgra_rect, frame_action,
-        grid_screen_point, pack_point, stage, unpack_point,
+        ACTIVE_OVERLAY, CELL_PX, CONFIRM_TIMER_ID, CONFIRMATION_MS, DIM_PERCENT, FrameAction,
+        GRID_CELLS, GRID_LEFT, GRID_PX, GRID_RADIUS, GRID_TOP, HookTracker, LOUPE_GAP, MOVE_POSTED,
+        OverlayError, PANEL_H, PANEL_W, PANEL_PAD, PENDING_MOVE, PICK_POINT, PickOutcome, Rect,
+        SWATCH_SIZE, SWATCH_TOP, TEXT_LEFT, TIMER_ID, WM_APP_OVERLAY_CANCEL, WM_APP_OVERLAY_MOVE,
+        WM_APP_OVERLAY_PICK, clamp_loupe_position, dim_bgra, draw_border, fill_bgra_rect,
+        frame_action, grid_screen_point, pack_point, stage, unpack_point,
     };
     use crate::capture::Frame;
     use crate::color::Rgb;
+    use crate::format::{ColorFormat, format_color};
     use std::ffi::c_void;
     use std::sync::atomic::Ordering;
     use std::time::Instant;
@@ -569,7 +572,7 @@ mod platform {
             let surface = LayeredSurface::create(PANEL_W, PANEL_H)?;
             let font = unsafe {
                 CreateFontW(
-                    -15,
+                    -14,
                     0,
                     0,
                     0,
@@ -588,7 +591,14 @@ mod platform {
             Ok(Self { surface, font })
         }
 
-        fn render(&mut self, frame: &Frame, cursor: (i32, i32), color: Rgb) {
+        fn render(
+            &mut self,
+            frame: &Frame,
+            cursor: (i32, i32),
+            color: Rgb,
+            label: &str,
+            status: Option<&str>,
+        ) {
             let stride = PANEL_W as usize * 4;
             let background = Rgb::new(28, 28, 30);
             let grid_line = Rgb::new(16, 16, 18);
@@ -656,19 +666,47 @@ mod platform {
                     let old_font = SelectObject(hdc, HGDIOBJ(self.font.0));
                     let _ = SetBkMode(hdc, TRANSPARENT);
                     let _ = SetTextColor(hdc, COLORREF(0x00FF_FFFF));
-                    let mut text: Vec<u16> = color.to_hex().encode_utf16().collect();
-                    let mut rect = RECT {
-                        left: TEXT_LEFT,
-                        top: SWATCH_TOP,
-                        right: PANEL_W - PANEL_PAD,
-                        bottom: SWATCH_TOP + SWATCH_SIZE,
-                    };
-                    let _ = DrawTextW(
-                        hdc,
-                        &mut text,
-                        &mut rect,
-                        DT_LEFT | DT_VCENTER | DT_SINGLELINE,
-                    );
+                    let mut text: Vec<u16> = label.encode_utf16().collect();
+                    if let Some(status_text) = status {
+                        let mut value_rect = RECT {
+                            left: TEXT_LEFT,
+                            top: SWATCH_TOP,
+                            right: PANEL_W - PANEL_PAD,
+                            bottom: SWATCH_TOP + 15,
+                        };
+                        let _ = DrawTextW(
+                            hdc,
+                            &mut text,
+                            &mut value_rect,
+                            DT_LEFT | DT_SINGLELINE,
+                        );
+                        let mut status_wide: Vec<u16> = status_text.encode_utf16().collect();
+                        let mut status_rect = RECT {
+                            left: TEXT_LEFT,
+                            top: SWATCH_TOP + 14,
+                            right: PANEL_W - PANEL_PAD,
+                            bottom: SWATCH_TOP + SWATCH_SIZE,
+                        };
+                        let _ = DrawTextW(
+                            hdc,
+                            &mut status_wide,
+                            &mut status_rect,
+                            DT_LEFT | DT_SINGLELINE,
+                        );
+                    } else {
+                        let mut rect = RECT {
+                            left: TEXT_LEFT,
+                            top: SWATCH_TOP,
+                            right: PANEL_W - PANEL_PAD,
+                            bottom: SWATCH_TOP + SWATCH_SIZE,
+                        };
+                        let _ = DrawTextW(
+                            hdc,
+                            &mut text,
+                            &mut rect,
+                            DT_LEFT | DT_VCENTER | DT_SINGLELINE,
+                        );
+                    }
                     SelectObject(hdc, old_font);
                     let _ = GdiFlush();
                 }
@@ -708,6 +746,8 @@ mod platform {
         rendered_cursor: (i32, i32),
         last_render: Instant,
         timer_active: bool,
+        default_format: ColorFormat,
+        confirmation_active: bool,
         done: bool,
         outcome: Option<PickOutcome>,
     }
@@ -722,7 +762,19 @@ mod platform {
             }
         }
 
+        fn stop_confirmation_timer(&mut self) {
+            if !self.dim_hwnd.0.is_null() {
+                unsafe {
+                    let _ = KillTimer(self.dim_hwnd, CONFIRM_TIMER_ID);
+                }
+            }
+        }
+
         fn tick(&mut self) {
+            if self.confirmation_active {
+                self.stop_timer();
+                return;
+            }
             let elapsed = self
                 .last_render
                 .elapsed()
@@ -746,10 +798,10 @@ mod platform {
             }
         }
 
-        fn render_now(&mut self) {
-            let cursor = self.pending_cursor;
-            let color = self.frame.sample_or_black(cursor.0, cursor.1);
-            self.loupe_surface.render(&self.frame, cursor, color);
+        fn show_loupe(&mut self, cursor: (i32, i32), color: Rgb, status: Option<&str>) {
+            let label = format_color(color, self.default_format);
+            self.loupe_surface
+                .render(&self.frame, cursor, color, &label, status);
             let position = clamp_loupe_position(
                 cursor,
                 (PANEL_W, PANEL_H),
@@ -761,21 +813,59 @@ mod platform {
             self.last_render = Instant::now();
         }
 
+        fn render_now(&mut self) {
+            let cursor = self.pending_cursor;
+            let color = self.frame.sample_or_black(cursor.0, cursor.1);
+            self.show_loupe(cursor, color, None);
+        }
+
         fn cancel(&mut self) {
-            self.outcome = Some(PickOutcome::Cancelled);
+            if self.confirmation_active {
+                self.stop_confirmation_timer();
+                self.done = true;
+            } else {
+                self.outcome = Some(PickOutcome::Cancelled);
+                self.done = true;
+            }
+        }
+
+        fn finish_confirmation(&mut self) {
+            self.stop_confirmation_timer();
+            self.confirmation_active = false;
             self.done = true;
         }
 
         fn on_pick(&mut self, point: (i32, i32)) {
-            self.outcome = Some(match self.frame.sample(point.0, point.1) {
-                Some(rgb) => PickOutcome::Picked(rgb),
-                None => PickOutcome::Cancelled,
-            });
-            self.done = true;
+            let Some(color) = self.frame.sample(point.0, point.1) else {
+                self.cancel();
+                return;
+            };
+            let label = format_color(color, self.default_format);
+            let copied = match crate::clipboard::write_text(&label) {
+                Ok(()) => true,
+                Err(error) => {
+                    eprintln!("mrpicker: clipboard copy failed: {error}");
+                    false
+                }
+            };
+            self.stop_timer();
+            self.pending_cursor = point;
+            self.outcome = Some(PickOutcome::Picked(color));
+            self.confirmation_active = true;
+            let status = if copied { "Copied" } else { "Copy failed" };
+            self.show_loupe(point, color, Some(status));
+            let timer = unsafe {
+                SetTimer(self.dim_hwnd, CONFIRM_TIMER_ID, CONFIRMATION_MS, None)
+            };
+            if timer == 0 {
+                self.confirmation_active = false;
+                self.done = true;
+            }
         }
 
         fn shutdown(&mut self) {
             self.stop_timer();
+            self.stop_confirmation_timer();
             self.hooks.take();
             ACTIVE_OVERLAY.store(0, Ordering::SeqCst);
             if !self.loupe_hwnd.0.is_null() {
@@ -820,12 +910,18 @@ mod platform {
                 WM_ERASEBKGND => return LRESULT(1),
                 WM_APP_OVERLAY_MOVE => {
                     MOVE_POSTED.store(false, Ordering::SeqCst);
+                    if runtime.confirmation_active {
+                        return LRESULT(0);
+                    }
                     let point = unpack_point(PENDING_MOVE.load(Ordering::SeqCst));
                     runtime.pending_cursor = point;
                     runtime.tick();
                     return LRESULT(0);
                 }
                 WM_APP_OVERLAY_PICK => {
+                    if runtime.confirmation_active {
+                        return LRESULT(0);
+                    }
                     let point = unpack_point(PICK_POINT.load(Ordering::SeqCst));
                     runtime.on_pick(point);
                     return LRESULT(0);
@@ -837,6 +933,10 @@ mod platform {
                 WM_TIMER if wparam.0 == TIMER_ID => {
                     runtime.timer_active = false;
                     runtime.tick();
+                    return LRESULT(0);
+                }
+                WM_TIMER if wparam.0 == CONFIRM_TIMER_ID => {
+                    runtime.finish_confirmation();
                     return LRESULT(0);
                 }
                 _ => {}
@@ -984,7 +1084,7 @@ mod platform {
 
     /// Captures the desktop on a worker thread, shows the non-activating
     /// overlay, pumps input until a click/cancel, and always removes hooks.
-    pub fn pick_once() -> Result<PickOutcome, OverlayError> {
+    pub fn pick_once(default_format: ColorFormat) -> Result<PickOutcome, OverlayError> {
         let frame = std::thread::spawn(crate::capture::capture_virtual_screen)
             .join()
             .map_err(|_| OverlayError::CaptureWorker)?
@@ -1002,7 +1102,14 @@ mod platform {
         let mut loupe_surface = LoupeSurface::new()?;
         let initial_cursor = cursor_position()?;
         let initial_color = frame.sample_or_black(initial_cursor.0, initial_cursor.1);
-        loupe_surface.render(&frame, initial_cursor, initial_color);
+        let initial_label = format_color(initial_color, default_format);
+        loupe_surface.render(
+            &frame,
+            initial_cursor,
+            initial_color,
+            &initial_label,
+            None,
+        );
         let initial_position = clamp_loupe_position(
             initial_cursor,
             (PANEL_W, PANEL_H),
@@ -1022,6 +1129,8 @@ mod platform {
             rendered_cursor: initial_cursor,
             last_render: Instant::now(),
             timer_active: false,
+            default_format,
+            confirmation_active: false,
             done: false,
             outcome: None,
         });

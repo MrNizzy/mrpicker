@@ -3,7 +3,10 @@
 
 mod args;
 mod capture;
+mod clipboard;
 mod color;
+mod config;
+mod format;
 mod host;
 mod hotkey;
 mod layout;
@@ -37,6 +40,7 @@ fn main() {
         look::windows_display_language().as_deref(),
     );
 
+    let config = config::load();
     let exit_code = match args.command {
         args::Command::Quit => 0,
         args::Command::Uninstall => 0,
@@ -44,8 +48,8 @@ fn main() {
             eprintln!("mrpicker: settings window is not available yet");
             0
         }
-        args::Command::Pick => run_pick_standalone(),
-        args::Command::Open | args::Command::Resident => run_resident(),
+        args::Command::Pick => run_pick_standalone(config.default_format),
+        args::Command::Open | args::Command::Resident => run_resident(config.default_format),
     };
     std::process::exit(exit_code);
 }
@@ -61,7 +65,7 @@ fn report_color(rgb: color::Rgb) {
 }
 
 #[cfg(windows)]
-fn run_pick_standalone() -> i32 {
+fn run_pick_standalone(default_format: format::ColorFormat) -> i32 {
     use crate::hotkey::{HOTKEY_ID, HotkeyRegistration, default_hotkey};
     use crate::host::HostState;
     use crate::overlay::PickOutcome;
@@ -79,7 +83,7 @@ fn run_pick_standalone() -> i32 {
         state.hotkey = Some(registration);
     }
 
-    let outcome = overlay::pick_once();
+    let outcome = overlay::pick_once(default_format);
 
     state.hotkey = None;
     host::destroy_host_window(hwnd);
@@ -98,13 +102,13 @@ fn run_pick_standalone() -> i32 {
 }
 
 #[cfg(not(windows))]
-fn run_pick_standalone() -> i32 {
+fn run_pick_standalone(_default_format: format::ColorFormat) -> i32 {
     eprintln!("mrpicker: overlay is only supported on Windows");
     1
 }
 
 #[cfg(windows)]
-fn run_resident() -> i32 {
+fn run_resident(default_format: format::ColorFormat) -> i32 {
     use crate::host::{HostState, WM_APP_DO_PICK};
     use crate::hotkey::{DEFAULT_HOTKEY, HOTKEY_ID, HotkeyRegistration, default_hotkey};
     use crate::overlay::PickOutcome;
@@ -150,7 +154,7 @@ fn run_resident() -> i32 {
             break;
         }
         if message.message == WM_APP_DO_PICK {
-            match overlay::pick_once() {
+            match overlay::pick_once(default_format) {
                 Ok(PickOutcome::Picked(rgb)) => report_color(rgb),
                 Ok(PickOutcome::Cancelled) => {}
                 Err(error) => eprintln!("mrpicker: pick failed: {error}"),
@@ -170,7 +174,7 @@ fn run_resident() -> i32 {
 }
 
 #[cfg(not(windows))]
-fn run_resident() -> i32 {
+fn run_resident(_default_format: format::ColorFormat) -> i32 {
     eprintln!("mrpicker: resident mode is only supported on Windows");
     1
 }
