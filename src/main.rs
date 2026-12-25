@@ -304,6 +304,10 @@ fn run_resident(
                 );
                 let _ = tray.notify("mrpicker", &message);
             }
+            // S2: open the hotkey editor so the user can pick a free chord.
+            if !show_settings {
+                settings_window::show(hwnd, &mut state);
+            }
         }
     }
 

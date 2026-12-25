@@ -2,6 +2,8 @@
 param(
     [ValidateSet('x64', 'arm64')]
     [string]$Arch = 'x64',
+    [ValidateSet('gnu', 'msvc')]
+    [string]$Toolchain = 'gnu',
     [string]$Version = '',
     [string]$Repo = 'MrNizzy/mrpicker',
     [string]$Target = '',
@@ -26,12 +28,25 @@ try {
         throw "Version must be X.Y.Z (got '$Version')."
     }
 
+    $Repo = $Repo.Trim().TrimEnd('/')
+    if ([string]::IsNullOrWhiteSpace($Repo)) {
+        throw 'Repo must be in owner/name form.'
+    }
+
+    # Local builds default to the GNU toolchain available without MSVC; GitHub
+    # Actions release jobs pass -Toolchain msvc (x64 and arm64 targets).
     $targets = @{
-        x64   = 'x86_64-pc-windows-gnu'
-        arm64 = 'aarch64-pc-windows-gnullvm'
+        gnu = @{
+            x64   = 'x86_64-pc-windows-gnu'
+            arm64 = 'aarch64-pc-windows-gnullvm'
+        }
+        msvc = @{
+            x64   = 'x86_64-pc-windows-msvc'
+            arm64 = 'aarch64-pc-windows-msvc'
+        }
     }
     if ([string]::IsNullOrWhiteSpace($Target)) {
-        $Target = $targets[$Arch]
+        $Target = $targets[$Toolchain][$Arch]
     }
 
     if (-not $SkipBuild) {
@@ -60,6 +75,13 @@ try {
     $distDir = Join-Path $root 'dist'
     New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 
+    $iconSource = Join-Path $root 'assets\mrpicker.png'
+    if (-not (Test-Path -LiteralPath $iconSource)) {
+        throw "Icon asset not found: $iconSource (run tools/make_icon.ps1)."
+    }
+    $iconPath = Join-Path $distDir 'mrpicker.png'
+    Copy-Item -LiteralPath $iconSource -Destination $iconPath -Force
+
     $strip = [Guid]::NewGuid().ToString('N')
     $stage = Join-Path ([System.IO.Path]::GetTempPath()) "mrpicker-stage-$strip"
     New-Item -ItemType Directory -Force -Path $stage | Out-Null
@@ -71,7 +93,9 @@ try {
         if (Test-Path -LiteralPath $zipPath) {
             Remove-Item -LiteralPath $zipPath -Force
         }
-        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        if (-not ('System.IO.Compression.ZipFile' -as [type])) {
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+        }
         [System.IO.Compression.ZipFile]::CreateFromDirectory($stage, $zipPath)
     } finally {
         if (Test-Path -LiteralPath $stage) {
@@ -86,6 +110,8 @@ try {
     }
     $BaseUrl = $BaseUrl.TrimEnd('/')
     $url = "$BaseUrl/$zipName"
+    $iconUrl = "$BaseUrl/mrpicker.png"
+    $sourceUrl = "https://github.com/$Repo"
 
     $entryPath = Join-Path $distDir 'addons-entry.json'
     $files = [ordered]@{}
@@ -114,29 +140,32 @@ try {
         license      = 'MIT'
         by           = 'community'
         author       = 'MrNizzy'
-        source       = 'https://github.com/MrNizzy/mrpicker'
-        icon         = "https://github.com/MrNizzy/mrpicker/releases/download/v$Version/mrpicker.png"
+        source       = $sourceUrl
+        icon         = $iconUrl
         experimental = $true
         uninstall    = '--uninstall'
         summary      = 'PowerToys-style screen color picker for rustyfiles.'
-        description  = 'Pick any pixel on screen with a global hotkey and copy its value as HEX, RGB or HSL. The overlay shows a magnifier, never steals focus from the app you came from, and the resident app follows the rustyfiles look and language.'
-        usage        = 'Press Ctrl+Alt+C (or choose Pick color in the tray menu) to open the magnifier overlay, then left-click to copy the color. Press Esc or right-click to cancel. Open Settings from the tray to change the hotkey, default format, history and language.'
+        description  = 'Pick any pixel on screen with a global hotkey (Ctrl+Alt+C by default) and copy its value as HEX, RGB or HSL. A dimmed full-screen overlay with a magnifier loupe follows the cursor without stealing focus from the app you came from. mrpicker stays in the tray, keeps a 20-colour history, and its settings window follows the rustyfiles look and language.'
+        usage        = 'Press Ctrl+Alt+C (or left-click the tray icon, or choose Pick color in the tray menu) to open the magnifier overlay, then left-click to copy the sampled colour. Press Esc or right-click to cancel. Open Settings from the tray menu to change the hotkey, default format, history, autostart and language. CLI: --pick, --settings, --resident, --quit, --uninstall, --theme <system|light|dark|black>, --lang <code>.'
         files        = $files
     }
 
-    $entryJson = $entry | ConvertTo-Json -Depth 10
+    # ConvertTo-Json on Windows PowerShell escapes <, > and & as \uXXXX; keep
+    # the manifest copy readable and byte-for-byte consistent with listing.md.
+    $entryJson = ($entry | ConvertTo-Json -Depth 10).Replace('\u003c', '<').Replace('\u003e', '>').Replace('\u0026', '&')
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($entryPath, $entryJson, $utf8NoBom)
 
     $devPath = Join-Path $root 'tools\dev-addons.json'
     # rustyfiles reads the add-on list as an object with an "addons" array.
-    $devJson = ConvertTo-Json -InputObject ([ordered]@{ addons = @($entry) }) -Depth 10
+    $devJson = (ConvertTo-Json -InputObject ([ordered]@{ addons = @($entry) }) -Depth 10).Replace('\u003c', '<').Replace('\u003e', '>').Replace('\u0026', '&')
     [System.IO.File]::WriteAllText($devPath, $devJson, $utf8NoBom)
 
     Write-Host "Target: $Target"
     Write-Host "Package: $zipPath"
     Write-Host "SHA-256: $sha256"
     Write-Host "Size: $size"
+    Write-Host "Icon: $iconPath"
     Write-Host "Entry: $entryPath"
     Write-Host "Dev manifest: $devPath"
 } finally {

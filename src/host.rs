@@ -139,7 +139,10 @@ mod platform {
                                         post_pick(hwnd);
                                     }
                                 }
-                                TrayCommand::Settings => show_settings(hwnd),
+                                // History lives in the settings window; the menu item opens it directly.
+                                TrayCommand::History | TrayCommand::Settings => {
+                                    show_settings(hwnd)
+                                }
                                 TrayCommand::Quit => unsafe {
                                     PostQuitMessage(0);
                                 },

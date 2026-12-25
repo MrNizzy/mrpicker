@@ -1,0 +1,94 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to publish (vX.Y.Z, must match Cargo.toml)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: x86_64-pc-windows-msvc, aarch64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Verify tag matches Cargo.toml version
+        id: version
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          $cargo = Get-Content -LiteralPath Cargo.toml -Raw
+          if ($cargo -notmatch '(?m)^version\s*=\s*"([^"]+)"') {
+            throw 'Could not read package version from Cargo.toml.'
+          }
+          $version = $Matches[1]
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Cargo.toml version must be X.Y.Z (got '$version')."
+          }
+          $tag = if ($env:EVENT_NAME -eq 'workflow_dispatch') { $env:INPUT_TAG.Trim() } else { $env:REF_NAME.Trim() }
+          if ($tag -ne "v$version") {
+            throw "Tag '$tag' does not match Cargo.toml version v$version."
+          }
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Package x64
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/package_addon.ps1 -Arch x64 -Toolchain msvc -Repo ${{ github.repository }} -Version ${{ steps.version.outputs.version }}
+
+      - name: Package arm64
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/package_addon.ps1 -Arch arm64 -Toolchain msvc -Repo ${{ github.repository }} -Version ${{ steps.version.outputs.version }}
+
+      - name: Verify release artifacts
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $entry = Get-Content -LiteralPath dist/addons-entry.json -Raw | ConvertFrom-Json
+          if ($entry.version -ne $version) { throw "Entry version '$($entry.version)' != '$version'." }
+          foreach ($arch in @('x64', 'arm64')) {
+            $zip = "dist/mrpicker-$version-$arch.zip"
+            if (-not (Test-Path -LiteralPath $zip)) { throw "Missing $zip" }
+            $file = $entry.files.$arch
+            if ($null -eq $file) { throw "Entry is missing files.$arch" }
+            $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($hash -ne $file.sha256) { throw "SHA-256 mismatch for $zip" }
+            if ((Get-Item -LiteralPath $zip).Length -ne $file.size) { throw "Size mismatch for $zip" }
+          }
+          if (-not (Test-Path -LiteralPath dist/mrpicker.png)) { throw 'Missing dist/mrpicker.png' }
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: mrpicker ${{ steps.version.outputs.version }}
+          generate_release_notes: true
+          files: |
+            dist/mrpicker-${{ steps.version.outputs.version }}-x64.zip
+            dist/mrpicker-${{ steps.version.outputs.version }}-arm64.zip
+            dist/mrpicker.png
+            dist/addons-entry.json

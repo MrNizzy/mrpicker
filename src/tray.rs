@@ -10,12 +10,14 @@ pub const TRAY_TOOLTIP: &str = "mrpicker";
 pub const TRAY_CALLBACK_MESSAGE: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 1;
 
 pub const MENU_PICK: u32 = 1;
+pub const MENU_HISTORY: u32 = 4;
 pub const MENU_SETTINGS: u32 = 2;
 pub const MENU_QUIT: u32 = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayCommand {
     Pick,
+    History,
     Settings,
     Quit,
 }
@@ -29,6 +31,7 @@ pub enum TrayClick {
 pub fn tray_command_from_id(id: u32) -> Option<TrayCommand> {
     match id {
         MENU_PICK => Some(TrayCommand::Pick),
+        MENU_HISTORY => Some(TrayCommand::History),
         MENU_SETTINGS => Some(TrayCommand::Settings),
         MENU_QUIT => Some(TrayCommand::Quit),
         _ => None,
@@ -63,8 +66,8 @@ pub use platform::{TrayIcon, show_tray_menu};
 #[cfg(windows)]
 mod platform {
     use super::{
-        MENU_PICK, MENU_QUIT, MENU_SETTINGS, TRAY_CALLBACK_MESSAGE, TRAY_ICON_ID, TRAY_TOOLTIP,
-        TrayCommand, TrayError, tray_command_from_id,
+        MENU_HISTORY, MENU_PICK, MENU_QUIT, MENU_SETTINGS, TRAY_CALLBACK_MESSAGE, TRAY_ICON_ID,
+        TRAY_TOOLTIP, TrayCommand, TrayError, tray_command_from_id,
     };
     use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, POINT, WPARAM};
     use windows::Win32::UI::Shell::{
@@ -164,6 +167,7 @@ mod platform {
     pub fn show_tray_menu(hwnd: HWND, lang: crate::i18n::Lang) -> Option<TrayCommand> {
         let menu = unsafe { CreatePopupMenu() }.ok()?;
         let pick_label = wide(crate::i18n::tr(lang, crate::i18n::TRAY_PICK));
+        let history_label = wide(crate::i18n::tr(lang, crate::i18n::HISTORY_SECTION));
         let settings_label = wide(crate::i18n::tr(lang, crate::i18n::TRAY_SETTINGS));
         let quit_label = wide(crate::i18n::tr(lang, crate::i18n::TRAY_QUIT));
         let build = unsafe {
@@ -173,6 +177,14 @@ mod platform {
                 MENU_PICK as usize,
                 PCWSTR(pick_label.as_ptr()),
             )
+            .and_then(|()| {
+                AppendMenuW(
+                    menu,
+                    MF_STRING,
+                    MENU_HISTORY as usize,
+                    PCWSTR(history_label.as_ptr()),
+                )
+            })
             .and_then(|()| {
                 AppendMenuW(
                     menu,
@@ -230,6 +242,10 @@ mod tests {
     #[test]
     fn tray_menu_ids_map_to_commands_only_when_known() {
         assert_eq!(tray_command_from_id(MENU_PICK), Some(TrayCommand::Pick));
+        assert_eq!(
+            tray_command_from_id(MENU_HISTORY),
+            Some(TrayCommand::History)
+        );
         assert_eq!(
             tray_command_from_id(MENU_SETTINGS),
             Some(TrayCommand::Settings)
