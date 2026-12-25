@@ -1,0 +1,18 @@
+[package]
+name = "mrpicker"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+description = "PowerToys-style color picker add-on for rustyfiles"
+authors = ["MrNizzy"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

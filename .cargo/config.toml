@@ -1,0 +1,6 @@
+# Use the rust-lld shipped with the Rust GNU toolchain so a normal `cargo build`
+# / `cargo test` links on machines without gcc, clang or MSVC.
+# (`-Clink-self-contained=+linker` is unstable on stable rustc, so the linker is
+# selected directly.)
+[target.x86_64-pc-windows-gnu]
+linker = "rust-lld"

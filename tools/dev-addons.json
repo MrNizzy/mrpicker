@@ -1,0 +1,26 @@
+{
+    "addons":  [
+                   {
+                       "id":  "mrpicker",
+                       "name":  "mrpicker",
+                       "version":  "0.1.0",
+                       "license":  "MIT",
+                       "by":  "community",
+                       "author":  "MrNizzy",
+                       "source":  "https://github.com/MrNizzy/mrpicker",
+                       "icon":  "https://github.com/MrNizzy/mrpicker/releases/download/v0.1.0/mrpicker.png",
+                       "experimental":  true,
+                       "uninstall":  "--uninstall",
+                       "summary":  "PowerToys-style screen color picker for rustyfiles.",
+                       "description":  "Pick any pixel on screen with a global hotkey and copy its value as HEX, RGB or HSL. The overlay shows a magnifier, never steals focus from the app you came from, and the resident app follows the rustyfiles look and language.",
+                       "usage":  "Press Ctrl+Alt+C (or choose Pick color in the tray menu) to open the magnifier overlay, then left-click to copy the color. Press Esc or right-click to cancel. Open Settings from the tray to change the hotkey, default format, history and language.",
+                       "files":  {
+                                     "x64":  {
+                                                 "url":  "https://github.com/MrNizzy/mrpicker/releases/download/v0.1.0/mrpicker-0.1.0-x64.zip",
+                                                 "sha256":  "8a5b88937caf61d479adefaf87364f23bff54f5bee8574fed938f44b63464058",
+                                                 "size":  339856
+                                             }
+                                 }
+                   }
+               ]
+}
