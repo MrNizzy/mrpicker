@@ -1,0 +1,92 @@
+# mrpicker — PowerToys-style Color Picker add-on for rustyfiles
+
+Community add-on, id `mrpicker`, exe `mrpicker.exe`, Windows x64/arm64, lean Win32 + Direct2D/DirectComposition
+stack (no GPUI). Design: `DESIGN.md`. Upstream contract: `gelenmedya/rustyfiles` → `docs/addons.md`.
+
+## Specs
+
+S1 Identity and track: store id `mrpicker`, executable `mrpicker.exe`, community listing (`by: "community"`);
+no code upstream in rustyfiles, only the PR that appends the entry to `addons.json`. User's choice verbatim:
+"mrpicker"; "Vamos con esa decisión entonces" (approved the lean native stack and community track from
+DESIGN.md §10).
+
+S2 Hotkey: default global activation hotkey `Ctrl+Alt+C`, configurable from settings. If `RegisterHotKey`
+fails (taken), notify through the tray and open the hotkey editor, suggesting a fallback. User's choice
+verbatim: "Ctrl+Alt+C".
+
+S3 Overlay: full-screen dimmed snapshot + small magnifier panel following the cursor, non-activating (the
+target app keeps focus), showing the live color value. Left click copies; `Esc` or right click cancels. User's
+choice verbatim: "Pantalla atenuada + panel lupa".
+
+S4 History: the last 20 colors, no timestamps, persisted, clearable from settings. User's choice verbatim:
+"20 colores, sin fechas".
+
+S5 Clipboard formats: HEX `#rrggbb` (default), RGB `rgb(r, g, b)`, HSL `hsl(h, s%, l%)`; default format
+selectable in settings. Clipboard write retries briefly if another process holds it; on failure the overlay
+keeps showing the value.
+
+S6 rustyfiles add-on contract: parse `--theme <system|light|dark|black>` and `--lang <code>` in both
+`--flag value` and `--flag=value` forms; unknown args ignored. Read rustyfiles' look from `RUSTYFILES_LOOK`
+(`look.json`) and/or `%APPDATA%\rustyfiles\settings.toml` (+ theme folder; `RUSTYFILES_CONFIG_DIR` honoured)
+with fallback to launch args; language from `--lang`, else Windows display language, missing strings fall
+back to English. Own data under `%APPDATA%\mrpicker\` (or `MRPICKER_CONFIG_DIR`; state under
+`%LOCALAPPDATA%\mrpicker\` with the `RUSTYFILES_CONFIG_DIR` special case). Support `--pick`, `--settings`,
+`--resident`, `--quit`, `--uninstall`. Zip per arch with `mrpicker.exe` at the root; releases from CI on tag
+`vX.Y.Z`; `addons.json` entry has per-arch `files{url,sha256,size}`, `uninstall: "--uninstall"`, icon,
+English `summary`/`description`/`usage`, `by: "community"`, `author`, `source`.
+
+S7 Performance and footprint: idle resident = hidden message-only window + `RegisterHotKey`, no rendering, no
+timers, no polling. Targets: 0 % CPU at rest, ≤ 10 MB RSS, exe ≤ 5 MB; hotkey→first overlay frame ≤ 100 ms
+on 1080p and ≤ 200 ms on 4K multi-monitor; never repaint the full screen per mouse move (static dim layer +
+small loupe surface updated only in its region, ≤ 60 fps); D2D/DComposition and the settings window
+initialise lazily; release profile `opt-level=3`, `lto="thin"`, `strip=true`.
+
+S8 Lifecycle: single instance; a second launch signals the running instance (Open/Pick/Settings/Quit/
+Uninstall, with sender version so a newer Open makes an older instance quit). Layout detection from the exe
+path + `installed.json`: `Standalone`, `Addon{root, version}`, `Launcher{root, target}`. Autostart is always
+an explicit user toggle: in add-on mode never enabled without asking; Run value points at the stable launcher
+copy `<root>\mrpicker-start.exe` which delegates to the installed version. `--uninstall` removes only a Run
+value pointing inside its own add-on root, signals the running instance to quit (≤ 3 s), and leaves
+standalone copies untouched. Plain no-arg start runs resident (tray + hotkey) or opens settings per
+DESIGN.md §6; `--settings` opens settings; `--quit` exits.
+
+S9 Settings and tray: tray menu (Pick color, History, Settings, Quit); settings window (Win32/D2D, follows
+rustyfiles look) with hotkey recorder, default format, autostart toggle, history list/clear, language
+override, about. No UAC, no self-update, no silent start.
+
+S10 Tests: deterministic unit tests for every pure rule above (arg parsing, look/settings parsing, layout
+detection, version packing, color conversions/formatting, history ring persistence, Run-value path checks,
+uninstall target checks); `cargo test` and `cargo clippy` green before each work-unit commit.
+
+## Tasks
+
+| ID | Task | Specs | Route | Commit |
+| --- | --- | --- | --- | --- |
+| T1 | F0 scaffold: gitignore, Cargo.toml, build config for Windows GNU self-contained linker, src skeleton, args parser + tests, look/settings reader + tests, layout detection + tests, local dev manifest + `addons-entry.json` generator script, CI workflow, LICENSE, README | S1, S6, S8, S10 | gentle-ai-worker | pending |
+| T2 | F1 hotkey, tray, virtual-desktop capture worker, non-activating dim overlay + loupe, click/Esc cancel | S2, S3, S7 | deferred | pending |
+| T3 | F2 color conversions/formats, clipboard copy + retry, in-overlay confirmation, config defaults | S5, S10 | deferred | pending |
+| T4 | F3 resident lifecycle, stable launcher, autostart toggle, settings window, `--pick`/`--settings`/`--quit`, update handover, `--uninstall` cleanup | S6, S8, S9 | deferred | pending |
+| T5 | F4 history (20, no timestamps), history UI, clear, optional custom formats/color name per DESIGN.md | S4, S9 | deferred | pending |
+| T6 | F5 store listing: icon/screenshots, English store copy, release zip workflow, addons entry with sha256/size, full test pass, PR to `addons.json` | S1, S6, S10 | deferred | pending |
+
+## Log
+
+L1 (user): "¿Cómo se pueden crear complementos para esta app? https://github.com/gelenmedya/rustyfiles mira que tiene este apartado [Image #1]"
+
+L2 (user): "¿Podemos hacer uno tipo Color Picker de PowerToys? [Image #1]"
+
+L3 (decision): "Solo plan de arquitectura" — design document before code.
+
+L4 (user): "Este es un complemento oficial de Rusty, ¿qué cambia según nuestra arquitectura? https://github.com/gelenmedya/hypersnip"
+
+L5 (user): "Una comparación más con este otro oficial: https://github.com/gelenmedya/hypertask"
+
+L6 (user): "y una extra para ver otro: https://github.com/NiAlCa/notchi este es comunitario y no oficial"
+
+L7 (user): "Referente a la velocidad y el consumo minimo de recursos cual es la alternativa mejor?"
+
+L8 (user): "Vamos con esa decisión entonces" — approved the community track and the lean
+Win32 + Direct2D/DirectComposition stack (no GPUI) with the performance decisions in DESIGN.md §10.
+
+L9 (answers to the open decisions): name "mrpicker"; hotkey "Ctrl+Alt+C"; overlay "Pantalla atenuada +
+panel lupa"; history "20 colores, sin fechas".
