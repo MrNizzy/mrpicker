@@ -45,7 +45,11 @@ pub const LANGUAGE_SYSTEM: &str = "language.system";
 pub const LANGUAGE_ENGLISH: &str = "language.english";
 pub const LANGUAGE_SPANISH: &str = "language.spanish";
 
-pub const HISTORY_PLACEHOLDER: &str = "history.placeholder";
+pub const HISTORY_SECTION: &str = "history.section";
+pub const HISTORY_CLEAR: &str = "history.clear";
+pub const HISTORY_EMPTY: &str = "history.empty";
+pub const HISTORY_CLEARED: &str = "history.cleared";
+pub const HISTORY_SAVE_FAILED: &str = "history.save_failed";
 
 pub const ABOUT_DESCRIPTION: &str = "about.description";
 pub const ABOUT_VERSION_FORMAT: &str = "about.version_format";
@@ -79,7 +83,11 @@ const EN_TABLE: &[(&str, &str)] = &[
     (LANGUAGE_SYSTEM, "System"),
     (LANGUAGE_ENGLISH, "English"),
     (LANGUAGE_SPANISH, "Español"),
-    (HISTORY_PLACEHOLDER, "History — coming next"),
+    (HISTORY_SECTION, "History"),
+    (HISTORY_CLEAR, "Clear"),
+    (HISTORY_EMPTY, "No colours yet"),
+    (HISTORY_CLEARED, "History cleared"),
+    (HISTORY_SAVE_FAILED, "Could not save history: {}"),
     (ABOUT_DESCRIPTION, "A fast color picker add-on for rustyfiles."),
     (ABOUT_VERSION_FORMAT, "mrpicker {} — MIT"),
     (STATUS_SAVED, "Settings saved"),
@@ -112,7 +120,11 @@ const ES_TABLE: &[(&str, &str)] = &[
     (LANGUAGE_SYSTEM, "Sistema"),
     (LANGUAGE_ENGLISH, "Inglés"),
     (LANGUAGE_SPANISH, "Español"),
-    (HISTORY_PLACEHOLDER, "Historial — próximamente"),
+    (HISTORY_SECTION, "Historial"),
+    (HISTORY_CLEAR, "Borrar"),
+    (HISTORY_EMPTY, "Aún no hay colores"),
+    (HISTORY_CLEARED, "Historial borrado"),
+    (HISTORY_SAVE_FAILED, "No se pudo guardar el historial: {}"),
     (ABOUT_DESCRIPTION, "Un selector de color rápido para rustyfiles."),
     (STATUS_SAVED, "Ajustes guardados"),
     (STATUS_SAVE_FAILED, "No se pudieron guardar los ajustes: {}"),
@@ -215,6 +227,26 @@ mod tests {
         assert_eq!(tr(Lang::Es, HOTKEY_SECTION), "Atajo");
         assert_eq!(tr(Lang::En, LANGUAGE_SYSTEM), "System");
         assert_eq!(tr(Lang::Es, LANGUAGE_SYSTEM), "Sistema");
+    }
+
+    #[test]
+    fn history_labels_are_localized_in_both_languages() {
+        assert_eq!(tr(Lang::En, HISTORY_SECTION), "History");
+        assert_eq!(tr(Lang::Es, HISTORY_SECTION), "Historial");
+        assert_eq!(tr(Lang::En, HISTORY_CLEAR), "Clear");
+        assert_eq!(tr(Lang::Es, HISTORY_CLEAR), "Borrar");
+        assert_eq!(tr(Lang::En, HISTORY_EMPTY), "No colours yet");
+        assert_eq!(tr(Lang::Es, HISTORY_EMPTY), "Aún no hay colores");
+        assert_eq!(tr(Lang::En, HISTORY_CLEARED), "History cleared");
+        assert_eq!(tr(Lang::Es, HISTORY_CLEARED), "Historial borrado");
+        assert_eq!(
+            tr_fmt(Lang::En, HISTORY_SAVE_FAILED, "disk full"),
+            "Could not save history: disk full"
+        );
+        assert_eq!(
+            tr_fmt(Lang::Es, HISTORY_SAVE_FAILED, "disk full"),
+            "No se pudo guardar el historial: disk full"
+        );
     }
 
     #[test]

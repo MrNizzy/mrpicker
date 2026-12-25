@@ -1,13 +1,14 @@
 //! Modeless settings window (plain Win32 controls, custom look colors).
 
 #[cfg(windows)]
-pub use platform::{SettingsWindow, destroy, show};
+pub use platform::{SettingsWindow, destroy, refresh_history_if_open, show};
 
 #[cfg(windows)]
 mod platform {
     use crate::color::Rgb;
     use crate::config;
     use crate::format::{ColorFormat, format_samples};
+    use crate::history::{self, HISTORY_LIMIT};
     use crate::hotkey::{
         HOTKEY_ID, Hotkey, HotkeyErrorKind, HotkeyRegistration, build_chord, is_modifier_vk,
         modifier_bits, parse_hotkey_or_default,
@@ -15,12 +16,13 @@ mod platform {
     use crate::host::HostState;
     use crate::i18n::{
         self, Lang, LanguageChoice, ABOUT_DESCRIPTION, ABOUT_VERSION_FORMAT, AUTOSTART_ERROR,
-        AUTOSTART_LABEL, FORMAT_HEX, FORMAT_HSL, FORMAT_RGB, FORMAT_SECTION, HISTORY_PLACEHOLDER,
-        HOTKEY_CANCELLED, HOTKEY_ERROR_CONFLICT, HOTKEY_ERROR_FAILED,
-        HOTKEY_ERROR_MISSING_MODIFIER, HOTKEY_ERROR_MODIFIER_ONLY, HOTKEY_ERROR_RESTORE,
-        HOTKEY_ERROR_RESERVED_KEY, HOTKEY_ERROR_UNSUPPORTED_KEY, HOTKEY_HINT, HOTKEY_RECORDING,
-        HOTKEY_SECTION, LANGUAGE_ENGLISH, LANGUAGE_SPANISH, LANGUAGE_SYSTEM, LANGUAGE_SECTION,
-        STATUS_SAVED, STATUS_SAVE_FAILED,
+        AUTOSTART_LABEL, FORMAT_HEX, FORMAT_HSL, FORMAT_RGB, FORMAT_SECTION, HISTORY_CLEAR,
+        HISTORY_CLEARED, HISTORY_EMPTY, HISTORY_SAVE_FAILED, HISTORY_SECTION, HOTKEY_CANCELLED,
+        HOTKEY_ERROR_CONFLICT, HOTKEY_ERROR_FAILED, HOTKEY_ERROR_MISSING_MODIFIER,
+        HOTKEY_ERROR_MODIFIER_ONLY, HOTKEY_ERROR_RESTORE, HOTKEY_ERROR_RESERVED_KEY,
+        HOTKEY_ERROR_UNSUPPORTED_KEY, HOTKEY_HINT, HOTKEY_RECORDING, HOTKEY_SECTION,
+        LANGUAGE_ENGLISH, LANGUAGE_SPANISH, LANGUAGE_SYSTEM, LANGUAGE_SECTION, STATUS_SAVED,
+        STATUS_SAVE_FAILED,
     };
     use crate::look;
     use std::ffi::c_void;
@@ -40,7 +42,7 @@ mod platform {
         BN_CLICKED, BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_PUSHBUTTON,
         CallWindowProcW, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA,
         GWLP_WNDPROC, GetClientRect, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, RegisterClassExW,
-        SW_HIDE, SW_SHOWNORMAL, SendMessageW, SetForegroundWindow, SetWindowLongPtrW,
+        SW_HIDE, SW_SHOW, SW_SHOWNORMAL, SendMessageW, SetForegroundWindow, SetWindowLongPtrW,
         SetWindowTextW, ShowWindow, WM_CHAR, WM_CLOSE, WM_COMMAND, WM_CTLCOLORBTN, WM_CTLCOLOREDIT,
         WM_CTLCOLORSTATIC, WM_DESTROY, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS,
         WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETFONT, WM_SYSCHAR, WM_SYSKEYDOWN, WNDCLASSEXW,
@@ -52,11 +54,21 @@ mod platform {
     const SETTINGS_CLASS: &str = "MrPickerSettings";
     const SETTINGS_TITLE: &str = "mrpicker";
     const CLIENT_W: i32 = 480;
-    const CLIENT_H: i32 = 432;
+    const CLIENT_H: i32 = 556;
     const SAMPLE_COLOR: Rgb = Rgb::new(58, 123, 213);
     const SWATCH_X: i32 = 414;
     const SWATCH_Y: i32 = 108;
     const SWATCH_SIZE: i32 = 44;
+    const HISTORY_X: i32 = 24;
+    const HISTORY_TOP: i32 = 342;
+    const HISTORY_COLUMNS: usize = 4;
+    const HISTORY_COL_WIDTH: i32 = 108;
+    const HISTORY_ROW_HEIGHT: i32 = 22;
+    const HISTORY_SWATCH_SIZE: i32 = 14;
+    const HISTORY_SWATCH_OFFSET_Y: i32 = 2;
+    const HISTORY_LABEL_OFFSET_X: i32 = 20;
+    const HISTORY_LABEL_WIDTH: i32 = 84;
+    const HISTORY_LABEL_HEIGHT: i32 = 18;
 
     const ID_HOTKEY_RECORDER: i32 = 101;
     const ID_FORMAT_HEX: i32 = 102;
@@ -66,6 +78,7 @@ mod platform {
     const ID_LANG_SYSTEM: i32 = 106;
     const ID_LANG_ENGLISH: i32 = 107;
     const ID_LANG_SPANISH: i32 = 108;
+    const ID_CLEAR_HISTORY: i32 = 109;
 
     pub struct SettingsWindow {
         hwnd: HWND,
@@ -93,7 +106,9 @@ mod platform {
         background_brush: HBRUSH,
         control_brush: HBRUSH,
         accent_brush: HBRUSH,
+        border_brush: HBRUSH,
         sample_brush: HBRUSH,
+        window_hwnd: HWND,
         lbl_hotkey_section: HWND,
         btn_recorder: HWND,
         lbl_hotkey_msg: HWND,
@@ -106,7 +121,10 @@ mod platform {
         radio_system: HWND,
         radio_english: HWND,
         radio_spanish: HWND,
-        lbl_history: HWND,
+        lbl_history_section: HWND,
+        btn_clear_history: HWND,
+        lbl_history_empty: HWND,
+        history_labels: Vec<HWND>,
         lbl_about_line: HWND,
         lbl_about_desc: HWND,
         lbl_status: HWND,
@@ -126,6 +144,7 @@ mod platform {
                     self.background_brush,
                     self.control_brush,
                     self.accent_brush,
+                    self.border_brush,
                     self.sample_brush,
                 ] {
                     if !brush.0.is_null() {
@@ -229,6 +248,7 @@ mod platform {
                 let background_brush = CreateSolidBrush(colorref(palette.window_bg));
                 let control_brush = CreateSolidBrush(colorref(palette.control_bg));
                 let accent_brush = CreateSolidBrush(colorref(palette.accent));
+                let border_brush = CreateSolidBrush(colorref(palette.border));
                 let sample_brush = CreateSolidBrush(colorref(SAMPLE_COLOR));
                 Self {
                     host_state,
@@ -240,7 +260,9 @@ mod platform {
                     background_brush,
                     control_brush,
                     accent_brush,
+                    border_brush,
                     sample_brush,
+                    window_hwnd: HWND::default(),
                     lbl_hotkey_section: HWND::default(),
                     btn_recorder: HWND::default(),
                     lbl_hotkey_msg: HWND::default(),
@@ -253,7 +275,10 @@ mod platform {
                     radio_system: HWND::default(),
                     radio_english: HWND::default(),
                     radio_spanish: HWND::default(),
-                    lbl_history: HWND::default(),
+                    lbl_history_section: HWND::default(),
+                    btn_clear_history: HWND::default(),
+                    lbl_history_empty: HWND::default(),
+                    history_labels: Vec::new(),
                     lbl_about_line: HWND::default(),
                     lbl_about_desc: HWND::default(),
                     lbl_status: HWND::default(),
@@ -515,7 +540,8 @@ mod platform {
                     20,
                 )
             };
-            self.lbl_history = unsafe {
+            self.window_hwnd = parent;
+            self.lbl_history_section = unsafe {
                 self.create_child(
                     parent,
                     hinstance,
@@ -525,10 +551,60 @@ mod platform {
                     0,
                     x,
                     314,
+                    330,
+                    18,
+                )
+            };
+            self.btn_clear_history = unsafe {
+                self.create_child(
+                    parent,
+                    hinstance,
+                    "BUTTON",
+                    "",
+                    base | WS_TABSTOP.0 | (BS_PUSHBUTTON as u32),
+                    ID_CLEAR_HISTORY,
+                    376,
+                    310,
+                    80,
+                    24,
+                )
+            };
+            self.lbl_history_empty = unsafe {
+                self.create_child(
+                    parent,
+                    hinstance,
+                    "STATIC",
+                    "",
+                    label_style,
+                    0,
+                    x,
+                    HISTORY_TOP,
                     432,
                     18,
                 )
             };
+            self.history_labels.clear();
+            for index in 0..HISTORY_LIMIT {
+                let column = index % HISTORY_COLUMNS;
+                let row = index / HISTORY_COLUMNS;
+                let column_x = HISTORY_X + column as i32 * HISTORY_COL_WIDTH;
+                let row_y = HISTORY_TOP + row as i32 * HISTORY_ROW_HEIGHT;
+                let label = unsafe {
+                    self.create_child(
+                        parent,
+                        hinstance,
+                        "STATIC",
+                        "",
+                        label_style,
+                        0,
+                        column_x + HISTORY_LABEL_OFFSET_X,
+                        row_y,
+                        HISTORY_LABEL_WIDTH,
+                        HISTORY_LABEL_HEIGHT,
+                    )
+                };
+                self.history_labels.push(label);
+            }
             self.lbl_about_line = unsafe {
                 self.create_child(
                     parent,
@@ -538,7 +614,7 @@ mod platform {
                     label_style,
                     0,
                     x,
-                    338,
+                    462,
                     432,
                     18,
                 )
@@ -552,7 +628,7 @@ mod platform {
                     label_style,
                     0,
                     x,
-                    356,
+                    480,
                     432,
                     18,
                 )
@@ -566,7 +642,7 @@ mod platform {
                     label_style,
                     0,
                     x,
-                    382,
+                    506,
                     432,
                     40,
                 )
@@ -598,13 +674,90 @@ mod platform {
         parse_hotkey_or_default(&ctx.host().config.hotkey).format()
     }
 
-    fn format_radio_texts(lang: Lang) -> [String; 3] {
-        let samples = format_samples(SAMPLE_COLOR);
+    fn format_radio_texts(lang: Lang, sample: Rgb) -> [String; 3] {
+        let samples = format_samples(sample);
         [
             format!("{}   {}", i18n::tr(lang, FORMAT_HEX), samples[0].1),
             format!("{}   {}", i18n::tr(lang, FORMAT_RGB), samples[1].1),
             format!("{}   {}", i18n::tr(lang, FORMAT_HSL), samples[2].1),
         ]
+    }
+
+    fn latest_sample_color(ctx: &SettingsContext) -> Rgb {
+        ctx.host()
+            .history
+            .latest_color()
+            .unwrap_or(SAMPLE_COLOR)
+    }
+
+    fn update_format_radio_texts(ctx: &mut SettingsContext) {
+        let lang = ctx.lang;
+        let sample = latest_sample_color(ctx);
+        let texts = format_radio_texts(lang, sample);
+        set_text(ctx.radio_hex, &texts[0]);
+        set_text(ctx.radio_rgb, &texts[1]);
+        set_text(ctx.radio_hsl, &texts[2]);
+    }
+
+    fn update_sample_brush(ctx: &mut SettingsContext, color: Rgb) {
+        let brush = unsafe { CreateSolidBrush(colorref(color)) };
+        if brush.0.is_null() {
+            return;
+        }
+        let old = std::mem::replace(&mut ctx.sample_brush, brush);
+        if !old.0.is_null() {
+            unsafe {
+                let _ = DeleteObject(HGDIOBJ(old.0));
+            }
+        }
+    }
+
+    fn refresh_history(ctx: &mut SettingsContext) {
+        let entries: Vec<String> = ctx.host().history.entries().to_vec();
+        let empty = entries.is_empty();
+        for (index, label) in ctx.history_labels.iter().copied().enumerate() {
+            if label.0.is_null() {
+                continue;
+            }
+            if let Some(hex) = entries.get(index) {
+                set_text(label, hex);
+                unsafe {
+                    let _ = ShowWindow(label, SW_SHOW);
+                }
+            } else {
+                set_text(label, "");
+                unsafe {
+                    let _ = ShowWindow(label, SW_HIDE);
+                }
+            }
+        }
+        if !ctx.lbl_history_empty.0.is_null() {
+            if empty {
+                let lang = ctx.lang;
+                set_text(ctx.lbl_history_empty, i18n::tr(lang, HISTORY_EMPTY));
+            } else {
+                // Clear the text as well as hiding: the static must never show
+                // "No colours yet" over a populated grid.
+                set_text(ctx.lbl_history_empty, "");
+            }
+            unsafe {
+                let _ = ShowWindow(
+                    ctx.lbl_history_empty,
+                    if empty { SW_SHOW } else { SW_HIDE },
+                );
+            }
+        }
+        let sample = entries
+            .first()
+            .and_then(|hex| crate::color::parse_hex(hex))
+            .unwrap_or(SAMPLE_COLOR);
+        update_sample_brush(ctx, sample);
+        update_format_radio_texts(ctx);
+        if !ctx.window_hwnd.0.is_null() {
+            unsafe {
+                let _ = InvalidateRect(ctx.window_hwnd, None, false);
+            }
+        }
     }
 
     fn sync_control_states(ctx: &mut SettingsContext) {
@@ -635,16 +788,15 @@ mod platform {
         set_text(ctx.lbl_hotkey_section, i18n::tr(lang, HOTKEY_SECTION));
         set_text(ctx.lbl_hotkey_msg, i18n::tr(lang, HOTKEY_HINT));
         set_text(ctx.lbl_format_section, i18n::tr(lang, FORMAT_SECTION));
-        let format_texts = format_radio_texts(lang);
-        set_text(ctx.radio_hex, &format_texts[0]);
-        set_text(ctx.radio_rgb, &format_texts[1]);
-        set_text(ctx.radio_hsl, &format_texts[2]);
+        update_format_radio_texts(ctx);
         set_text(ctx.chk_autostart, i18n::tr(lang, AUTOSTART_LABEL));
         set_text(ctx.lbl_language_section, i18n::tr(lang, LANGUAGE_SECTION));
         set_text(ctx.radio_system, i18n::tr(lang, LANGUAGE_SYSTEM));
         set_text(ctx.radio_english, i18n::tr(lang, LANGUAGE_ENGLISH));
         set_text(ctx.radio_spanish, i18n::tr(lang, LANGUAGE_SPANISH));
-        set_text(ctx.lbl_history, i18n::tr(lang, HISTORY_PLACEHOLDER));
+        set_text(ctx.lbl_history_section, i18n::tr(lang, HISTORY_SECTION));
+        set_text(ctx.btn_clear_history, i18n::tr(lang, HISTORY_CLEAR));
+        set_text(ctx.lbl_history_empty, i18n::tr(lang, HISTORY_EMPTY));
         set_text(
             ctx.lbl_about_line,
             &i18n::tr_fmt(lang, ABOUT_VERSION_FORMAT, env!("CARGO_PKG_VERSION")),
@@ -660,6 +812,26 @@ mod platform {
         let host_lang = ctx.host().lang;
         ctx.lang = host_lang;
         apply_language_labels(ctx);
+        refresh_history(ctx);
+    }
+
+    fn clear_history(ctx: &mut SettingsContext) {
+        ctx.host_mut().history.clear();
+        let save_result = history::save(&ctx.host().history);
+        refresh_history(ctx);
+        let lang = ctx.lang;
+        match save_result {
+            Ok(()) => unsafe {
+                set_status(ctx, i18n::tr(lang, HISTORY_CLEARED), false);
+            },
+            Err(error) => {
+                eprintln!("mrpicker: could not save history: {error}");
+                let message = i18n::tr_fmt(lang, HISTORY_SAVE_FAILED, &error.to_string());
+                unsafe {
+                    set_status(ctx, &message, true);
+                }
+            }
+        }
     }
 
     fn restore_hotkey(host: &mut HostState, hwnd: HWND, old_hotkey: Hotkey) -> bool {
@@ -931,7 +1103,7 @@ mod platform {
             return ctx.palette.error;
         }
         if target == ctx.lbl_hotkey_msg
-            || target == ctx.lbl_history
+            || target == ctx.lbl_history_empty
             || target == ctx.lbl_about_desc
         {
             return ctx.palette.muted_text;
@@ -1040,6 +1212,7 @@ mod platform {
                             ID_LANG_SYSTEM => apply_language(ctx, LanguageChoice::System),
                             ID_LANG_ENGLISH => apply_language(ctx, LanguageChoice::English),
                             ID_LANG_SPANISH => apply_language(ctx, LanguageChoice::Spanish),
+                            ID_CLEAR_HISTORY => clear_history(ctx),
                             _ => {}
                         }
                     }
@@ -1108,6 +1281,42 @@ mod platform {
                             bottom: SWATCH_Y + SWATCH_SIZE - 2,
                         };
                         let _ = FillRect(hdc, &inner, ctx.sample_brush);
+                        for (index, hex) in ctx
+                            .host()
+                            .history
+                            .entries()
+                            .iter()
+                            .enumerate()
+                            .take(HISTORY_LIMIT)
+                        {
+                            let Some(rgb) = crate::color::parse_hex(hex) else {
+                                continue;
+                            };
+                            let column = (index % HISTORY_COLUMNS) as i32;
+                            let row = (index / HISTORY_COLUMNS) as i32;
+                            let x = HISTORY_X + column * HISTORY_COL_WIDTH;
+                            let y = HISTORY_TOP
+                                + row * HISTORY_ROW_HEIGHT
+                                + HISTORY_SWATCH_OFFSET_Y;
+                            let border = RECT {
+                                left: x,
+                                top: y,
+                                right: x + HISTORY_SWATCH_SIZE,
+                                bottom: y + HISTORY_SWATCH_SIZE,
+                            };
+                            let _ = FillRect(hdc, &border, ctx.border_brush);
+                            let fill = RECT {
+                                left: x + 1,
+                                top: y + 1,
+                                right: x + HISTORY_SWATCH_SIZE - 1,
+                                bottom: y + HISTORY_SWATCH_SIZE - 1,
+                            };
+                            let color_brush = CreateSolidBrush(colorref(rgb));
+                            if !color_brush.0.is_null() {
+                                let _ = FillRect(hdc, &fill, color_brush);
+                                let _ = DeleteObject(HGDIOBJ(color_brush.0));
+                            }
+                        }
                         let _ = EndPaint(hwnd, &paint);
                     }
                     return LRESULT(0);
@@ -1145,6 +1354,20 @@ mod platform {
         };
         unsafe {
             let _ = RegisterClassExW(&class);
+        }
+    }
+
+    pub fn refresh_history_if_open(state: &mut HostState) {
+        let Some(window) = state.settings.as_ref() else {
+            return;
+        };
+        let ctx_ptr = window.ctx_ptr;
+        if ctx_ptr.is_null() {
+            return;
+        }
+        unsafe {
+            let ctx = &mut *ctx_ptr;
+            refresh_history(ctx);
         }
     }
 

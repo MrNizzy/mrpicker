@@ -37,6 +37,7 @@ pub fn host_class_wide() -> Vec<u16> {
 mod platform {
     use super::{HostError, WM_APP_DO_PICK, WM_APP_REMOTE, WM_APP_TRAY};
     use crate::config::Config;
+    use crate::history::History;
     use crate::hotkey::HotkeyRegistration;
     use crate::i18n::Lang;
     use crate::instance::{RemoteAction, current_packed_version, decode_remote_command, resolve_remote};
@@ -60,6 +61,7 @@ mod platform {
         pub config: Config,
         pub look: ResolvedLook,
         pub lang: Lang,
+        pub history: History,
         pub settings: Option<SettingsWindow>,
     }
 
@@ -71,6 +73,7 @@ mod platform {
                 config,
                 look,
                 lang,
+                history: crate::history::load(),
                 settings: None,
             }
         }

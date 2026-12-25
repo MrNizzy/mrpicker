@@ -8,6 +8,7 @@ mod clipboard;
 mod color;
 mod config;
 mod format;
+mod history;
 mod host;
 mod hotkey;
 mod i18n;
@@ -205,6 +206,13 @@ fn report_color(rgb: color::Rgb) {
     );
 }
 
+fn record_pick_history(history: &mut history::History, rgb: color::Rgb) {
+    history.record(rgb);
+    if let Err(error) = history::save(history) {
+        eprintln!("mrpicker: could not save history: {error}");
+    }
+}
+
 #[cfg(windows)]
 fn run_pick_with_hotkey(default_format: format::ColorFormat, hotkey_spec: &str) -> i32 {
     use crate::hotkey::{HOTKEY_ID, HotkeyRegistration, parse_hotkey_or_default};
@@ -232,6 +240,8 @@ fn run_pick_with_hotkey(default_format: format::ColorFormat, hotkey_spec: &str) 
 
     match outcome {
         Ok(PickOutcome::Picked(rgb)) => {
+            let mut history = history::load();
+            record_pick_history(&mut history, rgb);
             report_color(rgb);
             0
         }
@@ -310,7 +320,11 @@ fn run_resident(
         if message.message == WM_APP_DO_PICK {
             let default_format = state.config.default_format;
             match overlay::pick_once(default_format) {
-                Ok(PickOutcome::Picked(rgb)) => report_color(rgb),
+                Ok(PickOutcome::Picked(rgb)) => {
+                    record_pick_history(&mut state.history, rgb);
+                    settings_window::refresh_history_if_open(&mut state);
+                    report_color(rgb);
+                }
                 Ok(PickOutcome::Cancelled) => {}
                 Err(error) => eprintln!("mrpicker: pick failed: {error}"),
             }
