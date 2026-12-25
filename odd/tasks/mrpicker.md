@@ -62,12 +62,12 @@ uninstall target checks); `cargo test` and `cargo clippy` green before each work
 
 | ID | Task | Specs | Route | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | F0 scaffold: gitignore, Cargo.toml, build config for Windows GNU self-contained linker, src skeleton, args parser + tests, look/settings reader + tests, layout detection + tests, local dev manifest + `addons-entry.json` generator script, CI workflow, LICENSE, README | S1, S6, S8, S10 | gentle-ai-worker | pending |
-| T2 | F1 hotkey, tray, virtual-desktop capture worker, non-activating dim overlay + loupe, click/Esc cancel | S2, S3, S7 | deferred | pending |
-| T3 | F2 color conversions/formats, clipboard copy + retry, in-overlay confirmation, config defaults | S5, S10 | deferred | pending |
-| T4 | F3 resident lifecycle, stable launcher, autostart toggle, settings window, `--pick`/`--settings`/`--quit`, update handover, `--uninstall` cleanup | S6, S8, S9 | deferred | pending |
-| T5 | F4 history (20, no timestamps), history UI, clear, optional custom formats/color name per DESIGN.md | S4, S9 | deferred | pending |
-| T6 | F5 store listing: icon/screenshots, English store copy, release zip workflow, addons entry with sha256/size, full test pass, PR to `addons.json` | S1, S6, S10 | deferred | pending |
+| T1 | F0 scaffold: gitignore, Cargo.toml, build config for Windows GNU self-contained linker, src skeleton, args parser + tests, look/settings reader + tests, layout detection + tests, local dev manifest + `addons-entry.json` generator script, CI workflow, LICENSE, README | S1, S6, S8, S10 | gentle-ai-worker | 3d00017 |
+| T2 | F1 hotkey, tray, virtual-desktop capture worker, non-activating dim overlay + loupe, click/Esc cancel | S2, S3, S7 | gentle-ai-worker | bf6ba20 |
+| T3 | F2 color conversions/formats, clipboard copy + retry, in-overlay confirmation, config defaults | S5, S10 | gentle-ai-worker | 84ff6d9 |
+| T4 | F3 resident lifecycle, stable launcher, autostart toggle, settings window, `--pick`/`--settings`/`--quit`, update handover, `--uninstall` cleanup | S6, S8, S9 | gentle-ai-worker (T4a/T4b) | b2c2853, 62d3361 |
+| T5 | F4 history (20, no timestamps), history UI, clear, optional custom formats/color name per DESIGN.md | S4, S9 | gentle-ai-worker | da431a8 |
+| T6 | F5 store listing: icon/screenshots, English store copy, release zip workflow, addons entry with sha256/size, full test pass, PR to `addons.json` | S1, S6, S10 | gentle-ai-worker (PR pending user) | 7757846 |
 
 ## Log
 
@@ -90,3 +90,13 @@ Win32 + Direct2D/DirectComposition stack (no GPUI) with the performance decision
 
 L9 (answers to the open decisions): name "mrpicker"; hotkey "Ctrl+Alt+C"; overlay "Pantalla atenuada +
 panel lupa"; history "20 colores, sin fechas".
+
+L10 (evidence): commits 3d00017 (T1, 43 tests), bf6ba20 (T2, 65), 84ff6d9 (T3, 90), b2c2853 (T4a, 101),
+62d3361 (T4b, 114), da431a8 (T5, 127), 7757846 (T6). Visual smoke: pick overlay (dim + loupe + live
+#rrggbb) and settings window (history grid with swatches/HEX, Clear, latest-colour format samples,
+hotkey Ctrl+Alt+C, autostart opt-in, language System/English/Español). Final checks: cargo test --locked
+127 passed/0 failed; cargo clippy --all-targets --locked -- -D warnings clean; cargo build --release
+--locked ok; tools/package_addon.ps1 -Arch x64 ok (zip 508100 bytes, sha256
+69e80ee8d93e21cd8b147cffd49c0c2d67f21f0afbba4472a209906b58c41176, exe 1074688 bytes).
+Pending external steps (user): create remote repo, push, tag v0.1.0, open PR to addons.json. Arm64 build only
+on CI; tray icon uses the system default; optional parity items (custom formats, colour names) not implemented.
