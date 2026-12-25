@@ -42,6 +42,11 @@ pub fn format_color(rgb: Rgb, format: ColorFormat) -> String {
     }
 }
 
+/// Sample values shown in the settings window for each built-in format.
+pub fn format_samples(rgb: Rgb) -> [(ColorFormat, String); 3] {
+    ColorFormat::ALL.map(|format| (format, format_color(rgb, format)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -99,5 +104,27 @@ mod tests {
         assert_eq!(format_color(spec, ColorFormat::Hex), "#353331");
         assert_eq!(format_color(spec, ColorFormat::Rgb), "rgb(53, 51, 49)");
         assert_eq!(format_color(spec, ColorFormat::Hsl), "hsl(30, 4%, 20%)");
+    }
+
+    #[test]
+    fn format_samples_cover_every_built_in_format_in_order() {
+        let sample = Rgb::new(58, 123, 213);
+        let samples = format_samples(sample);
+        assert_eq!(samples[0], (ColorFormat::Hex, "#3a7bd5".to_string()));
+        assert_eq!(samples[1], (ColorFormat::Rgb, "rgb(58, 123, 213)".to_string()));
+        assert_eq!(
+            samples[2],
+            (
+                ColorFormat::Hsl,
+                format_color(sample, ColorFormat::Hsl)
+            )
+        );
+        assert_eq!(
+            samples.iter().map(|(format, _)| *format).collect::<Vec<_>>(),
+            ColorFormat::ALL.to_vec()
+        );
+        let other = format_samples(Rgb::new(0, 0, 0));
+        assert_eq!(other[0].1, "#000000");
+        assert_ne!(samples, other);
     }
 }

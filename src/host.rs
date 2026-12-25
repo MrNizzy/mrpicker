@@ -21,7 +21,9 @@ impl fmt::Display for HostError {
 impl std::error::Error for HostError {}
 
 #[cfg(windows)]
-pub use platform::{HostState, create_host_window, destroy_host_window};
+pub use platform::{
+    HostState, create_host_window, destroy_host_window, set_state_pointer,
+};
 
 #[cfg(windows)]
 pub fn host_class_wide() -> Vec<u16> {
@@ -34,16 +36,20 @@ pub fn host_class_wide() -> Vec<u16> {
 #[cfg(windows)]
 mod platform {
     use super::{HostError, WM_APP_DO_PICK, WM_APP_REMOTE, WM_APP_TRAY};
+    use crate::config::Config;
     use crate::hotkey::HotkeyRegistration;
+    use crate::i18n::Lang;
     use crate::instance::{RemoteAction, current_packed_version, decode_remote_command, resolve_remote};
+    use crate::look::ResolvedLook;
     use crate::overlay;
+    use crate::settings_window::SettingsWindow;
     use crate::tray::{TrayClick, TrayCommand, TrayIcon};
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DestroyWindow, HMENU, HWND_MESSAGE, PostMessageW,
-        PostQuitMessage, RegisterClassExW, SetWindowLongPtrW, WINDOW_EX_STYLE, WINDOW_STYLE,
-        WM_DESTROY, WM_HOTKEY, WNDCLASSEXW, GWLP_USERDATA,
+        CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindowLongPtrW, HMENU, HWND_MESSAGE,
+        PostMessageW, PostQuitMessage, RegisterClassExW, SetWindowLongPtrW, WINDOW_EX_STYLE,
+        WINDOW_STYLE, WM_DESTROY, WM_HOTKEY, WNDCLASSEXW, GWLP_USERDATA,
     };
     use windows::core::{PCWSTR, w};
 
@@ -51,6 +57,36 @@ mod platform {
     pub struct HostState {
         pub tray: Option<TrayIcon>,
         pub hotkey: Option<HotkeyRegistration>,
+        pub config: Config,
+        pub look: ResolvedLook,
+        pub lang: Lang,
+        pub settings: Option<SettingsWindow>,
+    }
+
+    impl HostState {
+        pub fn new(config: Config, look: ResolvedLook, lang: Lang) -> Self {
+            Self {
+                tray: None,
+                hotkey: None,
+                config,
+                look,
+                lang,
+                settings: None,
+            }
+        }
+    }
+
+    fn state_ptr(hwnd: HWND) -> *mut HostState {
+        (unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) }) as *mut HostState
+    }
+
+    fn show_settings(hwnd: HWND) {
+        let pointer = state_ptr(hwnd);
+        if pointer.is_null() {
+            return;
+        }
+        let state = unsafe { &mut *pointer };
+        crate::settings_window::show(hwnd, state);
     }
 
     fn post_pick(hwnd: HWND) {
@@ -85,7 +121,13 @@ mod platform {
                         }
                     }
                     Some(TrayClick::Menu) => {
-                        if let Some(command) = crate::tray::show_tray_menu(hwnd) {
+                        let pointer = state_ptr(hwnd);
+                        let lang = if pointer.is_null() {
+                            Lang::En
+                        } else {
+                            unsafe { (*pointer).lang }
+                        };
+                        if let Some(command) = crate::tray::show_tray_menu(hwnd, lang) {
                             match command {
                                 TrayCommand::Pick => {
                                     if overlay::is_active() {
@@ -94,11 +136,7 @@ mod platform {
                                         post_pick(hwnd);
                                     }
                                 }
-                                TrayCommand::Settings => {
-                                    eprintln!(
-                                        "mrpicker: settings window is not available yet"
-                                    );
-                                }
+                                TrayCommand::Settings => show_settings(hwnd),
                                 TrayCommand::Quit => unsafe {
                                     PostQuitMessage(0);
                                 },
@@ -127,9 +165,8 @@ mod platform {
                             post_pick(hwnd);
                         }
                     }
-                    RemoteAction::Settings => {
-                        eprintln!("mrpicker: settings window is not available yet");
-                    }
+                    RemoteAction::Settings => show_settings(hwnd),
+                    RemoteAction::Stay => {}
                 }
                 return LRESULT(action.reply_code());
             }
@@ -179,6 +216,12 @@ mod platform {
         .map_err(|error| HostError {
             code: error.code().0 as u32,
         })
+    }
+
+    pub fn set_state_pointer(hwnd: HWND, state: *mut HostState) {
+        unsafe {
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, state as isize);
+        }
     }
 
     pub fn destroy_host_window(hwnd: HWND) {

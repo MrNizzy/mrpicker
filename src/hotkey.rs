@@ -135,6 +135,71 @@ pub fn parse_hotkey(spec: &str) -> Result<Hotkey, HotkeyParseError> {
     Ok(Hotkey::new(modifiers, vk))
 }
 
+// Win32 virtual-key codes used by the recorder.
+pub const VK_ESCAPE: u32 = 0x1B;
+
+pub fn is_modifier_vk(vk: u32) -> bool {
+    matches!(vk, 0x10 | 0x11 | 0x12 | 0x5B | 0x5C | 0xA0..=0xA5)
+}
+
+pub fn modifier_bits(ctrl: bool, alt: bool, shift: bool, win: bool) -> u32 {
+    let mut bits = 0u32;
+    if ctrl {
+        bits |= MOD_CONTROL;
+    }
+    if alt {
+        bits |= MOD_ALT;
+    }
+    if shift {
+        bits |= MOD_SHIFT;
+    }
+    if win {
+        bits |= MOD_WIN;
+    }
+    bits
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChordError {
+    ModifierOnly,
+    MissingModifier,
+    UnsupportedKey,
+    ReservedKey,
+}
+
+impl fmt::Display for ChordError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let message = match self {
+            ChordError::ModifierOnly => "a modifier key alone is not a hotkey",
+            ChordError::MissingModifier => "hotkey needs Ctrl, Alt, Shift or Win",
+            ChordError::UnsupportedKey => "that key cannot be used in a hotkey",
+            ChordError::ReservedKey => "that key is reserved",
+        };
+        f.write_str(message)
+    }
+}
+
+pub fn build_chord(modifiers: u32, vk: u32) -> Result<Hotkey, ChordError> {
+    if is_modifier_vk(vk) {
+        return Err(ChordError::ModifierOnly);
+    }
+    if vk == VK_ESCAPE {
+        return Err(ChordError::ReservedKey);
+    }
+    let modifiers = modifiers & (MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_WIN);
+    if modifiers == 0 {
+        return Err(ChordError::MissingModifier);
+    }
+    let supported = (b'A' as u32..=b'Z' as u32).contains(&vk)
+        || (b'0' as u32..=b'9' as u32).contains(&vk)
+        || (0x70..=0x87).contains(&vk)
+        || matches!(vk, 0x20 | 0x09 | 0x0D);
+    if !supported {
+        return Err(ChordError::UnsupportedKey);
+    }
+    Ok(Hotkey::new(modifiers, vk))
+}
+
 fn parse_key(token: &str) -> Option<u32> {
     let upper = token.to_ascii_uppercase();
     if upper.len() == 1 {
@@ -351,5 +416,67 @@ mod tests {
         let err = HotkeyError::from_code(1409);
         assert_eq!(err.kind, HotkeyErrorKind::Conflict);
         assert!(err.to_string().contains("already registered"));
+    }
+
+    #[test]
+    fn chord_builder_requires_modifier_and_supported_key() {
+        assert_eq!(
+            build_chord(MOD_CONTROL | MOD_ALT, b'C' as u32),
+            Ok(Hotkey::new(MOD_CONTROL | MOD_ALT, b'C' as u32))
+        );
+        assert_eq!(
+            build_chord(MOD_CONTROL, 0x70),
+            Ok(Hotkey::new(MOD_CONTROL, 0x70))
+        );
+        assert_eq!(
+            build_chord(MOD_SHIFT | MOD_WIN, b'9' as u32),
+            Ok(Hotkey::new(MOD_SHIFT | MOD_WIN, b'9' as u32))
+        );
+        assert_eq!(
+            build_chord(MOD_ALT, 0x20),
+            Ok(Hotkey::new(MOD_ALT, 0x20))
+        );
+        assert_eq!(
+            build_chord(MOD_CONTROL, 0x0D),
+            Ok(Hotkey::new(MOD_CONTROL, 0x0D))
+        );
+
+        assert_eq!(
+            build_chord(MOD_CONTROL, 0x11),
+            Err(ChordError::ModifierOnly)
+        );
+        assert_eq!(build_chord(0, b'C' as u32), Err(ChordError::MissingModifier));
+        assert_eq!(
+            build_chord(MOD_CONTROL, 0xBF),
+            Err(ChordError::UnsupportedKey)
+        );
+        assert_eq!(
+            build_chord(MOD_CONTROL, 0x1B),
+            Err(ChordError::ReservedKey)
+        );
+        assert_eq!(
+            build_chord(MOD_CONTROL | 0x8000, b'X' as u32),
+            Ok(Hotkey::new(MOD_CONTROL, b'X' as u32))
+        );
+    }
+
+    #[test]
+    fn chord_builder_helpers_classify_modifier_virtual_keys() {
+        for vk in [0x10, 0x11, 0x12, 0x5B, 0x5C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5] {
+            assert!(is_modifier_vk(vk), "vk={vk:#x}");
+        }
+        for vk in [b'A' as u32, b'0' as u32, 0x70, 0x20, 0x1B] {
+            assert!(!is_modifier_vk(vk), "vk={vk:#x}");
+        }
+        assert_eq!(modifier_bits(true, false, true, false), MOD_CONTROL | MOD_SHIFT);
+        assert_eq!(modifier_bits(false, true, false, true), MOD_ALT | MOD_WIN);
+        assert_eq!(modifier_bits(false, false, false, false), 0);
+    }
+
+    #[test]
+    fn built_chord_formats_and_parses_back() {
+        let chord = build_chord(MOD_CONTROL | MOD_ALT, b'C' as u32).expect("valid chord");
+        assert_eq!(chord.format(), "Ctrl+Alt+C");
+        assert_eq!(parse_hotkey(&chord.format()), Ok(chord));
     }
 }

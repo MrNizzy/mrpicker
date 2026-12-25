@@ -10,6 +10,7 @@ pub const REMOTE_COMMAND_PICK: u32 = 2;
 pub const REMOTE_COMMAND_SETTINGS: u32 = 3;
 pub const REMOTE_COMMAND_QUIT: u32 = 4;
 pub const REMOTE_COMMAND_UNINSTALL: u32 = 5;
+pub const REMOTE_COMMAND_RESIDENT: u32 = 6;
 
 pub const REMOTE_TIMEOUT_MS: u32 = 2000;
 pub const SHUTDOWN_WAIT_MS: u64 = 3000;
@@ -19,6 +20,7 @@ pub enum RemoteAction {
     Exit { handover: bool },
     Pick,
     Settings,
+    Stay,
 }
 
 impl RemoteAction {
@@ -48,6 +50,7 @@ pub fn encode_remote_command(command: Remote) -> u32 {
         Remote::Open => REMOTE_COMMAND_OPEN,
         Remote::Pick => REMOTE_COMMAND_PICK,
         Remote::Settings => REMOTE_COMMAND_SETTINGS,
+        Remote::Resident => REMOTE_COMMAND_RESIDENT,
         Remote::Quit => REMOTE_COMMAND_QUIT,
         Remote::Uninstall => REMOTE_COMMAND_UNINSTALL,
     }
@@ -58,6 +61,7 @@ pub fn decode_remote_command(code: u32) -> Option<Remote> {
         REMOTE_COMMAND_OPEN => Some(Remote::Open),
         REMOTE_COMMAND_PICK => Some(Remote::Pick),
         REMOTE_COMMAND_SETTINGS => Some(Remote::Settings),
+        REMOTE_COMMAND_RESIDENT => Some(Remote::Resident),
         REMOTE_COMMAND_QUIT => Some(Remote::Quit),
         REMOTE_COMMAND_UNINSTALL => Some(Remote::Uninstall),
         _ => None,
@@ -79,6 +83,13 @@ pub fn resolve_remote(
         }
         Remote::Pick => RemoteAction::Pick,
         Remote::Settings => RemoteAction::Settings,
+        Remote::Resident => {
+            if reply_to_open(running_version, sender_version) == OpenReply::Quit {
+                RemoteAction::Exit { handover: true }
+            } else {
+                RemoteAction::Stay
+            }
+        }
         Remote::Quit | Remote::Uninstall => RemoteAction::Exit { handover: false },
     }
 }
@@ -102,7 +113,7 @@ pub fn multi_instance_enabled() -> bool {
 }
 
 #[cfg(windows)]
-pub use platform::{host_running, send_remote, wait_for_host_gone};
+pub use platform::{send_remote, wait_for_host_gone};
 
 #[cfg(windows)]
 mod platform {
@@ -184,7 +195,7 @@ mod platform {
 }
 
 #[cfg(not(windows))]
-pub use fallback::{host_running, send_remote, wait_for_host_gone};
+pub use fallback::{send_remote, wait_for_host_gone};
 
 #[cfg(not(windows))]
 mod fallback {
@@ -213,6 +224,7 @@ mod tests {
             Remote::Open,
             Remote::Pick,
             Remote::Settings,
+            Remote::Resident,
             Remote::Quit,
             Remote::Uninstall,
         ] {
@@ -272,5 +284,25 @@ mod tests {
             reply_to_open(older, newer) == OpenReply::Quit,
             matches!(takeover, RemoteAction::Exit { handover: true })
         );
+    }
+
+    #[test]
+    fn resident_handover_asks_older_to_quit_and_never_evicts_newer() {
+        let older = pack_version("1.2.3");
+        let newer = pack_version("1.2.4");
+
+        let takeover = resolve_remote(Remote::Resident, older, newer);
+        assert_eq!(takeover, RemoteAction::Exit { handover: true });
+        assert_eq!(takeover.reply_code(), REMOTE_REPLY_TAKEOVER);
+        assert_eq!(follow_open_reply(takeover.reply_code()), OpenSenderAction::TakeOver);
+
+        let stay = resolve_remote(Remote::Resident, newer, older);
+        assert_eq!(stay, RemoteAction::Stay);
+        assert_eq!(stay.reply_code(), REMOTE_REPLY_KEEP_RUNNING);
+        assert_eq!(follow_open_reply(stay.reply_code()), OpenSenderAction::StayDone);
+
+        let same = resolve_remote(Remote::Resident, older, older);
+        assert_eq!(same, RemoteAction::Stay);
+        assert_eq!(follow_open_reply(same.reply_code()), OpenSenderAction::StayDone);
     }
 }

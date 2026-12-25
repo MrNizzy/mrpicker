@@ -1,6 +1,7 @@
 //! Pure parsing of rustyfiles' look/settings files and the add-on's
 //! `--theme`/`--lang` fallbacks.
 
+use crate::color::Rgb;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -303,6 +304,147 @@ pub fn effective_language(resolved: Option<&str>, windows_locale: Option<&str>) 
         .and_then(normalize_language)
         .or_else(|| windows_locale.and_then(normalize_language))
         .unwrap_or_else(|| "en".to_string())
+}
+
+/// Resolved colors for the settings window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SettingsPalette {
+    pub window_bg: Rgb,
+    pub text: Rgb,
+    pub muted_text: Rgb,
+    pub control_bg: Rgb,
+    pub control_text: Rgb,
+    pub border: Rgb,
+    pub accent: Rgb,
+    pub accent_text: Rgb,
+    pub error: Rgb,
+}
+
+pub fn parse_hex_color(raw: &str) -> Option<Rgb> {
+    crate::color::parse_hex(raw)
+}
+
+pub fn contrast_text(background: Rgb) -> Rgb {
+    let luma = 0.2126 * f64::from(background.r)
+        + 0.7152 * f64::from(background.g)
+        + 0.0722 * f64::from(background.b);
+    if luma > 140.0 {
+        Rgb::new(0, 0, 0)
+    } else {
+        Rgb::new(255, 255, 255)
+    }
+}
+
+pub fn resolve_settings_palette(
+    theme: Theme,
+    system_dark: bool,
+    accent: Option<&str>,
+) -> SettingsPalette {
+    let is_black = theme == Theme::Black;
+    let is_dark = match theme {
+        Theme::Light => false,
+        Theme::Dark | Theme::Black => true,
+        Theme::System => system_dark,
+    };
+    let palette = if is_black {
+        SettingsPalette {
+            window_bg: Rgb::new(8, 8, 8),
+            text: Rgb::new(245, 245, 245),
+            muted_text: Rgb::new(160, 160, 160),
+            control_bg: Rgb::new(22, 22, 22),
+            control_text: Rgb::new(245, 245, 245),
+            border: Rgb::new(51, 51, 51),
+            accent: Rgb::new(76, 194, 255),
+            accent_text: Rgb::new(0, 0, 0),
+            error: Rgb::new(255, 153, 164),
+        }
+    } else if is_dark {
+        SettingsPalette {
+            window_bg: Rgb::new(32, 32, 32),
+            text: Rgb::new(242, 242, 242),
+            muted_text: Rgb::new(176, 176, 176),
+            control_bg: Rgb::new(45, 45, 48),
+            control_text: Rgb::new(242, 242, 242),
+            border: Rgb::new(74, 74, 74),
+            accent: Rgb::new(76, 194, 255),
+            accent_text: Rgb::new(0, 0, 0),
+            error: Rgb::new(255, 153, 164),
+        }
+    } else {
+        SettingsPalette {
+            window_bg: Rgb::new(243, 243, 243),
+            text: Rgb::new(27, 27, 27),
+            muted_text: Rgb::new(95, 95, 95),
+            control_bg: Rgb::new(255, 255, 255),
+            control_text: Rgb::new(27, 27, 27),
+            border: Rgb::new(200, 200, 200),
+            accent: Rgb::new(0, 103, 192),
+            accent_text: Rgb::new(255, 255, 255),
+            error: Rgb::new(196, 43, 28),
+        }
+    };
+    let accent = accent
+        .and_then(parse_hex_color)
+        .unwrap_or(palette.accent);
+    SettingsPalette {
+        accent,
+        accent_text: contrast_text(accent),
+        ..palette
+    }
+}
+
+#[cfg(windows)]
+pub fn system_uses_dark_theme() -> bool {
+    use windows::Win32::Foundation::ERROR_SUCCESS;
+    use windows::Win32::System::Registry::{
+        HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, REG_DWORD, RegCloseKey, RegOpenKeyExW,
+        RegQueryValueExW,
+    };
+    use windows::core::PCWSTR;
+
+    let subkey: Vec<u16> = "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let value_name: Vec<u16> = "AppsUseLightTheme"
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let mut key = HKEY::default();
+    let status = unsafe {
+        RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            PCWSTR(subkey.as_ptr()),
+            0,
+            KEY_QUERY_VALUE,
+            &mut key,
+        )
+    };
+    if status != ERROR_SUCCESS {
+        return false;
+    }
+    let mut data = 0u32;
+    let mut size = std::mem::size_of::<u32>() as u32;
+    let mut kind = windows::Win32::System::Registry::REG_VALUE_TYPE::default();
+    let status = unsafe {
+        RegQueryValueExW(
+            key,
+            PCWSTR(value_name.as_ptr()),
+            None,
+            Some(&mut kind),
+            Some((&mut data as *mut u32).cast::<u8>()),
+            Some(&mut size),
+        )
+    };
+    unsafe {
+        let _ = RegCloseKey(key);
+    }
+    status == ERROR_SUCCESS && kind == REG_DWORD && data == 0
+}
+
+#[cfg(not(windows))]
+pub fn system_uses_dark_theme() -> bool {
+    false
 }
 
 #[cfg(windows)]
@@ -713,5 +855,49 @@ hg_blur = 1
         assert_eq!(effective_language(None, Some("de-DE")), "de");
         assert_eq!(effective_language(None, None), "en");
         assert_eq!(effective_language(Some(""), Some("")), "en");
+    }
+
+    #[test]
+    fn hex_colors_parse_and_reject_invalid_values() {
+        assert_eq!(parse_hex_color("#ff8800"), Some(Rgb::new(255, 136, 0)));
+        assert_eq!(parse_hex_color("ff8800"), Some(Rgb::new(255, 136, 0)));
+        assert_eq!(parse_hex_color("  #00AAff "), Some(Rgb::new(0, 170, 255)));
+        assert_eq!(parse_hex_color("#fff"), None);
+        assert_eq!(parse_hex_color("#gggggg"), None);
+        assert_eq!(parse_hex_color(""), None);
+    }
+
+    #[test]
+    fn contrast_text_picks_black_or_white_by_luminance() {
+        assert_eq!(contrast_text(Rgb::new(255, 255, 255)), Rgb::new(0, 0, 0));
+        assert_eq!(contrast_text(Rgb::new(0, 0, 0)), Rgb::new(255, 255, 255));
+        assert_eq!(contrast_text(Rgb::new(255, 255, 0)), Rgb::new(0, 0, 0));
+        assert_eq!(contrast_text(Rgb::new(0, 0, 128)), Rgb::new(255, 255, 255));
+    }
+
+    #[test]
+    fn settings_palette_follows_theme_system_fallback_and_accent() {
+        let light = resolve_settings_palette(Theme::Light, true, None);
+        let dark = resolve_settings_palette(Theme::Dark, false, None);
+        let black = resolve_settings_palette(Theme::Black, false, None);
+        assert!(light.window_bg.r > dark.window_bg.r);
+        assert!(dark.window_bg.r > black.window_bg.r);
+        assert!(light.text.r < light.window_bg.r);
+        assert!(dark.text.r > dark.window_bg.r);
+
+        assert_eq!(
+            resolve_settings_palette(Theme::System, false, None),
+            light
+        );
+        assert_eq!(
+            resolve_settings_palette(Theme::System, true, None),
+            dark
+        );
+
+        let accented = resolve_settings_palette(Theme::Light, false, Some("#ff8800"));
+        assert_eq!(accented.accent, Rgb::new(255, 136, 0));
+        assert_eq!(accented.accent_text, contrast_text(accented.accent));
+        let invalid = resolve_settings_palette(Theme::Light, false, Some("bogus"));
+        assert_eq!(invalid.accent, light.accent);
     }
 }

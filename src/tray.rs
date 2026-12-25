@@ -76,7 +76,11 @@ mod platform {
         MF_SEPARATOR, MF_STRING, PostMessageW, SetForegroundWindow, TPM_NONOTIFY, TPM_RETURNCMD,
         TPM_RIGHTBUTTON, TrackPopupMenu, WM_NULL,
     };
-    use windows::core::{PCWSTR, w};
+    use windows::core::PCWSTR;
+
+    fn wide(text: &str) -> Vec<u16> {
+        text.encode_utf16().chain(std::iter::once(0)).collect()
+    }
 
     fn fill_wide(buffer: &mut [u16], text: &str) {
         buffer.fill(0);
@@ -157,15 +161,35 @@ mod platform {
         }
     }
 
-    pub fn show_tray_menu(hwnd: HWND) -> Option<TrayCommand> {
+    pub fn show_tray_menu(hwnd: HWND, lang: crate::i18n::Lang) -> Option<TrayCommand> {
         let menu = unsafe { CreatePopupMenu() }.ok()?;
+        let pick_label = wide(crate::i18n::tr(lang, crate::i18n::TRAY_PICK));
+        let settings_label = wide(crate::i18n::tr(lang, crate::i18n::TRAY_SETTINGS));
+        let quit_label = wide(crate::i18n::tr(lang, crate::i18n::TRAY_QUIT));
         let build = unsafe {
-            AppendMenuW(menu, MF_STRING, MENU_PICK as usize, w!("Pick color"))
-                .and_then(|()| {
-                    AppendMenuW(menu, MF_STRING, MENU_SETTINGS as usize, w!("Settings"))
-                })
-                .and_then(|()| AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null()))
-                .and_then(|()| AppendMenuW(menu, MF_STRING, MENU_QUIT as usize, w!("Quit")))
+            AppendMenuW(
+                menu,
+                MF_STRING,
+                MENU_PICK as usize,
+                PCWSTR(pick_label.as_ptr()),
+            )
+            .and_then(|()| {
+                AppendMenuW(
+                    menu,
+                    MF_STRING,
+                    MENU_SETTINGS as usize,
+                    PCWSTR(settings_label.as_ptr()),
+                )
+            })
+            .and_then(|()| AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null()))
+            .and_then(|()| {
+                AppendMenuW(
+                    menu,
+                    MF_STRING,
+                    MENU_QUIT as usize,
+                    PCWSTR(quit_label.as_ptr()),
+                )
+            })
         };
         if build.is_err() {
             unsafe {

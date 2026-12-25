@@ -10,12 +10,14 @@ mod config;
 mod format;
 mod host;
 mod hotkey;
+mod i18n;
 mod instance;
 mod launcher;
 mod layout;
 mod look;
 mod overlay;
 mod paths;
+mod settings_window;
 mod tray;
 
 use args::Command;
@@ -54,19 +56,20 @@ fn main() {
     }
 
     let resolved = look::resolve_from_env(&parsed_args);
-    let _language = look::effective_language(
+    let config = config::load();
+    let lang = i18n::resolve_lang(
+        config.language.as_deref(),
         resolved.language.as_deref(),
         look::windows_display_language().as_deref(),
     );
 
-    let config = config::load();
     let exit_code = match parsed_args.command {
         Command::Uninstall => 0,
         Command::Quit => run_quit(),
-        Command::Settings => run_settings(),
+        Command::Settings => run_settings(&config, &resolved, lang),
         Command::Pick => run_pick(&config),
-        Command::Open => run_open(&config),
-        Command::Resident => run_resident_command(&config),
+        Command::Open => run_open(&config, &resolved, lang),
+        Command::Resident => run_resident_command(&config, &resolved, lang),
     };
     std::process::exit(exit_code);
 }
@@ -108,7 +111,11 @@ fn run_quit() -> i32 {
     0
 }
 
-fn run_settings() -> i32 {
+fn run_settings(
+    config: &config::Config,
+    look: &look::ResolvedLook,
+    lang: i18n::Lang,
+) -> i32 {
     if !instance::multi_instance_enabled() {
         match instance::send_remote(args::Remote::Settings, instance::current_packed_version()) {
             instance::SendOutcome::Replied(_) => return 0,
@@ -119,8 +126,7 @@ fn run_settings() -> i32 {
             }
         }
     }
-    eprintln!("mrpicker: settings window is not available yet");
-    0
+    run_resident(config.clone(), look.clone(), lang, true)
 }
 
 fn run_pick(config: &config::Config) -> i32 {
@@ -137,7 +143,11 @@ fn run_pick(config: &config::Config) -> i32 {
     run_pick_with_hotkey(config.default_format, &config.hotkey)
 }
 
-fn run_open(config: &config::Config) -> i32 {
+fn run_open(
+    config: &config::Config,
+    look: &look::ResolvedLook,
+    lang: i18n::Lang,
+) -> i32 {
     if !instance::multi_instance_enabled() {
         match instance::send_remote(args::Remote::Open, instance::current_packed_version()) {
             instance::SendOutcome::Replied(reply) => match instance::follow_open_reply(reply) {
@@ -146,7 +156,7 @@ fn run_open(config: &config::Config) -> i32 {
                     if !instance::wait_for_host_gone(instance::SHUTDOWN_WAIT_MS) {
                         eprintln!("mrpicker: previous instance did not exit within 3 s");
                     }
-                    return run_resident(config.default_format, &config.hotkey);
+                    return run_resident(config.clone(), look.clone(), lang, false);
                 }
             },
             instance::SendOutcome::NoInstance => {}
@@ -156,14 +166,33 @@ fn run_open(config: &config::Config) -> i32 {
             }
         }
     }
-    run_resident(config.default_format, &config.hotkey)
+    run_resident(config.clone(), look.clone(), lang, false)
 }
 
-fn run_resident_command(config: &config::Config) -> i32 {
-    if !instance::multi_instance_enabled() && instance::host_running() {
-        return 0;
+fn run_resident_command(
+    config: &config::Config,
+    look: &look::ResolvedLook,
+    lang: i18n::Lang,
+) -> i32 {
+    if !instance::multi_instance_enabled() {
+        match instance::send_remote(args::Remote::Resident, instance::current_packed_version()) {
+            instance::SendOutcome::Replied(reply) => match instance::follow_open_reply(reply) {
+                instance::OpenSenderAction::StayDone => return 0,
+                instance::OpenSenderAction::TakeOver => {
+                    if !instance::wait_for_host_gone(instance::SHUTDOWN_WAIT_MS) {
+                        eprintln!("mrpicker: previous instance did not exit within 3 s");
+                    }
+                    return run_resident(config.clone(), look.clone(), lang, false);
+                }
+            },
+            instance::SendOutcome::NoInstance => {}
+            instance::SendOutcome::Failed(code) => {
+                eprintln!("mrpicker: could not signal running instance (error {code})");
+                return 1;
+            }
+        }
     }
-    run_resident(config.default_format, &config.hotkey)
+    run_resident(config.clone(), look.clone(), lang, false)
 }
 
 fn report_color(rgb: color::Rgb) {
@@ -221,7 +250,12 @@ fn run_pick_with_hotkey(_default_format: format::ColorFormat, _hotkey_spec: &str
 }
 
 #[cfg(windows)]
-fn run_resident(default_format: format::ColorFormat, hotkey_spec: &str) -> i32 {
+fn run_resident(
+    config: config::Config,
+    look: look::ResolvedLook,
+    lang: i18n::Lang,
+    show_settings: bool,
+) -> i32 {
     use crate::host::{HostState, WM_APP_DO_PICK};
     use crate::hotkey::{HOTKEY_ID, HotkeyRegistration, parse_hotkey_or_default};
     use crate::overlay::PickOutcome;
@@ -238,28 +272,33 @@ fn run_resident(default_format: format::ColorFormat, hotkey_spec: &str) -> i32 {
             return 1;
         }
     };
-    let mut state = HostState::default();
+    let mut state = Box::new(HostState::new(config, look, lang));
+    host::set_state_pointer(hwnd, &mut *state as *mut HostState);
 
     match TrayIcon::install(hwnd) {
         Ok(icon) => state.tray = Some(icon),
         Err(error) => eprintln!("mrpicker: {error}"),
     }
 
-    let hotkey = parse_hotkey_or_default(hotkey_spec);
+    let hotkey_spec = state.config.hotkey.clone();
+    let hotkey = parse_hotkey_or_default(&hotkey_spec);
     match HotkeyRegistration::register(hwnd, HOTKEY_ID, hotkey) {
         Ok(registration) => state.hotkey = Some(registration),
         Err(error) => {
             eprintln!("mrpicker: {error}");
             if let Some(tray) = &state.tray {
-                let _ = tray.notify(
-                    "mrpicker",
-                    &format!(
-                        "{} is already in use. Use the tray menu to pick a color, or configure a fallback hotkey in Settings.",
-                        hotkey.format()
-                    ),
+                let message = i18n::tr_fmt(
+                    state.lang,
+                    i18n::TRAY_HOTKEY_CONFLICT,
+                    &hotkey.format(),
                 );
+                let _ = tray.notify("mrpicker", &message);
             }
         }
+    }
+
+    if show_settings {
+        settings_window::show(hwnd, &mut state);
     }
 
     loop {
@@ -269,6 +308,7 @@ fn run_resident(default_format: format::ColorFormat, hotkey_spec: &str) -> i32 {
             break;
         }
         if message.message == WM_APP_DO_PICK {
+            let default_format = state.config.default_format;
             match overlay::pick_once(default_format) {
                 Ok(PickOutcome::Picked(rgb)) => report_color(rgb),
                 Ok(PickOutcome::Cancelled) => {}
@@ -282,6 +322,7 @@ fn run_resident(default_format: format::ColorFormat, hotkey_spec: &str) -> i32 {
         }
     }
 
+    settings_window::destroy(&mut state);
     state.tray = None;
     state.hotkey = None;
     host::destroy_host_window(hwnd);
@@ -289,7 +330,12 @@ fn run_resident(default_format: format::ColorFormat, hotkey_spec: &str) -> i32 {
 }
 
 #[cfg(not(windows))]
-fn run_resident(_default_format: format::ColorFormat, _hotkey_spec: &str) -> i32 {
+fn run_resident(
+    _config: config::Config,
+    _look: look::ResolvedLook,
+    _lang: i18n::Lang,
+    _show_settings: bool,
+) -> i32 {
     eprintln!("mrpicker: resident mode is only supported on Windows");
     1
 }

@@ -25,6 +25,7 @@ pub enum Remote {
     Open,
     Pick,
     Settings,
+    Resident,
     Quit,
     Uninstall,
 }
