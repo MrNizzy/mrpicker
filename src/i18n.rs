@@ -57,6 +57,10 @@ pub const ABOUT_VERSION_FORMAT: &str = "about.version_format";
 pub const STATUS_SAVED: &str = "status.saved";
 pub const STATUS_SAVE_FAILED: &str = "status.save_failed";
 
+pub const OVERLAY_HINT: &str = "overlay.hint";
+pub const OVERLAY_COPIED: &str = "overlay.copied";
+pub const OVERLAY_COPY_FAILED: &str = "overlay.copy_failed";
+
 const EN_TABLE: &[(&str, &str)] = &[
     (TRAY_PICK, "Pick color"),
     (TRAY_SETTINGS, "Settings"),
@@ -92,6 +96,9 @@ const EN_TABLE: &[(&str, &str)] = &[
     (ABOUT_VERSION_FORMAT, "mrpicker {} — MIT"),
     (STATUS_SAVED, "Settings saved"),
     (STATUS_SAVE_FAILED, "Could not save settings: {}"),
+    (OVERLAY_HINT, "Click to copy · Esc to cancel"),
+    (OVERLAY_COPIED, "Copied"),
+    (OVERLAY_COPY_FAILED, "Copy failed"),
 ];
 
 const ES_TABLE: &[(&str, &str)] = &[
@@ -128,6 +135,9 @@ const ES_TABLE: &[(&str, &str)] = &[
     (ABOUT_DESCRIPTION, "Un selector de color rápido para rustyfiles."),
     (STATUS_SAVED, "Ajustes guardados"),
     (STATUS_SAVE_FAILED, "No se pudieron guardar los ajustes: {}"),
+    (OVERLAY_HINT, "Clic para copiar · Esc para cancelar"),
+    (OVERLAY_COPIED, "Copiado"),
+    (OVERLAY_COPY_FAILED, "Error al copiar"),
 ];
 
 pub fn lookup(lang: Lang, key: &str) -> Option<&'static str> {
@@ -297,6 +307,22 @@ mod tests {
             tr_fmt(Lang::Es, STATUS_SAVE_FAILED, "disk full"),
             "No se pudieron guardar los ajustes: disk full"
         );
+    }
+
+    #[test]
+    fn overlay_strings_have_english_and_spanish_entries_and_fallback() {
+        assert_eq!(tr(Lang::En, OVERLAY_HINT), "Click to copy · Esc to cancel");
+        assert_eq!(tr(Lang::Es, OVERLAY_HINT), "Clic para copiar · Esc para cancelar");
+        assert_eq!(tr(Lang::En, OVERLAY_COPIED), "Copied");
+        assert_eq!(tr(Lang::Es, OVERLAY_COPIED), "Copiado");
+        assert_eq!(tr(Lang::En, OVERLAY_COPY_FAILED), "Copy failed");
+        assert_eq!(tr(Lang::Es, OVERLAY_COPY_FAILED), "Error al copiar");
+        for key in [OVERLAY_HINT, OVERLAY_COPIED, OVERLAY_COPY_FAILED] {
+            assert!(lookup(Lang::En, key).is_some());
+            assert!(lookup(Lang::Es, key).is_some());
+        }
+        assert_eq!(tr(Lang::Es, "overlay.missing"), "overlay.missing");
+        assert_eq!(tr(Lang::En, "overlay.missing"), "overlay.missing");
     }
 
     #[test]

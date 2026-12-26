@@ -47,6 +47,17 @@ pub fn format_samples(rgb: Rgb) -> [(ColorFormat, String); 3] {
     ColorFormat::ALL.map(|format| (format, format_color(rgb, format)))
 }
 
+/// Overlay info-bar text: the main value in the configured format plus an
+/// optional secondary `#rrggbb` line when the main format is RGB or HSL.
+pub fn format_overlay_value(rgb: Rgb, format: ColorFormat) -> (String, Option<String>) {
+    let primary = format_color(rgb, format);
+    let secondary = match format {
+        ColorFormat::Hex => None,
+        ColorFormat::Rgb | ColorFormat::Hsl => Some(rgb.to_hex()),
+    };
+    (primary, secondary)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -104,6 +115,23 @@ mod tests {
         assert_eq!(format_color(spec, ColorFormat::Hex), "#353331");
         assert_eq!(format_color(spec, ColorFormat::Rgb), "rgb(53, 51, 49)");
         assert_eq!(format_color(spec, ColorFormat::Hsl), "hsl(30, 4%, 20%)");
+    }
+
+    #[test]
+    fn overlay_value_keeps_hex_primary_and_adds_secondary_hex_for_rgb_and_hsl() {
+        let color = Rgb::new(255, 128, 0);
+        assert_eq!(
+            format_overlay_value(color, ColorFormat::Hex),
+            ("#ff8000".to_string(), None)
+        );
+        assert_eq!(
+            format_overlay_value(color, ColorFormat::Rgb),
+            ("rgb(255, 128, 0)".to_string(), Some("#ff8000".to_string()))
+        );
+        assert_eq!(
+            format_overlay_value(color, ColorFormat::Hsl),
+            ("hsl(30, 100%, 50%)".to_string(), Some("#ff8000".to_string()))
+        );
     }
 
     #[test]
