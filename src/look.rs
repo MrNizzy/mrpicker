@@ -310,18 +310,38 @@ pub fn effective_language(resolved: Option<&str>, windows_locale: Option<&str>) 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SettingsPalette {
     pub window_bg: Rgb,
+    pub card_bg: Rgb,
     pub text: Rgb,
     pub muted_text: Rgb,
     pub control_bg: Rgb,
     pub control_text: Rgb,
+    pub hover_bg: Rgb,
+    pub pressed_bg: Rgb,
     pub border: Rgb,
+    pub card_border: Rgb,
     pub accent: Rgb,
+    pub accent_soft: Rgb,
     pub accent_text: Rgb,
     pub error: Rgb,
 }
 
 pub fn parse_hex_color(raw: &str) -> Option<Rgb> {
     crate::color::parse_hex(raw)
+}
+
+/// Linearly blends `from` toward `to` (`t = 0` returns `from`, `t = 1` returns `to`).
+pub fn blend_color(from: Rgb, to: Rgb, t: f32) -> Rgb {
+    let t = t.clamp(0.0, 1.0);
+    let channel = |a: u8, b: u8| {
+        (f32::from(a) + (f32::from(b) - f32::from(a)) * t)
+            .round()
+            .clamp(0.0, 255.0) as u8
+    };
+    Rgb::new(
+        channel(from.r, to.r),
+        channel(from.g, to.g),
+        channel(from.b, to.b),
+    )
 }
 
 pub fn contrast_text(background: Rgb) -> Rgb {
@@ -346,51 +366,74 @@ pub fn resolve_settings_palette(
         Theme::Dark | Theme::Black => true,
         Theme::System => system_dark,
     };
-    let palette = if is_black {
-        SettingsPalette {
-            window_bg: Rgb::new(8, 8, 8),
-            text: Rgb::new(245, 245, 245),
-            muted_text: Rgb::new(160, 160, 160),
-            control_bg: Rgb::new(22, 22, 22),
-            control_text: Rgb::new(245, 245, 245),
-            border: Rgb::new(51, 51, 51),
-            accent: Rgb::new(76, 194, 255),
-            accent_text: Rgb::new(0, 0, 0),
-            error: Rgb::new(255, 153, 164),
-        }
+    let (mut palette, soft_t) = if is_black {
+        (
+            SettingsPalette {
+                window_bg: Rgb::new(6, 6, 8),
+                card_bg: Rgb::new(15, 15, 18),
+                text: Rgb::new(245, 245, 247),
+                muted_text: Rgb::new(160, 162, 172),
+                control_bg: Rgb::new(23, 23, 28),
+                control_text: Rgb::new(245, 245, 247),
+                hover_bg: Rgb::new(30, 31, 37),
+                pressed_bg: Rgb::new(38, 40, 48),
+                border: Rgb::new(47, 48, 57),
+                card_border: Rgb::new(32, 32, 38),
+                accent: Rgb::new(76, 194, 255),
+                accent_soft: Rgb::new(0, 0, 0),
+                accent_text: Rgb::new(0, 0, 0),
+                error: Rgb::new(255, 153, 164),
+            },
+            0.20,
+        )
     } else if is_dark {
-        SettingsPalette {
-            window_bg: Rgb::new(32, 32, 32),
-            text: Rgb::new(242, 242, 242),
-            muted_text: Rgb::new(176, 176, 176),
-            control_bg: Rgb::new(45, 45, 48),
-            control_text: Rgb::new(242, 242, 242),
-            border: Rgb::new(74, 74, 74),
-            accent: Rgb::new(76, 194, 255),
-            accent_text: Rgb::new(0, 0, 0),
-            error: Rgb::new(255, 153, 164),
-        }
+        (
+            SettingsPalette {
+                window_bg: Rgb::new(20, 21, 25),
+                card_bg: Rgb::new(29, 31, 37),
+                text: Rgb::new(240, 242, 247),
+                muted_text: Rgb::new(155, 161, 176),
+                control_bg: Rgb::new(39, 42, 50),
+                control_text: Rgb::new(240, 242, 247),
+                hover_bg: Rgb::new(47, 51, 61),
+                pressed_bg: Rgb::new(55, 60, 72),
+                border: Rgb::new(62, 67, 79),
+                card_border: Rgb::new(47, 50, 59),
+                accent: Rgb::new(76, 194, 255),
+                accent_soft: Rgb::new(0, 0, 0),
+                accent_text: Rgb::new(0, 0, 0),
+                error: Rgb::new(255, 130, 140),
+            },
+            0.16,
+        )
     } else {
-        SettingsPalette {
-            window_bg: Rgb::new(243, 243, 243),
-            text: Rgb::new(27, 27, 27),
-            muted_text: Rgb::new(95, 95, 95),
-            control_bg: Rgb::new(255, 255, 255),
-            control_text: Rgb::new(27, 27, 27),
-            border: Rgb::new(200, 200, 200),
-            accent: Rgb::new(0, 103, 192),
-            accent_text: Rgb::new(255, 255, 255),
-            error: Rgb::new(196, 43, 28),
-        }
+        (
+            SettingsPalette {
+                window_bg: Rgb::new(242, 243, 247),
+                card_bg: Rgb::new(255, 255, 255),
+                text: Rgb::new(24, 26, 32),
+                muted_text: Rgb::new(98, 103, 115),
+                control_bg: Rgb::new(247, 248, 251),
+                control_text: Rgb::new(24, 26, 32),
+                hover_bg: Rgb::new(238, 241, 247),
+                pressed_bg: Rgb::new(227, 232, 242),
+                border: Rgb::new(214, 218, 227),
+                card_border: Rgb::new(228, 230, 236),
+                accent: Rgb::new(0, 103, 192),
+                accent_soft: Rgb::new(0, 0, 0),
+                accent_text: Rgb::new(255, 255, 255),
+                error: Rgb::new(196, 43, 28),
+            },
+            0.14,
+        )
     };
     let accent = accent
         .and_then(parse_hex_color)
         .unwrap_or(palette.accent);
-    SettingsPalette {
-        accent,
-        accent_text: contrast_text(accent),
-        ..palette
-    }
+    palette.accent = accent;
+    palette.accent_text = contrast_text(accent);
+    palette.accent_soft = blend_color(palette.card_bg, accent, soft_t);
+    palette
 }
 
 #[cfg(windows)]
@@ -899,5 +942,42 @@ hg_blur = 1
         assert_eq!(accented.accent_text, contrast_text(accented.accent));
         let invalid = resolve_settings_palette(Theme::Light, false, Some("bogus"));
         assert_eq!(invalid.accent, light.accent);
+    }
+
+    #[test]
+    fn blend_color_interpolates_and_clamps() {
+        let a = Rgb::new(0, 100, 200);
+        let b = Rgb::new(255, 0, 100);
+        assert_eq!(blend_color(a, b, 0.0), a);
+        assert_eq!(blend_color(a, b, 1.0), b);
+        assert_eq!(blend_color(a, b, 0.5), Rgb::new(128, 50, 150));
+        assert_eq!(blend_color(a, b, -1.0), a);
+        assert_eq!(blend_color(a, b, 2.0), b);
+    }
+
+    #[test]
+    fn extended_palette_has_surface_states_and_accent_tint() {
+        for (theme, dark) in [
+            (Theme::Light, false),
+            (Theme::Dark, true),
+            (Theme::Black, true),
+        ] {
+            let p = resolve_settings_palette(theme, dark, None);
+            assert_ne!(p.card_bg, p.window_bg);
+            assert_ne!(p.card_border, p.border);
+            assert_ne!(p.hover_bg, p.control_bg);
+            assert_ne!(p.pressed_bg, p.hover_bg);
+            assert_eq!(p.accent_soft, blend_color(p.card_bg, p.accent, match theme {
+                Theme::Light => 0.14,
+                Theme::Dark => 0.16,
+                Theme::Black => 0.20,
+                Theme::System => unreachable!(),
+            }));
+        }
+        let custom = resolve_settings_palette(Theme::Dark, true, Some("#ff0088"));
+        assert_eq!(custom.accent, Rgb::new(255, 0, 136));
+        assert_eq!(custom.accent_text, contrast_text(custom.accent));
+        assert_eq!(custom.accent_soft, blend_color(custom.card_bg, custom.accent, 0.16));
+        assert_ne!(custom.accent_soft, resolve_settings_palette(Theme::Dark, true, None).accent_soft);
     }
 }

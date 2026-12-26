@@ -1,118 +1,482 @@
-//! Modeless settings window (plain Win32 controls, custom look colors).
+//! Modeless settings window: a calm, custom-drawn card layout that follows
+//! rustyfiles' look palette and keeps every setting keyboard-accessible.
+
+use crate::color::Rgb;
+use crate::format::{ColorFormat, format_samples};
+use crate::history::HISTORY_LIMIT;
+use crate::i18n::{self, Lang, LanguageChoice};
+
+pub const CLIENT_W: i32 = 560;
+pub const CLIENT_H: i32 = 700;
+
+pub const FOCUS_RECORDER: usize = 0;
+pub const FOCUS_FORMAT_HEX: usize = 1;
+pub const FOCUS_FORMAT_RGB: usize = 2;
+pub const FOCUS_FORMAT_HSL: usize = 3;
+pub const FOCUS_AUTOSTART: usize = 4;
+pub const FOCUS_LANG_SYSTEM: usize = 5;
+pub const FOCUS_LANG_ENGLISH: usize = 6;
+pub const FOCUS_LANG_SPANISH: usize = 7;
+pub const FOCUS_CLEAR_HISTORY: usize = 8;
+pub const CONTROL_COUNT: usize = 9;
+
+pub const HISTORY_COLUMNS: usize = 5;
+pub const HISTORY_ROWS: usize = 4;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UiRect {
+    pub left: i32,
+    pub top: i32,
+    pub width: i32,
+    pub height: i32,
+}
+
+impl UiRect {
+    pub const fn new(left: i32, top: i32, width: i32, height: i32) -> Self {
+        Self {
+            left,
+            top,
+            width,
+            height,
+        }
+    }
+
+    pub const fn right(&self) -> i32 {
+        self.left + self.width
+    }
+
+    pub const fn bottom(&self) -> i32 {
+        self.top + self.height
+    }
+
+    pub const fn contains(&self, x: i32, y: i32) -> bool {
+        x >= self.left && x < self.right() && y >= self.top && y < self.bottom()
+    }
+}
+
+pub fn header_logo_rect() -> UiRect {
+    UiRect::new(28, 16, 44, 44)
+}
+
+pub fn header_icon_rect() -> UiRect {
+    UiRect::new(34, 22, 32, 32)
+}
+
+pub fn header_title_rect() -> UiRect {
+    UiRect::new(84, 12, 440, 30)
+}
+
+pub fn header_subtitle_rect() -> UiRect {
+    UiRect::new(84, 42, 440, 18)
+}
+
+pub fn header_accent_rect() -> UiRect {
+    UiRect::new(28, 72, 44, 3)
+}
+
+pub fn header_line_rect() -> UiRect {
+    UiRect::new(78, 73, 454, 1)
+}
+
+pub fn hotkey_card_rect() -> UiRect {
+    UiRect::new(28, 84, 504, 98)
+}
+
+pub fn hotkey_title_rect() -> UiRect {
+    UiRect::new(44, 94, 472, 16)
+}
+
+pub fn recorder_rect() -> UiRect {
+    UiRect::new(44, 116, 472, 34)
+}
+
+pub fn hotkey_message_rect() -> UiRect {
+    UiRect::new(44, 156, 472, 17)
+}
+
+pub fn format_card_rect() -> UiRect {
+    UiRect::new(28, 192, 504, 148)
+}
+
+pub fn format_title_rect() -> UiRect {
+    UiRect::new(44, 202, 472, 16)
+}
+
+pub fn format_row_rect(index: usize) -> UiRect {
+    UiRect::new(44, 226 + index as i32 * 36, 324, 30)
+}
+
+pub fn format_indicator_rect(index: usize) -> UiRect {
+    let row = format_row_rect(index);
+    UiRect::new(row.left + 12, row.top + 8, 14, 14)
+}
+
+pub fn format_name_rect(index: usize) -> UiRect {
+    let row = format_row_rect(index);
+    UiRect::new(row.left + 34, row.top, 54, row.height)
+}
+
+pub fn format_sample_rect(index: usize) -> UiRect {
+    let row = format_row_rect(index);
+    UiRect::new(row.left + 94, row.top, row.width - 104, row.height)
+}
+
+pub fn format_preview_rect() -> UiRect {
+    UiRect::new(384, 226, 132, 102)
+}
+
+pub fn behaviour_card_rect() -> UiRect {
+    UiRect::new(28, 350, 246, 80)
+}
+
+pub fn behaviour_title_rect() -> UiRect {
+    UiRect::new(44, 360, 214, 16)
+}
+
+pub fn toggle_rect() -> UiRect {
+    UiRect::new(44, 388, 38, 22)
+}
+
+pub fn autostart_label_rect() -> UiRect {
+    UiRect::new(90, 388, 168, 22)
+}
+
+pub fn autostart_hit_rect() -> UiRect {
+    UiRect::new(44, 382, 214, 34)
+}
+
+pub fn language_card_rect() -> UiRect {
+    UiRect::new(286, 350, 246, 80)
+}
+
+pub fn language_title_rect() -> UiRect {
+    UiRect::new(302, 360, 214, 16)
+}
+
+pub fn language_segment_rect(index: usize) -> UiRect {
+    UiRect::new(303 + index as i32 * 72, 384, 68, 30)
+}
+
+pub fn history_card_rect() -> UiRect {
+    UiRect::new(28, 440, 504, 164)
+}
+
+pub fn history_title_rect() -> UiRect {
+    UiRect::new(44, 450, 240, 18)
+}
+
+pub fn clear_history_rect() -> UiRect {
+    UiRect::new(440, 446, 76, 26)
+}
+
+pub fn history_grid_rect() -> UiRect {
+    UiRect::new(44, 476, 472, 119)
+}
+
+pub fn history_tile_rect(index: usize) -> UiRect {
+    let column = (index % HISTORY_COLUMNS) as i32;
+    let row = (index / HISTORY_COLUMNS) as i32;
+    UiRect::new(44 + column * 96, 476 + row * 31, 88, 26)
+}
+
+pub fn history_tile_swatch_rect(index: usize) -> UiRect {
+    let tile = history_tile_rect(index);
+    UiRect::new(tile.left + 7, tile.top + 6, 14, 14)
+}
+
+pub fn history_tile_label_rect(index: usize) -> UiRect {
+    let tile = history_tile_rect(index);
+    UiRect::new(tile.left + 27, tile.top, tile.width - 32, tile.height)
+}
+
+pub fn footer_line_rect() -> UiRect {
+    UiRect::new(28, 612, 504, 1)
+}
+
+pub fn about_line_rect() -> UiRect {
+    UiRect::new(28, 620, 504, 18)
+}
+
+pub fn about_desc_rect() -> UiRect {
+    UiRect::new(28, 638, 504, 16)
+}
+
+pub fn status_line_rect() -> UiRect {
+    UiRect::new(28, 660, 504, 18)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum HitTarget {
+    #[default]
+    None,
+    Control(usize),
+    HistoryTile(usize),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ControlAction {
+    StartRecording,
+    SetFormat(ColorFormat),
+    ToggleAutostart,
+    SetLanguage(LanguageChoice),
+    ClearHistory,
+    CopyHistory,
+    None,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Arrow {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NavAction {
+    MoveFocus(usize),
+    ChooseFormat { focus: usize, format: ColorFormat },
+    ChooseLanguage { focus: usize, choice: LanguageChoice },
+}
+
+pub fn format_control_index(format: ColorFormat) -> usize {
+    FOCUS_FORMAT_HEX
+        + match format {
+            ColorFormat::Hex => 0,
+            ColorFormat::Rgb => 1,
+            ColorFormat::Hsl => 2,
+        }
+}
+
+pub fn format_for_control(index: usize) -> Option<ColorFormat> {
+    match index {
+        FOCUS_FORMAT_HEX => Some(ColorFormat::Hex),
+        FOCUS_FORMAT_RGB => Some(ColorFormat::Rgb),
+        FOCUS_FORMAT_HSL => Some(ColorFormat::Hsl),
+        _ => None,
+    }
+}
+
+pub fn language_control_index(choice: LanguageChoice) -> usize {
+    FOCUS_LANG_SYSTEM
+        + match choice {
+            LanguageChoice::System => 0,
+            LanguageChoice::English => 1,
+            LanguageChoice::Spanish => 2,
+        }
+}
+
+pub fn language_for_control(index: usize) -> Option<LanguageChoice> {
+    match index {
+        FOCUS_LANG_SYSTEM => Some(LanguageChoice::System),
+        FOCUS_LANG_ENGLISH => Some(LanguageChoice::English),
+        FOCUS_LANG_SPANISH => Some(LanguageChoice::Spanish),
+        _ => None,
+    }
+}
+
+pub fn hit_test(x: i32, y: i32, history_len: usize) -> HitTarget {
+    if recorder_rect().contains(x, y) {
+        return HitTarget::Control(FOCUS_RECORDER);
+    }
+    for index in 0..3 {
+        if format_row_rect(index).contains(x, y) {
+            return HitTarget::Control(FOCUS_FORMAT_HEX + index);
+        }
+    }
+    if autostart_hit_rect().contains(x, y) {
+        return HitTarget::Control(FOCUS_AUTOSTART);
+    }
+    for index in 0..3 {
+        if language_segment_rect(index).contains(x, y) {
+            return HitTarget::Control(FOCUS_LANG_SYSTEM + index);
+        }
+    }
+    if clear_history_rect().contains(x, y) {
+        return HitTarget::Control(FOCUS_CLEAR_HISTORY);
+    }
+    let visible = history_len.min(HISTORY_LIMIT);
+    for index in 0..visible {
+        if history_tile_rect(index).contains(x, y) {
+            return HitTarget::HistoryTile(index);
+        }
+    }
+    HitTarget::None
+}
+
+pub fn control_action(target: HitTarget) -> ControlAction {
+    match target {
+        HitTarget::Control(FOCUS_RECORDER) => ControlAction::StartRecording,
+        HitTarget::Control(FOCUS_FORMAT_HEX) => ControlAction::SetFormat(ColorFormat::Hex),
+        HitTarget::Control(FOCUS_FORMAT_RGB) => ControlAction::SetFormat(ColorFormat::Rgb),
+        HitTarget::Control(FOCUS_FORMAT_HSL) => ControlAction::SetFormat(ColorFormat::Hsl),
+        HitTarget::Control(FOCUS_AUTOSTART) => ControlAction::ToggleAutostart,
+        HitTarget::Control(FOCUS_LANG_SYSTEM) => {
+            ControlAction::SetLanguage(LanguageChoice::System)
+        }
+        HitTarget::Control(FOCUS_LANG_ENGLISH) => {
+            ControlAction::SetLanguage(LanguageChoice::English)
+        }
+        HitTarget::Control(FOCUS_LANG_SPANISH) => {
+            ControlAction::SetLanguage(LanguageChoice::Spanish)
+        }
+        HitTarget::Control(FOCUS_CLEAR_HISTORY) => ControlAction::ClearHistory,
+        HitTarget::HistoryTile(_) => ControlAction::CopyHistory,
+        _ => ControlAction::None,
+    }
+}
+
+pub fn tab_focus(current: usize, reverse: bool) -> usize {
+    let current = current % CONTROL_COUNT;
+    if reverse {
+        (current + CONTROL_COUNT - 1) % CONTROL_COUNT
+    } else {
+        (current + 1) % CONTROL_COUNT
+    }
+}
+
+pub fn arrow_action(current: usize, arrow: Arrow) -> NavAction {
+    let backwards = matches!(arrow, Arrow::Left | Arrow::Up);
+    if let Some(format) = format_for_control(current) {
+        let index = format_control_index(format) - FOCUS_FORMAT_HEX;
+        let next = if backwards {
+            (index + 2) % 3
+        } else {
+            (index + 1) % 3
+        };
+        return NavAction::ChooseFormat {
+            focus: FOCUS_FORMAT_HEX + next,
+            format: ColorFormat::ALL[next],
+        };
+    }
+    if let Some(choice) = language_for_control(current) {
+        let index = language_control_index(choice) - FOCUS_LANG_SYSTEM;
+        let next = if backwards {
+            (index + 2) % 3
+        } else {
+            (index + 1) % 3
+        };
+        let choices = [
+            LanguageChoice::System,
+            LanguageChoice::English,
+            LanguageChoice::Spanish,
+        ];
+        return NavAction::ChooseLanguage {
+            focus: FOCUS_LANG_SYSTEM + next,
+            choice: choices[next],
+        };
+    }
+    NavAction::MoveFocus(tab_focus(current, backwards))
+}
+
+pub fn recorder_label(recording: bool, lang: Lang, chord: &str) -> String {
+    if recording {
+        i18n::tr(lang, i18n::HOTKEY_RECORDING).to_string()
+    } else {
+        chord.to_string()
+    }
+}
+
+pub fn format_choice_labels(lang: Lang, sample: Rgb) -> [(String, String); 3] {
+    let samples = format_samples(sample);
+    [
+        (
+            i18n::tr(lang, i18n::FORMAT_HEX).to_string(),
+            samples[0].1.clone(),
+        ),
+        (
+            i18n::tr(lang, i18n::FORMAT_RGB).to_string(),
+            samples[1].1.clone(),
+        ),
+        (
+            i18n::tr(lang, i18n::FORMAT_HSL).to_string(),
+            samples[2].1.clone(),
+        ),
+    ]
+}
 
 #[cfg(windows)]
 pub use platform::{SettingsWindow, destroy, refresh_history_if_open, show};
 
 #[cfg(windows)]
 mod platform {
-    use crate::color::Rgb;
+    use super::*;
+    use crate::appicon::AppIcon;
     use crate::config;
-    use crate::format::{ColorFormat, format_samples};
-    use crate::history::{self, HISTORY_LIMIT};
+    use crate::format::ColorFormat;
+    use crate::history;
+    use crate::host::HostState;
     use crate::hotkey::{
         HOTKEY_ID, Hotkey, HotkeyErrorKind, HotkeyRegistration, build_chord, is_modifier_vk,
         modifier_bits, parse_hotkey_or_default,
     };
-    use crate::host::HostState;
+    use crate::look::{self, ResolvedLook, SettingsPalette, contrast_text};
     use crate::i18n::{
-        self, Lang, LanguageChoice, ABOUT_DESCRIPTION, ABOUT_VERSION_FORMAT, AUTOSTART_ERROR,
-        AUTOSTART_LABEL, FORMAT_HEX, FORMAT_HSL, FORMAT_RGB, FORMAT_SECTION, HISTORY_CLEAR,
-        HISTORY_CLEARED, HISTORY_EMPTY, HISTORY_SAVE_FAILED, HISTORY_SECTION, HOTKEY_CANCELLED,
-        HOTKEY_ERROR_CONFLICT, HOTKEY_ERROR_FAILED, HOTKEY_ERROR_MISSING_MODIFIER,
-        HOTKEY_ERROR_MODIFIER_ONLY, HOTKEY_ERROR_RESTORE, HOTKEY_ERROR_RESERVED_KEY,
-        HOTKEY_ERROR_UNSUPPORTED_KEY, HOTKEY_HINT, HOTKEY_RECORDING, HOTKEY_SECTION,
-        LANGUAGE_ENGLISH, LANGUAGE_SPANISH, LANGUAGE_SYSTEM, LANGUAGE_SECTION, STATUS_SAVED,
+        ABOUT_DESCRIPTION, ABOUT_VERSION_FORMAT, AUTOSTART_ERROR, AUTOSTART_LABEL,
+        BEHAVIOUR_SECTION, FORMAT_SECTION, HEADER_SUBTITLE_FORMAT, HISTORY_CLEAR, HISTORY_CLEARED,
+        HISTORY_COPIED_FORMAT, HISTORY_COPY_FAILED, HISTORY_EMPTY, HISTORY_SAVE_FAILED,
+        HISTORY_SECTION, HOTKEY_CANCELLED, HOTKEY_ERROR_CONFLICT, HOTKEY_ERROR_FAILED,
+        HOTKEY_ERROR_MISSING_MODIFIER, HOTKEY_ERROR_MODIFIER_ONLY, HOTKEY_ERROR_RESTORE,
+        HOTKEY_ERROR_RESERVED_KEY, HOTKEY_ERROR_UNSUPPORTED_KEY, HOTKEY_HINT, HOTKEY_SECTION,
+        LANGUAGE_ENGLISH, LANGUAGE_SECTION, LANGUAGE_SPANISH, LANGUAGE_SYSTEM, STATUS_SAVED,
         STATUS_SAVE_FAILED,
     };
-    use crate::look;
-    use std::ffi::c_void;
-    use windows::Win32::Foundation::{
-        COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM,
-    };
+    use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM};
     use windows::Win32::Graphics::Gdi::{
-        BeginPaint, CreateFontW, CreateSolidBrush, DEFAULT_GUI_FONT, DeleteObject, EndPaint,
-        FillRect, GetStockObject, HBRUSH, HDC, HFONT, HGDIOBJ, InvalidateRect, SetBkColor,
+        BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateFontW, CreatePen,
+        CreateSolidBrush, DRAW_TEXT_FORMAT, DT_CENTER, DT_END_ELLIPSIS, DT_LEFT, DT_SINGLELINE,
+        DT_VCENTER, DeleteDC, DeleteObject, DrawTextW, Ellipse, FillRect, GetStockObject, HDC,
+        HFONT, HGDIOBJ, HPEN, InvalidateRect, NULL_PEN, PS_SOLID, RoundRect, SRCCOPY, SelectObject,
         SetBkMode, SetTextColor, TRANSPARENT,
     };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
-        GetKeyState, SetFocus, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+        GetKeyState, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_CONTROL,
+        VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT, SetFocus,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        BN_CLICKED, BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_PUSHBUTTON,
-        CallWindowProcW, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA,
-        GWLP_WNDPROC, GetClientRect, GetWindowLongPtrW, ICON_BIG, ICON_SMALL, IDC_ARROW,
-        LoadCursorW, RegisterClassExW,
-        SW_HIDE, SW_SHOW, SW_SHOWNORMAL, SendMessageW, SetForegroundWindow, SetWindowLongPtrW,
-        SetWindowTextW, ShowWindow, WM_CHAR, WM_CLOSE, WM_COMMAND, WM_CTLCOLORBTN, WM_CTLCOLOREDIT,
-        WM_CTLCOLORSTATIC, WM_DESTROY, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS,
-        WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETFONT, WM_SETICON, WM_SYSCHAR, WM_SYSKEYDOWN,
-        WNDCLASSEXW,
-        WINDOW_EX_STYLE, WINDOW_STYLE, WS_CAPTION, WS_CHILD, WS_CLIPCHILDREN, WS_GROUP,
-        WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU, WS_TABSTOP, WS_VISIBLE, CREATESTRUCTW,
+        AdjustWindowRectEx, CREATESTRUCTW, CreateWindowExW, DI_NORMAL, DefWindowProcW,
+        DestroyWindow, DrawIconEx, GetClientRect, GetWindowLongPtrW, GWLP_USERDATA, ICON_BIG,
+        ICON_SMALL, IDC_ARROW, LoadCursorW, SW_HIDE, SW_SHOWNORMAL, SendMessageW,
+        SetForegroundWindow, SetWindowLongPtrW, ShowWindow, WM_CHAR, WM_CLOSE, WM_COMMAND,
+        WM_CREATE, WM_DESTROY, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDOWN,
+        WM_LBUTTONUP, WM_MOUSEMOVE, WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETFOCUS, WM_SETICON,
+        WM_SYSCHAR, WM_SYSKEYDOWN, WM_SYSKEYUP, WNDCLASSEXW, WINDOW_EX_STYLE, WS_CAPTION,
+        WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU,
     };
     use windows::core::PCWSTR;
 
     const SETTINGS_CLASS: &str = "MrPickerSettings";
     const SETTINGS_TITLE: &str = "mrpicker";
-    const CLIENT_W: i32 = 480;
-    const CLIENT_H: i32 = 556;
     const SAMPLE_COLOR: Rgb = Rgb::new(58, 123, 213);
-    const SWATCH_X: i32 = 414;
-    const SWATCH_Y: i32 = 108;
-    const SWATCH_SIZE: i32 = 44;
-    const HISTORY_X: i32 = 24;
-    const HISTORY_TOP: i32 = 342;
-    const HISTORY_COLUMNS: usize = 4;
-    const HISTORY_COL_WIDTH: i32 = 108;
-    const HISTORY_ROW_HEIGHT: i32 = 22;
-    const HISTORY_SWATCH_SIZE: i32 = 14;
-    const HISTORY_SWATCH_OFFSET_Y: i32 = 2;
-    const HISTORY_LABEL_OFFSET_X: i32 = 20;
-    const HISTORY_LABEL_WIDTH: i32 = 84;
-    const HISTORY_LABEL_HEIGHT: i32 = 18;
 
-    const ID_HOTKEY_RECORDER: i32 = 101;
-    const ID_FORMAT_HEX: i32 = 102;
-    const ID_FORMAT_RGB: i32 = 103;
-    const ID_FORMAT_HSL: i32 = 104;
-    const ID_AUTOSTART: i32 = 105;
-    const ID_LANG_SYSTEM: i32 = 106;
-    const ID_LANG_ENGLISH: i32 = 107;
-    const ID_LANG_SPANISH: i32 = 108;
-    const ID_CLEAR_HISTORY: i32 = 109;
+    const VK_TAB: u32 = 0x09;
+    const VK_RETURN: u32 = 0x0D;
+    const VK_ESCAPE_RECORDER: u32 = crate::hotkey::VK_ESCAPE;
+    const VK_SPACE: u32 = 0x20;
+    const VK_LEFT: u32 = 0x25;
+    const VK_UP: u32 = 0x26;
+    const VK_RIGHT: u32 = 0x27;
+    const VK_DOWN: u32 = 0x28;
+    const WM_MOUSELEAVE: u32 = 0x02A3;
 
     pub struct SettingsWindow {
         hwnd: HWND,
         ctx: Box<SettingsContext>,
         ctx_ptr: *mut SettingsContext,
-        _small_icon: Option<crate::appicon::AppIcon>,
-        _big_icon: Option<crate::appicon::AppIcon>,
     }
 
     impl SettingsWindow {
-        fn new(
-            hwnd: HWND,
-            ctx: Box<SettingsContext>,
-            ctx_ptr: *mut SettingsContext,
-            small_icon: Option<crate::appicon::AppIcon>,
-            big_icon: Option<crate::appicon::AppIcon>,
-        ) -> Self {
+        fn new(hwnd: HWND, ctx: Box<SettingsContext>, ctx_ptr: *mut SettingsContext) -> Self {
             Self {
                 hwnd,
                 ctx,
                 ctx_ptr,
-                _small_icon: small_icon,
-                _big_icon: big_icon,
             }
         }
     }
 
-    fn set_window_icons(
-        hwnd: HWND,
-        small: Option<&crate::appicon::AppIcon>,
-        big: Option<&crate::appicon::AppIcon>,
-    ) {
+    fn set_window_icons(hwnd: HWND, small: Option<&AppIcon>, big: Option<&AppIcon>) {
         unsafe {
             if let Some(icon) = small {
                 let _ = SendMessageW(
@@ -137,193 +501,61 @@ mod platform {
         host_state: *mut HostState,
         host_hwnd: HWND,
         lang: Lang,
-        palette: look::SettingsPalette,
-        font: HFONT,
-        owns_font: bool,
-        background_brush: HBRUSH,
-        control_brush: HBRUSH,
-        accent_brush: HBRUSH,
-        border_brush: HBRUSH,
-        sample_brush: HBRUSH,
+        palette: SettingsPalette,
+        fonts: Fonts,
+        small_icon: Option<AppIcon>,
+        big_icon: Option<AppIcon>,
         window_hwnd: HWND,
-        lbl_hotkey_section: HWND,
-        btn_recorder: HWND,
-        lbl_hotkey_msg: HWND,
-        lbl_format_section: HWND,
-        radio_hex: HWND,
-        radio_rgb: HWND,
-        radio_hsl: HWND,
-        chk_autostart: HWND,
-        lbl_language_section: HWND,
-        radio_system: HWND,
-        radio_english: HWND,
-        radio_spanish: HWND,
-        lbl_history_section: HWND,
-        btn_clear_history: HWND,
-        lbl_history_empty: HWND,
-        history_labels: Vec<HWND>,
-        lbl_about_line: HWND,
-        lbl_about_desc: HWND,
-        lbl_status: HWND,
         recording: bool,
-        recorder_old_proc: isize,
+        hotkey_message: String,
         hotkey_msg_error: bool,
+        status_text: String,
         status_is_error: bool,
-    }
-
-    impl Drop for SettingsContext {
-        fn drop(&mut self) {
-            unsafe {
-                if self.owns_font && !self.font.0.is_null() {
-                    let _ = DeleteObject(HGDIOBJ(self.font.0));
-                }
-                for brush in [
-                    self.background_brush,
-                    self.control_brush,
-                    self.accent_brush,
-                    self.border_brush,
-                    self.sample_brush,
-                ] {
-                    if !brush.0.is_null() {
-                        let _ = DeleteObject(HGDIOBJ(brush.0));
-                    }
-                }
-            }
-        }
-    }
-
-    fn wide(text: &str) -> Vec<u16> {
-        text.encode_utf16().chain(std::iter::once(0)).collect()
-    }
-
-    fn colorref(rgb: Rgb) -> COLORREF {
-        COLORREF(
-            u32::from(rgb.r) | (u32::from(rgb.g) << 8) | (u32::from(rgb.b) << 16),
-        )
-    }
-
-    fn set_text(hwnd: HWND, text: &str) {
-        if hwnd.0.is_null() {
-            return;
-        }
-        let text = wide(text);
-        unsafe {
-            let _ = SetWindowTextW(hwnd, PCWSTR(text.as_ptr()));
-        }
-    }
-
-    fn set_check(hwnd: HWND, checked: bool) {
-        if hwnd.0.is_null() {
-            return;
-        }
-        unsafe {
-            SendMessageW(
-                hwnd,
-                BM_SETCHECK,
-                WPARAM(if checked { 1 } else { 0 }),
-                LPARAM(0),
-            );
-        }
-    }
-
-    fn is_checked(hwnd: HWND) -> bool {
-        if hwnd.0.is_null() {
-            return false;
-        }
-        unsafe { SendMessageW(hwnd, BM_GETCHECK, WPARAM(0), LPARAM(0)).0 != 0 }
-    }
-
-    fn create_ui_font(look: &look::ResolvedLook) -> (HFONT, bool) {
-        let face = look
-            .font
-            .as_deref()
-            .map(str::trim)
-            .filter(|name| !name.is_empty())
-            .unwrap_or("Segoe UI");
-        let scale = look
-            .text_percent
-            .unwrap_or(100.0)
-            .clamp(80.0, 150.0)
-            / 100.0;
-        let height = -((14.0 * scale).round() as i32).max(9);
-        let face_wide = wide(face);
-        let font = unsafe {
-            CreateFontW(
-                height,
-                0,
-                0,
-                0,
-                400,
-                0,
-                0,
-                0,
-                1,
-                0,
-                0,
-                5,
-                0,
-                PCWSTR(face_wide.as_ptr()),
-            )
-        };
-        if !font.0.is_null() {
-            return (font, true);
-        }
-        let stock = unsafe { GetStockObject(DEFAULT_GUI_FONT) };
-        (HFONT(stock.0), false)
+        focus: usize,
+        has_focus: bool,
+        hover: HitTarget,
+        pressed: HitTarget,
+        tracking_mouse: bool,
+        autostart_on: bool,
     }
 
     impl SettingsContext {
-        fn new(host_hwnd: HWND, host_state: *mut HostState) -> Self {
+        fn new(
+            host_hwnd: HWND,
+            host_state: *mut HostState,
+            small_icon: Option<AppIcon>,
+            big_icon: Option<AppIcon>,
+        ) -> Self {
             let host = unsafe { &*host_state };
             let palette = look::resolve_settings_palette(
                 host.look.theme,
                 look::system_uses_dark_theme(),
                 host.look.accent.as_deref(),
             );
-            let (font, owns_font) = create_ui_font(&host.look);
-            unsafe {
-                let background_brush = CreateSolidBrush(colorref(palette.window_bg));
-                let control_brush = CreateSolidBrush(colorref(palette.control_bg));
-                let accent_brush = CreateSolidBrush(colorref(palette.accent));
-                let border_brush = CreateSolidBrush(colorref(palette.border));
-                let sample_brush = CreateSolidBrush(colorref(SAMPLE_COLOR));
-                Self {
-                    host_state,
-                    host_hwnd,
-                    lang: host.lang,
-                    palette,
-                    font,
-                    owns_font,
-                    background_brush,
-                    control_brush,
-                    accent_brush,
-                    border_brush,
-                    sample_brush,
-                    window_hwnd: HWND::default(),
-                    lbl_hotkey_section: HWND::default(),
-                    btn_recorder: HWND::default(),
-                    lbl_hotkey_msg: HWND::default(),
-                    lbl_format_section: HWND::default(),
-                    radio_hex: HWND::default(),
-                    radio_rgb: HWND::default(),
-                    radio_hsl: HWND::default(),
-                    chk_autostart: HWND::default(),
-                    lbl_language_section: HWND::default(),
-                    radio_system: HWND::default(),
-                    radio_english: HWND::default(),
-                    radio_spanish: HWND::default(),
-                    lbl_history_section: HWND::default(),
-                    btn_clear_history: HWND::default(),
-                    lbl_history_empty: HWND::default(),
-                    history_labels: Vec::new(),
-                    lbl_about_line: HWND::default(),
-                    lbl_about_desc: HWND::default(),
-                    lbl_status: HWND::default(),
-                    recording: false,
-                    recorder_old_proc: 0,
-                    hotkey_msg_error: false,
-                    status_is_error: false,
-                }
+            let fonts = Fonts::new(&host.look);
+            let autostart_on = crate::autostart::is_on();
+            let lang = host.lang;
+            let hotkey_message = i18n::tr(lang, HOTKEY_HINT).to_string();
+            Self {
+                host_state,
+                host_hwnd,
+                lang,
+                palette,
+                fonts,
+                small_icon,
+                big_icon,
+                window_hwnd: HWND::default(),
+                recording: false,
+                hotkey_message,
+                hotkey_msg_error: false,
+                status_text: String::new(),
+                status_is_error: false,
+                focus: FOCUS_RECORDER,
+                has_focus: false,
+                hover: HitTarget::None,
+                pressed: HitTarget::None,
+                tracking_mouse: false,
+                autostart_on,
             }
         }
 
@@ -335,389 +567,123 @@ mod platform {
             unsafe { &mut *self.host_state }
         }
 
-        #[allow(clippy::too_many_arguments)]
-        unsafe fn create_child(
-            &mut self,
-            parent: HWND,
-            hinstance: HINSTANCE,
-            class: &str,
-            text: &str,
-            style: u32,
-            id: i32,
-            x: i32,
-            y: i32,
-            width: i32,
-            height: i32,
-        ) -> HWND {
-            let class_wide = wide(class);
-            let text_wide = wide(text);
-            let menu = windows::Win32::UI::WindowsAndMessaging::HMENU(
-                id as isize as *mut c_void,
-            );
-            let hwnd = match unsafe {
-                CreateWindowExW(
-                    WINDOW_EX_STYLE(0),
-                    PCWSTR(class_wide.as_ptr()),
-                    PCWSTR(text_wide.as_ptr()),
-                    WINDOW_STYLE(style),
-                    x,
-                    y,
-                    width,
-                    height,
-                    parent,
-                    menu,
-                    hinstance,
-                    None,
-                )
-            } {
-                Ok(hwnd) => hwnd,
-                Err(_) => return HWND::default(),
-            };
-            if !hwnd.0.is_null() && !self.font.0.is_null() {
+        fn repaint(&self) {
+            if !self.window_hwnd.0.is_null() {
                 unsafe {
-                    SendMessageW(
-                        hwnd,
-                        WM_SETFONT,
-                        WPARAM(self.font.0 as usize),
-                        LPARAM(1),
-                    );
+                    let _ = InvalidateRect(self.window_hwnd, None, false);
                 }
             }
-            hwnd
         }
+    }
 
-        unsafe fn build_children(&mut self, parent: HWND, hinstance: HINSTANCE) {
-            let base = WS_CHILD.0 | WS_VISIBLE.0;
-            let x = 24;
-            let label_style = base;
+    struct Fonts {
+        title: HFONT,
+        subtitle: HFONT,
+        section: HFONT,
+        body: HFONT,
+        body_strong: HFONT,
+        small: HFONT,
+        small_strong: HFONT,
+        control: HFONT,
+    }
 
-            self.lbl_hotkey_section = unsafe {
-                self.create_child(
-                    parent,
-                    hinstance,
-                    "STATIC",
-                    "",
-                    label_style,
-                    0,
-                    x,
-                    12,
-                    432,
-                    18,
-                )
-            };
-            self.btn_recorder = unsafe {
-                self.create_child(
-                    parent,
-                    hinstance,
-                    "BUTTON",
-                    "",
-                    base | WS_TABSTOP.0 | (BS_PUSHBUTTON as u32),
-                    ID_HOTKEY_RECORDER,
-                    x,
-                    32,
-                    240,
-                    28,
-                )
-            };
-            if !self.btn_recorder.0.is_null() {
-                let old = unsafe {
-                    SetWindowLongPtrW(
-                        self.btn_recorder,
-                        GWLP_WNDPROC,
-                        recorder_wndproc as *const () as usize as isize,
-                    )
-                };
-                self.recorder_old_proc = old;
+    impl Fonts {
+        fn new(look: &ResolvedLook) -> Self {
+            let face = look
+                .font
+                .as_deref()
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+                .unwrap_or("Segoe UI");
+            let scale = look
+                .text_percent
+                .unwrap_or(100.0)
+                .clamp(80.0, 140.0)
+                / 100.0;
+            let face_wide = wide(face);
+            let make = |pixels: f32, weight: i32| -> HFONT {
+                let height = -((pixels * scale).round() as i32).max(9);
                 unsafe {
-                    SetWindowLongPtrW(
-                        self.btn_recorder,
-                        GWLP_USERDATA,
-                        self as *mut SettingsContext as isize,
-                    );
-                }
-            }
-            self.lbl_hotkey_msg = unsafe {
-                self.create_child(
-                    parent,
-                    hinstance,
-                    "STATIC",
-                    "",
-                    label_style,
-                    0,
-                    x,
-                    64,
-                    432,
-                    18,
-                )
-            };
-            self.lbl_format_section = unsafe {
-                self.create_child(
-                    parent,
-                    hinstance,
-                    "STATIC",
-                    "",
-                    label_style,
-                    0,
-                    x,
-                    90,
-                    360,
-                    18,
-                )
-            };
-            let radio_style = base | WS_TABSTOP.0 | (BS_AUTORADIOBUTTON as u32);
-            self.radio_hex = unsafe {
-                self.create_child(
-                    parent,
-                    hinstance,
-                    "BUTTON",
-                    "",
-                    radio_style | WS_GROUP.0,
-                    ID_FORMAT_HEX,
-                    x,
-                    112,
-                    380,
-                    20,
-                )
-            };
-            self.radio_rgb = unsafe {
-                self.create_child(
-                    parent,
-                    hinstance,
-                    "BUTTON",
-                    "",
-                    radio_style,
-                    ID_FORMAT_RGB,
-                    x,
-                    134,
-                    380,
-                    20,
-                )
-            };
-            self.radio_hsl = unsafe {
-                self.create_child(
-                    parent,
-                    hinstance,
-                    "BUTTON",
-                    "",
-                    radio_style,
-                    ID_FORMAT_HSL,
-                    x,
-                    156,
-                    380,
-                    20,
-                )
-            };
-            self.chk_autostart = unsafe {
-                self.create_child(
-                    parent,
-                    hinstance,
-                    "BUTTON",
-                    "",
-                    base | WS_TABSTOP.0 | (BS_AUTOCHECKBOX as u32),
-                    ID_AUTOSTART,
-                    x,
-                    190,
-                    432,
-                    22,
-                )
-            };
-            self.lbl_language_section = unsafe {
-                self.create_child(
-                    parent,
-                    hinstance,
-                    "STATIC",
-                    "",
-                    label_style,
-                    0,
-                    x,
-                    220,
-                    432,
-                    18,
-                )
-            };
-            self.radio_system = unsafe {
-                self.create_child(
-                    parent,
-                    hinstance,
-                    "BUTTON",
-                    "",
-                    radio_style | WS_GROUP.0,
-                    ID_LANG_SYSTEM,
-                    x,
-                    240,
-                    432,
-                    20,
-                )
-            };
-            self.radio_english = unsafe {
-                self.create_child(
-                    parent,
-                    hinstance,
-                    "BUTTON",
-                    "",
-                    radio_style,
-                    ID_LANG_ENGLISH,
-                    x,
-                    262,
-                    432,
-                    20,
-                )
-            };
-            self.radio_spanish = unsafe {
-                self.create_child(
-                    parent,
-                    hinstance,
-                    "BUTTON",
-                    "",
-                    radio_style,
-                    ID_LANG_SPANISH,
-                    x,
-                    284,
-                    432,
-                    20,
-                )
-            };
-            self.window_hwnd = parent;
-            self.lbl_history_section = unsafe {
-                self.create_child(
-                    parent,
-                    hinstance,
-                    "STATIC",
-                    "",
-                    label_style,
-                    0,
-                    x,
-                    314,
-                    330,
-                    18,
-                )
-            };
-            self.btn_clear_history = unsafe {
-                self.create_child(
-                    parent,
-                    hinstance,
-                    "BUTTON",
-                    "",
-                    base | WS_TABSTOP.0 | (BS_PUSHBUTTON as u32),
-                    ID_CLEAR_HISTORY,
-                    376,
-                    310,
-                    80,
-                    24,
-                )
-            };
-            self.lbl_history_empty = unsafe {
-                self.create_child(
-                    parent,
-                    hinstance,
-                    "STATIC",
-                    "",
-                    label_style,
-                    0,
-                    x,
-                    HISTORY_TOP,
-                    432,
-                    18,
-                )
-            };
-            self.history_labels.clear();
-            for index in 0..HISTORY_LIMIT {
-                let column = index % HISTORY_COLUMNS;
-                let row = index / HISTORY_COLUMNS;
-                let column_x = HISTORY_X + column as i32 * HISTORY_COL_WIDTH;
-                let row_y = HISTORY_TOP + row as i32 * HISTORY_ROW_HEIGHT;
-                let label = unsafe {
-                    self.create_child(
-                        parent,
-                        hinstance,
-                        "STATIC",
-                        "",
-                        label_style,
+                    CreateFontW(
+                        height,
                         0,
-                        column_x + HISTORY_LABEL_OFFSET_X,
-                        row_y,
-                        HISTORY_LABEL_WIDTH,
-                        HISTORY_LABEL_HEIGHT,
+                        0,
+                        0,
+                        weight,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        5,
+                        0,
+                        PCWSTR(face_wide.as_ptr()),
                     )
-                };
-                self.history_labels.push(label);
+                }
+            };
+            Self {
+                title: make(22.0, 600),
+                subtitle: make(12.0, 400),
+                section: make(12.0, 600),
+                body: make(13.0, 400),
+                body_strong: make(13.0, 600),
+                small: make(12.0, 400),
+                small_strong: make(12.0, 600),
+                control: make(14.0, 600),
             }
-            self.lbl_about_line = unsafe {
-                self.create_child(
-                    parent,
-                    hinstance,
-                    "STATIC",
-                    "",
-                    label_style,
-                    0,
-                    x,
-                    462,
-                    432,
-                    18,
-                )
-            };
-            self.lbl_about_desc = unsafe {
-                self.create_child(
-                    parent,
-                    hinstance,
-                    "STATIC",
-                    "",
-                    label_style,
-                    0,
-                    x,
-                    480,
-                    432,
-                    18,
-                )
-            };
-            self.lbl_status = unsafe {
-                self.create_child(
-                    parent,
-                    hinstance,
-                    "STATIC",
-                    "",
-                    label_style,
-                    0,
-                    x,
-                    506,
-                    432,
-                    40,
-                )
-            };
         }
     }
 
-    unsafe fn set_status(ctx: &mut SettingsContext, text: &str, is_error: bool) {
+    impl Drop for Fonts {
+        fn drop(&mut self) {
+            for font in [
+                self.title,
+                self.subtitle,
+                self.section,
+                self.body,
+                self.body_strong,
+                self.small,
+                self.small_strong,
+                self.control,
+            ] {
+                if !font.0.is_null() {
+                    unsafe {
+                        let _ = DeleteObject(HGDIOBJ(font.0));
+                    }
+                }
+            }
+        }
+    }
+
+    fn wide(text: &str) -> Vec<u16> {
+        text.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    fn colorref(rgb: Rgb) -> COLORREF {
+        COLORREF(u32::from(rgb.r) | (u32::from(rgb.g) << 8) | (u32::from(rgb.b) << 16))
+    }
+
+    fn lparam_xy(lparam: LPARAM) -> (i32, i32) {
+        let x = (lparam.0 & 0xFFFF) as i16 as i32;
+        let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
+        (x, y)
+    }
+
+    fn set_status(ctx: &mut SettingsContext, text: impl Into<String>, is_error: bool) {
+        ctx.status_text = text.into();
         ctx.status_is_error = is_error;
-        set_text(ctx.lbl_status, text);
-        if !ctx.lbl_status.0.is_null() {
-            unsafe {
-                let _ = InvalidateRect(ctx.lbl_status, None, true);
-            }
-        }
+        ctx.repaint();
     }
 
-    unsafe fn set_hotkey_message(ctx: &mut SettingsContext, text: &str, is_error: bool) {
+    fn set_hotkey_message(ctx: &mut SettingsContext, text: impl Into<String>, is_error: bool) {
+        ctx.hotkey_message = text.into();
         ctx.hotkey_msg_error = is_error;
-        set_text(ctx.lbl_hotkey_msg, text);
-        if !ctx.lbl_hotkey_msg.0.is_null() {
-            unsafe {
-                let _ = InvalidateRect(ctx.lbl_hotkey_msg, None, true);
-            }
-        }
+        ctx.repaint();
     }
 
     fn current_hotkey_text(ctx: &SettingsContext) -> String {
         parse_hotkey_or_default(&ctx.host().config.hotkey).format()
-    }
-
-    fn format_radio_texts(lang: Lang, sample: Rgb) -> [String; 3] {
-        let samples = format_samples(sample);
-        [
-            format!("{}   {}", i18n::tr(lang, FORMAT_HEX), samples[0].1),
-            format!("{}   {}", i18n::tr(lang, FORMAT_RGB), samples[1].1),
-            format!("{}   {}", i18n::tr(lang, FORMAT_HSL), samples[2].1),
-        ]
     }
 
     fn latest_sample_color(ctx: &SettingsContext) -> Rgb {
@@ -727,148 +693,48 @@ mod platform {
             .unwrap_or(SAMPLE_COLOR)
     }
 
-    fn update_format_radio_texts(ctx: &mut SettingsContext) {
-        let lang = ctx.lang;
-        let sample = latest_sample_color(ctx);
-        let texts = format_radio_texts(lang, sample);
-        set_text(ctx.radio_hex, &texts[0]);
-        set_text(ctx.radio_rgb, &texts[1]);
-        set_text(ctx.radio_hsl, &texts[2]);
-    }
-
-    fn update_sample_brush(ctx: &mut SettingsContext, color: Rgb) {
-        let brush = unsafe { CreateSolidBrush(colorref(color)) };
-        if brush.0.is_null() {
-            return;
+    fn sync_autostart_snapshot(ctx: &mut SettingsContext) {
+        let on = crate::autostart::is_on();
+        if ctx.host().config.autostart != on {
+            ctx.host_mut().config.autostart = on;
         }
-        let old = std::mem::replace(&mut ctx.sample_brush, brush);
-        if !old.0.is_null() {
-            unsafe {
-                let _ = DeleteObject(HGDIOBJ(old.0));
-            }
-        }
-    }
-
-    fn refresh_history(ctx: &mut SettingsContext) {
-        let entries: Vec<String> = ctx.host().history.entries().to_vec();
-        let empty = entries.is_empty();
-        for (index, label) in ctx.history_labels.iter().copied().enumerate() {
-            if label.0.is_null() {
-                continue;
-            }
-            if let Some(hex) = entries.get(index) {
-                set_text(label, hex);
-                unsafe {
-                    let _ = ShowWindow(label, SW_SHOW);
-                }
-            } else {
-                set_text(label, "");
-                unsafe {
-                    let _ = ShowWindow(label, SW_HIDE);
-                }
-            }
-        }
-        if !ctx.lbl_history_empty.0.is_null() {
-            if empty {
-                let lang = ctx.lang;
-                set_text(ctx.lbl_history_empty, i18n::tr(lang, HISTORY_EMPTY));
-            } else {
-                // Clear the text as well as hiding: the static must never show
-                // "No colours yet" over a populated grid.
-                set_text(ctx.lbl_history_empty, "");
-            }
-            unsafe {
-                let _ = ShowWindow(
-                    ctx.lbl_history_empty,
-                    if empty { SW_SHOW } else { SW_HIDE },
-                );
-            }
-        }
-        let sample = entries
-            .first()
-            .and_then(|hex| crate::color::parse_hex(hex))
-            .unwrap_or(SAMPLE_COLOR);
-        update_sample_brush(ctx, sample);
-        update_format_radio_texts(ctx);
-        if !ctx.window_hwnd.0.is_null() {
-            unsafe {
-                let _ = InvalidateRect(ctx.window_hwnd, None, false);
-            }
-        }
-    }
-
-    fn sync_control_states(ctx: &mut SettingsContext) {
-        let host = ctx.host();
-        let format = host.config.default_format;
-        set_check(ctx.radio_hex, format == ColorFormat::Hex);
-        set_check(ctx.radio_rgb, format == ColorFormat::Rgb);
-        set_check(ctx.radio_hsl, format == ColorFormat::Hsl);
-        let choice = i18n::language_choice(host.config.language.as_deref());
-        set_check(ctx.radio_system, choice == LanguageChoice::System);
-        set_check(ctx.radio_english, choice == LanguageChoice::English);
-        set_check(ctx.radio_spanish, choice == LanguageChoice::Spanish);
-        let autostart_on = crate::autostart::is_on();
-        if host.config.autostart != autostart_on {
-            // Keep the in-memory snapshot in sync with the registry without
-            // enabling or disabling autostart on its own.
-            ctx.host_mut().config.autostart = autostart_on;
-        }
-        set_check(ctx.chk_autostart, autostart_on);
-        if !ctx.recording {
-            set_text(ctx.btn_recorder, &current_hotkey_text(ctx));
-        }
-    }
-
-    fn apply_language_labels(ctx: &mut SettingsContext) {
-        let lang = ctx.lang;
-        ctx.hotkey_msg_error = false;
-        set_text(ctx.lbl_hotkey_section, i18n::tr(lang, HOTKEY_SECTION));
-        set_text(ctx.lbl_hotkey_msg, i18n::tr(lang, HOTKEY_HINT));
-        set_text(ctx.lbl_format_section, i18n::tr(lang, FORMAT_SECTION));
-        update_format_radio_texts(ctx);
-        set_text(ctx.chk_autostart, i18n::tr(lang, AUTOSTART_LABEL));
-        set_text(ctx.lbl_language_section, i18n::tr(lang, LANGUAGE_SECTION));
-        set_text(ctx.radio_system, i18n::tr(lang, LANGUAGE_SYSTEM));
-        set_text(ctx.radio_english, i18n::tr(lang, LANGUAGE_ENGLISH));
-        set_text(ctx.radio_spanish, i18n::tr(lang, LANGUAGE_SPANISH));
-        set_text(ctx.lbl_history_section, i18n::tr(lang, HISTORY_SECTION));
-        set_text(ctx.btn_clear_history, i18n::tr(lang, HISTORY_CLEAR));
-        set_text(ctx.lbl_history_empty, i18n::tr(lang, HISTORY_EMPTY));
-        set_text(
-            ctx.lbl_about_line,
-            &i18n::tr_fmt(lang, ABOUT_VERSION_FORMAT, env!("CARGO_PKG_VERSION")),
-        );
-        set_text(ctx.lbl_about_desc, i18n::tr(lang, ABOUT_DESCRIPTION));
-        if ctx.recording {
-            set_text(ctx.btn_recorder, i18n::tr(lang, HOTKEY_RECORDING));
-        }
-        sync_control_states(ctx);
+        ctx.autostart_on = on;
     }
 
     fn refresh_from_state(ctx: &mut SettingsContext) {
-        let host_lang = ctx.host().lang;
-        ctx.lang = host_lang;
-        apply_language_labels(ctx);
-        refresh_history(ctx);
+        ctx.lang = ctx.host().lang;
+        let lang = ctx.lang;
+        ctx.hotkey_message = i18n::tr(lang, HOTKEY_HINT).to_string();
+        ctx.hotkey_msg_error = false;
+        sync_autostart_snapshot(ctx);
+        ctx.repaint();
     }
 
-    fn clear_history(ctx: &mut SettingsContext) {
-        ctx.host_mut().history.clear();
-        let save_result = history::save(&ctx.host().history);
-        refresh_history(ctx);
-        let lang = ctx.lang;
-        match save_result {
-            Ok(()) => unsafe {
-                set_status(ctx, i18n::tr(lang, HISTORY_CLEARED), false);
-            },
-            Err(error) => {
-                eprintln!("mrpicker: could not save history: {error}");
-                let message = i18n::tr_fmt(lang, HISTORY_SAVE_FAILED, &error.to_string());
-                unsafe {
-                    set_status(ctx, &message, true);
-                }
-            }
+    fn start_recording(ctx: &mut SettingsContext) {
+        if ctx.recording {
+            return;
         }
+        ctx.recording = true;
+        ctx.focus = FOCUS_RECORDER;
+        ctx.hotkey_message.clear();
+        ctx.hotkey_msg_error = false;
+        ctx.repaint();
+    }
+
+    fn finish_recording(ctx: &mut SettingsContext) {
+        ctx.recording = false;
+        ctx.repaint();
+    }
+
+    fn cancel_recording(ctx: &mut SettingsContext, cancelled_by_user: bool) {
+        ctx.recording = false;
+        let lang = ctx.lang;
+        let message = if cancelled_by_user {
+            i18n::tr(lang, HOTKEY_CANCELLED)
+        } else {
+            i18n::tr(lang, HOTKEY_HINT)
+        };
+        set_hotkey_message(ctx, message, false);
     }
 
     fn restore_hotkey(host: &mut HostState, hwnd: HWND, old_hotkey: Hotkey) -> bool {
@@ -880,28 +746,6 @@ mod platform {
             Err(_) => {
                 host.hotkey = None;
                 false
-            }
-        }
-    }
-
-    fn finish_recording(ctx: &mut SettingsContext) {
-        ctx.recording = false;
-        let chord_text = current_hotkey_text(ctx);
-        set_text(ctx.btn_recorder, &chord_text);
-    }
-
-    fn cancel_recording(ctx: &mut SettingsContext, cancelled_by_user: bool) {
-        ctx.recording = false;
-        let chord_text = current_hotkey_text(ctx);
-        set_text(ctx.btn_recorder, &chord_text);
-        let lang = ctx.lang;
-        if cancelled_by_user {
-            unsafe {
-                set_hotkey_message(ctx, i18n::tr(lang, HOTKEY_CANCELLED), false);
-            }
-        } else {
-            unsafe {
-                set_hotkey_message(ctx, i18n::tr(lang, HOTKEY_HINT), false);
             }
         }
     }
@@ -925,10 +769,8 @@ mod platform {
                         host.config = candidate_config;
                         host.hotkey = Some(registration);
                         let lang = ctx.lang;
-                        unsafe {
-                            set_hotkey_message(ctx, i18n::tr(lang, HOTKEY_HINT), false);
-                            set_status(ctx, i18n::tr(lang, STATUS_SAVED), false);
-                        }
+                        set_hotkey_message(ctx, i18n::tr(lang, HOTKEY_HINT), false);
+                        set_status(ctx, i18n::tr(lang, STATUS_SAVED), false);
                         true
                     }
                     Err(error) => {
@@ -945,9 +787,7 @@ mod platform {
                         } else {
                             i18n::tr(lang, HOTKEY_ERROR_RESTORE).to_string()
                         };
-                        unsafe {
-                            set_status(ctx, &message, true);
-                        }
+                        set_status(ctx, message, true);
                         false
                     }
                 }
@@ -974,9 +814,7 @@ mod platform {
                         ),
                     }
                 };
-                unsafe {
-                    set_hotkey_message(ctx, &message, true);
-                }
+                set_hotkey_message(ctx, message, true);
                 false
             }
         }
@@ -998,7 +836,7 @@ mod platform {
     }
 
     fn handle_recorder_key(ctx: &mut SettingsContext, vk: u32) -> bool {
-        if vk == crate::hotkey::VK_ESCAPE {
+        if vk == VK_ESCAPE_RECORDER {
             cancel_recording(ctx, true);
             return true;
         }
@@ -1015,16 +853,13 @@ mod platform {
             Ok(candidate) => {
                 if apply_hotkey(ctx, candidate) {
                     finish_recording(ctx);
-                    return true;
                 }
                 true
             }
             Err(error) => {
                 let lang = ctx.lang;
                 let message = chord_error_text(lang, error);
-                unsafe {
-                    set_hotkey_message(ctx, message, true);
-                }
+                set_hotkey_message(ctx, message, true);
                 true
             }
         }
@@ -1032,7 +867,7 @@ mod platform {
 
     fn apply_format(ctx: &mut SettingsContext, format: ColorFormat) {
         if ctx.host().config.default_format == format {
-            sync_control_states(ctx);
+            ctx.repaint();
             return;
         }
         let mut candidate = ctx.host().config.clone();
@@ -1040,26 +875,20 @@ mod platform {
         match config::save(&candidate) {
             Ok(()) => {
                 ctx.host_mut().config = candidate;
-                sync_control_states(ctx);
                 let lang = ctx.lang;
-                unsafe {
-                    set_status(ctx, i18n::tr(lang, STATUS_SAVED), false);
-                }
+                set_status(ctx, i18n::tr(lang, STATUS_SAVED), false);
             }
             Err(error) => {
-                sync_control_states(ctx);
                 let lang = ctx.lang;
                 let message = i18n::tr_fmt(lang, STATUS_SAVE_FAILED, &error.to_string());
-                unsafe {
-                    set_status(ctx, &message, true);
-                }
+                set_status(ctx, message, true);
             }
         }
     }
 
     fn apply_language(ctx: &mut SettingsContext, choice: LanguageChoice) {
         if i18n::language_choice(ctx.host().config.language.as_deref()) == choice {
-            sync_control_states(ctx);
+            ctx.repaint();
             return;
         }
         let mut candidate = ctx.host().config.clone();
@@ -1078,18 +907,14 @@ mod platform {
                     lang
                 };
                 ctx.lang = new_lang;
-                apply_language_labels(ctx);
-                unsafe {
-                    set_status(ctx, i18n::tr(new_lang, STATUS_SAVED), false);
-                }
+                ctx.hotkey_message = i18n::tr(new_lang, HOTKEY_HINT).to_string();
+                ctx.hotkey_msg_error = false;
+                set_status(ctx, i18n::tr(new_lang, STATUS_SAVED), false);
             }
             Err(error) => {
-                sync_control_states(ctx);
                 let lang = ctx.lang;
                 let message = i18n::tr_fmt(lang, STATUS_SAVE_FAILED, &error.to_string());
-                unsafe {
-                    set_status(ctx, &message, true);
-                }
+                set_status(ctx, message, true);
             }
         }
     }
@@ -1097,16 +922,15 @@ mod platform {
     fn apply_autostart(ctx: &mut SettingsContext, desired: bool) {
         let previous = crate::autostart::is_on();
         if desired == previous {
-            sync_control_states(ctx);
+            sync_autostart_snapshot(ctx);
+            ctx.repaint();
             return;
         }
         if let Err(error) = crate::autostart::set(desired) {
-            sync_control_states(ctx);
+            sync_autostart_snapshot(ctx);
             let lang = ctx.lang;
             let message = i18n::tr_fmt(lang, AUTOSTART_ERROR, &error.to_string());
-            unsafe {
-                set_status(ctx, &message, true);
-            }
+            set_status(ctx, message, true);
             return;
         }
         let mut candidate = ctx.host().config.clone();
@@ -1114,80 +938,745 @@ mod platform {
         match config::save(&candidate) {
             Ok(()) => {
                 ctx.host_mut().config = candidate;
-                sync_control_states(ctx);
+                sync_autostart_snapshot(ctx);
                 let lang = ctx.lang;
-                unsafe {
-                    set_status(ctx, i18n::tr(lang, STATUS_SAVED), false);
-                }
+                set_status(ctx, i18n::tr(lang, STATUS_SAVED), false);
             }
             Err(error) => {
                 let _ = crate::autostart::set(previous);
-                sync_control_states(ctx);
+                sync_autostart_snapshot(ctx);
                 let lang = ctx.lang;
                 let message = i18n::tr_fmt(lang, STATUS_SAVE_FAILED, &error.to_string());
-                unsafe {
-                    set_status(ctx, &message, true);
-                }
+                set_status(ctx, message, true);
             }
         }
     }
 
-    fn text_color_for(ctx: &SettingsContext, target: HWND) -> Rgb {
-        if target == ctx.lbl_status && ctx.status_is_error {
-            return ctx.palette.error;
-        }
-        if target == ctx.lbl_hotkey_msg && ctx.hotkey_msg_error {
-            return ctx.palette.error;
-        }
-        if target == ctx.lbl_hotkey_msg
-            || target == ctx.lbl_history_empty
-            || target == ctx.lbl_about_desc
-        {
-            return ctx.palette.muted_text;
-        }
-        ctx.palette.text
-    }
-
-    unsafe extern "system" fn recorder_wndproc(
-        hwnd: HWND,
-        message: u32,
-        wparam: WPARAM,
-        lparam: LPARAM,
-    ) -> LRESULT {
-        let ctx_ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) }
-            as *mut SettingsContext;
-        if ctx_ptr.is_null() {
-            return LRESULT(0);
-        }
-        let ctx = unsafe { &mut *ctx_ptr };
-        if ctx.recording {
-            match message {
-                WM_KEYDOWN | WM_SYSKEYDOWN => {
-                    let vk = wparam.0 as u32;
-                    let _ = handle_recorder_key(ctx, vk);
-                    return LRESULT(0);
-                }
-                WM_KEYUP | WM_CHAR | WM_SYSCHAR => return LRESULT(0),
-                WM_KILLFOCUS => {
-                    cancel_recording(ctx, false);
-                }
-                _ => {}
+    fn clear_history(ctx: &mut SettingsContext) {
+        ctx.host_mut().history.clear();
+        let save_result = {
+            let host = ctx.host();
+            history::save(&host.history)
+        };
+        ctx.hover = HitTarget::None;
+        let lang = ctx.lang;
+        match save_result {
+            Ok(()) => {
+                set_status(ctx, i18n::tr(lang, HISTORY_CLEARED), false);
+            }
+            Err(error) => {
+                eprintln!("mrpicker: could not save history: {error}");
+                let message = i18n::tr_fmt(lang, HISTORY_SAVE_FAILED, &error.to_string());
+                set_status(ctx, message, true);
             }
         }
-        let old = ctx.recorder_old_proc;
-        if old == 0 {
-            return LRESULT(0);
+    }
+
+    fn copy_history_at(ctx: &mut SettingsContext, index: usize) {
+        let Some(hex) = ctx.host().history.entries().get(index).cloned() else {
+            return;
+        };
+        let lang = ctx.lang;
+        match crate::clipboard::write_text(&hex) {
+            Ok(()) => {
+                let message = i18n::tr_fmt(lang, HISTORY_COPIED_FORMAT, &hex);
+                set_status(ctx, message, false);
+            }
+            Err(error) => {
+                eprintln!("mrpicker: could not copy {hex}: {error}");
+                set_status(ctx, i18n::tr(lang, HISTORY_COPY_FAILED), true);
+            }
         }
-        let old_proc: unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT =
-            unsafe { std::mem::transmute(old) };
+    }
+
+    fn perform_action(ctx: &mut SettingsContext, action: ControlAction) {
+        match action {
+            ControlAction::StartRecording => start_recording(ctx),
+            ControlAction::SetFormat(format) => apply_format(ctx, format),
+            ControlAction::ToggleAutostart => {
+                let desired = !ctx.autostart_on;
+                apply_autostart(ctx, desired);
+            }
+            ControlAction::SetLanguage(choice) => apply_language(ctx, choice),
+            ControlAction::ClearHistory => clear_history(ctx),
+            ControlAction::CopyHistory | ControlAction::None => {}
+        }
+    }
+
+    fn activate_target(ctx: &mut SettingsContext, target: HitTarget) {
+        match target {
+            HitTarget::Control(_) => {
+                let action = control_action(target);
+                perform_action(ctx, action);
+            }
+            HitTarget::HistoryTile(index) => copy_history_at(ctx, index),
+            HitTarget::None => {}
+        }
+    }
+
+    fn activate_focus(ctx: &mut SettingsContext) {
+        let action = control_action(HitTarget::Control(ctx.focus));
+        perform_action(ctx, action);
+    }
+
+    fn fill_rect_color(hdc: HDC, rect: UiRect, color: Rgb) {
+        if rect.width <= 0 || rect.height <= 0 {
+            return;
+        }
         unsafe {
-            CallWindowProcW(
-                Some(old_proc),
-                hwnd,
-                message,
-                wparam,
-                lparam,
-            )
+            let brush = CreateSolidBrush(colorref(color));
+            if brush.0.is_null() {
+                return;
+            }
+            let bounds = RECT {
+                left: rect.left,
+                top: rect.top,
+                right: rect.right(),
+                bottom: rect.bottom(),
+            };
+            let _ = FillRect(hdc, &bounds, brush);
+            let _ = DeleteObject(HGDIOBJ(brush.0));
+        }
+    }
+
+    fn fill_round_rect(
+        hdc: HDC,
+        rect: UiRect,
+        radius: i32,
+        fill: Rgb,
+        border: Option<(Rgb, i32)>,
+    ) {
+        if rect.width <= 0 || rect.height <= 0 {
+            return;
+        }
+        unsafe {
+            let brush = CreateSolidBrush(colorref(fill));
+            if brush.0.is_null() {
+                return;
+            }
+            let (pen, owns_pen) = match border {
+                Some((color, width)) if width > 0 => (
+                    CreatePen(PS_SOLID, width.max(1), colorref(color)),
+                    true,
+                ),
+                _ => (HPEN(GetStockObject(NULL_PEN).0), false),
+            };
+            let old_brush = SelectObject(hdc, HGDIOBJ(brush.0));
+            let old_pen = SelectObject(hdc, HGDIOBJ(pen.0));
+            let _ = RoundRect(
+                hdc,
+                rect.left,
+                rect.top,
+                rect.right(),
+                rect.bottom(),
+                (radius * 2).max(1),
+                (radius * 2).max(1),
+            );
+            SelectObject(hdc, old_brush);
+            SelectObject(hdc, old_pen);
+            let _ = DeleteObject(HGDIOBJ(brush.0));
+            if owns_pen {
+                let _ = DeleteObject(HGDIOBJ(pen.0));
+            }
+        }
+    }
+
+    fn fill_ellipse(hdc: HDC, rect: UiRect, fill: Rgb, border: Option<(Rgb, i32)>) {
+        if rect.width <= 0 || rect.height <= 0 {
+            return;
+        }
+        unsafe {
+            let brush = CreateSolidBrush(colorref(fill));
+            if brush.0.is_null() {
+                return;
+            }
+            let (pen, owns_pen) = match border {
+                Some((color, width)) if width > 0 => (
+                    CreatePen(PS_SOLID, width.max(1), colorref(color)),
+                    true,
+                ),
+                _ => (HPEN(GetStockObject(NULL_PEN).0), false),
+            };
+            let old_brush = SelectObject(hdc, HGDIOBJ(brush.0));
+            let old_pen = SelectObject(hdc, HGDIOBJ(pen.0));
+            let _ = Ellipse(hdc, rect.left, rect.top, rect.right(), rect.bottom());
+            SelectObject(hdc, old_brush);
+            SelectObject(hdc, old_pen);
+            let _ = DeleteObject(HGDIOBJ(brush.0));
+            if owns_pen {
+                let _ = DeleteObject(HGDIOBJ(pen.0));
+            }
+        }
+    }
+
+    fn draw_text(
+        hdc: HDC,
+        font: HFONT,
+        text: &str,
+        rect: UiRect,
+        color: Rgb,
+        flags: DRAW_TEXT_FORMAT,
+    ) {
+        if text.is_empty() || font.0.is_null() {
+            return;
+        }
+        let mut wide_text: Vec<u16> = text.encode_utf16().collect();
+        let mut bounds = RECT {
+            left: rect.left,
+            top: rect.top,
+            right: rect.right(),
+            bottom: rect.bottom(),
+        };
+        unsafe {
+            let old_font = SelectObject(hdc, HGDIOBJ(font.0));
+            let _ = SetBkMode(hdc, TRANSPARENT);
+            let _ = SetTextColor(hdc, colorref(color));
+            let _ = DrawTextW(hdc, &mut wide_text, &mut bounds, flags);
+            SelectObject(hdc, old_font);
+        }
+    }
+
+    fn draw_card(hdc: HDC, palette: &SettingsPalette, rect: UiRect) {
+        fill_round_rect(
+            hdc,
+            rect,
+            14,
+            palette.card_bg,
+            Some((palette.card_border, 1)),
+        );
+    }
+
+    fn paint_header(ctx: &SettingsContext, hdc: HDC) {
+        let palette = &ctx.palette;
+        fill_round_rect(
+            hdc,
+            header_logo_rect(),
+            12,
+            palette.accent_soft,
+            Some((palette.card_border, 1)),
+        );
+        if let Some(icon) = ctx.big_icon.as_ref() {
+            let icon_rect = header_icon_rect();
+            unsafe {
+                let _ = DrawIconEx(
+                    hdc,
+                    icon_rect.left,
+                    icon_rect.top,
+                    icon.handle(),
+                    icon_rect.width,
+                    icon_rect.height,
+                    0,
+                    None,
+                    DI_NORMAL,
+                );
+            }
+        }
+        draw_text(
+            hdc,
+            ctx.fonts.title,
+            "mrpicker",
+            header_title_rect(),
+            palette.text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+        let subtitle = i18n::tr_fmt(
+            ctx.lang,
+            HEADER_SUBTITLE_FORMAT,
+            env!("CARGO_PKG_VERSION"),
+        );
+        draw_text(
+            hdc,
+            ctx.fonts.subtitle,
+            &subtitle,
+            header_subtitle_rect(),
+            palette.muted_text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+        fill_round_rect(hdc, header_accent_rect(), 1, palette.accent, None);
+        fill_rect_color(hdc, header_line_rect(), palette.card_border);
+    }
+
+    fn paint_hotkey_card(ctx: &SettingsContext, hdc: HDC) {
+        let palette = &ctx.palette;
+        let card = hotkey_card_rect();
+        draw_card(hdc, palette, card);
+        draw_text(
+            hdc,
+            ctx.fonts.section,
+            i18n::tr(ctx.lang, HOTKEY_SECTION),
+            hotkey_title_rect(),
+            palette.muted_text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE,
+        );
+
+        let recorder = recorder_rect();
+        let focused = ctx.has_focus && ctx.focus == FOCUS_RECORDER;
+        let hovered = ctx.hover == HitTarget::Control(FOCUS_RECORDER);
+        let pressed = ctx.pressed == HitTarget::Control(FOCUS_RECORDER);
+        let fill = if ctx.recording {
+            palette.accent_soft
+        } else if pressed {
+            palette.pressed_bg
+        } else if hovered {
+            palette.hover_bg
+        } else {
+            palette.control_bg
+        };
+        let border_color = if ctx.recording || focused || hovered {
+            palette.accent
+        } else {
+            palette.border
+        };
+        let border_width = if ctx.recording || focused { 2 } else { 1 };
+        fill_round_rect(
+            hdc,
+            recorder,
+            10,
+            fill,
+            Some((border_color, border_width)),
+        );
+        let chord = current_hotkey_text(ctx);
+        let label = recorder_label(ctx.recording, ctx.lang, &chord);
+        let text_color = if ctx.recording {
+            palette.accent
+        } else {
+            palette.control_text
+        };
+        let text_rect = UiRect::new(
+            recorder.left + 16,
+            recorder.top,
+            recorder.width - 32,
+            recorder.height,
+        );
+        draw_text(
+            hdc,
+            ctx.fonts.control,
+            &label,
+            text_rect,
+            text_color,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+
+        if !ctx.hotkey_message.is_empty() {
+            let color = if ctx.hotkey_msg_error {
+                palette.error
+            } else {
+                palette.muted_text
+            };
+            draw_text(
+                hdc,
+                ctx.fonts.small,
+                &ctx.hotkey_message,
+                hotkey_message_rect(),
+                color,
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        }
+    }
+
+    fn paint_format_card(ctx: &SettingsContext, hdc: HDC) {
+        let palette = &ctx.palette;
+        let card = format_card_rect();
+        draw_card(hdc, palette, card);
+        draw_text(
+            hdc,
+            ctx.fonts.section,
+            i18n::tr(ctx.lang, FORMAT_SECTION),
+            format_title_rect(),
+            palette.muted_text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE,
+        );
+
+        let sample = latest_sample_color(ctx);
+        let labels = format_choice_labels(ctx.lang, sample);
+        let selected = ctx.host().config.default_format;
+        for (index, (name, value)) in labels.iter().enumerate() {
+            let row = format_row_rect(index);
+            let format = ColorFormat::ALL[index];
+            let is_selected = format == selected;
+            let control_index = FOCUS_FORMAT_HEX + index;
+            let focused = ctx.has_focus && ctx.focus == control_index;
+            let hovered = ctx.hover == HitTarget::Control(control_index);
+            let pressed = ctx.pressed == HitTarget::Control(control_index);
+            let fill = if is_selected {
+                palette.accent_soft
+            } else if pressed {
+                palette.pressed_bg
+            } else if hovered {
+                palette.hover_bg
+            } else {
+                palette.control_bg
+            };
+            let border_color = if is_selected || focused || hovered {
+                palette.accent
+            } else {
+                palette.border
+            };
+            let border_width = if focused { 2 } else { 1 };
+            fill_round_rect(hdc, row, 9, fill, Some((border_color, border_width)));
+
+            let indicator = format_indicator_rect(index);
+            let indicator_border = if is_selected {
+                palette.accent
+            } else {
+                palette.border
+            };
+            let indicator_width = if is_selected { 2 } else { 1 };
+            fill_ellipse(
+                hdc,
+                indicator,
+                fill,
+                Some((indicator_border, indicator_width)),
+            );
+            if is_selected {
+                let dot = UiRect::new(indicator.left + 4, indicator.top + 4, 6, 6);
+                fill_ellipse(hdc, dot, palette.accent, Some((palette.accent, 1)));
+            }
+
+            draw_text(
+                hdc,
+                ctx.fonts.small_strong,
+                name,
+                format_name_rect(index),
+                palette.text,
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+            draw_text(
+                hdc,
+                ctx.fonts.small,
+                value,
+                format_sample_rect(index),
+                if is_selected {
+                    palette.text
+                } else {
+                    palette.muted_text
+                },
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        }
+
+        let preview = format_preview_rect();
+        fill_round_rect(hdc, preview, 12, sample, Some((palette.border, 1)));
+        let hex = sample.to_hex();
+        draw_text(
+            hdc,
+            ctx.fonts.small_strong,
+            &hex,
+            preview,
+            contrast_text(sample),
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+        );
+    }
+
+    fn paint_behaviour_card(ctx: &SettingsContext, hdc: HDC) {
+        let palette = &ctx.palette;
+        draw_card(hdc, palette, behaviour_card_rect());
+        draw_text(
+            hdc,
+            ctx.fonts.section,
+            i18n::tr(ctx.lang, BEHAVIOUR_SECTION),
+            behaviour_title_rect(),
+            palette.muted_text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE,
+        );
+
+        let focused = ctx.has_focus && ctx.focus == FOCUS_AUTOSTART;
+        let hovered = ctx.hover == HitTarget::Control(FOCUS_AUTOSTART);
+        let pressed = ctx.pressed == HitTarget::Control(FOCUS_AUTOSTART);
+        let track = toggle_rect();
+        let track_fill = if ctx.autostart_on {
+            palette.accent
+        } else if pressed {
+            palette.pressed_bg
+        } else if hovered {
+            palette.hover_bg
+        } else {
+            palette.control_bg
+        };
+        let track_border = if ctx.autostart_on || focused || hovered {
+            palette.accent
+        } else {
+            palette.border
+        };
+        let track_width = if focused { 2 } else { 1 };
+        fill_round_rect(
+            hdc,
+            track,
+            11,
+            track_fill,
+            Some((track_border, track_width)),
+        );
+        let knob_x = if ctx.autostart_on {
+            track.right() - 3 - 16
+        } else {
+            track.left + 3
+        };
+        let knob = UiRect::new(knob_x, track.top + 3, 16, 16);
+        let knob_fill = if ctx.autostart_on {
+            palette.accent_text
+        } else {
+            palette.muted_text
+        };
+        fill_ellipse(hdc, knob, knob_fill, Some((knob_fill, 1)));
+        draw_text(
+            hdc,
+            ctx.fonts.body_strong,
+            i18n::tr(ctx.lang, AUTOSTART_LABEL),
+            autostart_label_rect(),
+            palette.text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+    }
+
+    fn paint_language_card(ctx: &SettingsContext, hdc: HDC) {
+        let palette = &ctx.palette;
+        draw_card(hdc, palette, language_card_rect());
+        draw_text(
+            hdc,
+            ctx.fonts.section,
+            i18n::tr(ctx.lang, LANGUAGE_SECTION),
+            language_title_rect(),
+            palette.muted_text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE,
+        );
+
+        let selected = i18n::language_choice(ctx.host().config.language.as_deref());
+        let choices = [
+            (LanguageChoice::System, LANGUAGE_SYSTEM),
+            (LanguageChoice::English, LANGUAGE_ENGLISH),
+            (LanguageChoice::Spanish, LANGUAGE_SPANISH),
+        ];
+        for (index, (choice, key)) in choices.into_iter().enumerate() {
+            let segment = language_segment_rect(index);
+            let is_selected = choice == selected;
+            let control_index = FOCUS_LANG_SYSTEM + index;
+            let focused = ctx.has_focus && ctx.focus == control_index;
+            let hovered = ctx.hover == HitTarget::Control(control_index);
+            let pressed = ctx.pressed == HitTarget::Control(control_index);
+            let fill = if is_selected {
+                palette.accent
+            } else if pressed {
+                palette.pressed_bg
+            } else if hovered {
+                palette.hover_bg
+            } else {
+                palette.control_bg
+            };
+            let border_color = if is_selected || focused || hovered {
+                palette.accent
+            } else {
+                palette.border
+            };
+            let border_width = if focused { 2 } else { 1 };
+            fill_round_rect(
+                hdc,
+                segment,
+                9,
+                fill,
+                Some((border_color, border_width)),
+            );
+            draw_text(
+                hdc,
+                ctx.fonts.small_strong,
+                i18n::tr(ctx.lang, key),
+                segment,
+                if is_selected {
+                    palette.accent_text
+                } else {
+                    palette.control_text
+                },
+                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        }
+    }
+
+    fn paint_history_card(ctx: &SettingsContext, hdc: HDC) {
+        let palette = &ctx.palette;
+        draw_card(hdc, palette, history_card_rect());
+        draw_text(
+            hdc,
+            ctx.fonts.section,
+            i18n::tr(ctx.lang, HISTORY_SECTION),
+            history_title_rect(),
+            palette.muted_text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE,
+        );
+
+        let clear = clear_history_rect();
+        let focused = ctx.has_focus && ctx.focus == FOCUS_CLEAR_HISTORY;
+        let hovered = ctx.hover == HitTarget::Control(FOCUS_CLEAR_HISTORY);
+        let pressed = ctx.pressed == HitTarget::Control(FOCUS_CLEAR_HISTORY);
+        let fill = if pressed {
+            palette.pressed_bg
+        } else if hovered {
+            palette.hover_bg
+        } else {
+            palette.control_bg
+        };
+        let border_color = if focused || hovered {
+            palette.accent
+        } else {
+            palette.border
+        };
+        let border_width = if focused { 2 } else { 1 };
+        fill_round_rect(
+            hdc,
+            clear,
+            13,
+            fill,
+            Some((border_color, border_width)),
+        );
+        draw_text(
+            hdc,
+            ctx.fonts.small_strong,
+            i18n::tr(ctx.lang, HISTORY_CLEAR),
+            clear,
+            palette.control_text,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+
+        let entries = ctx.host().history.entries();
+        if entries.is_empty() {
+            let empty = history_grid_rect();
+            fill_round_rect(
+                hdc,
+                empty,
+                10,
+                palette.control_bg,
+                Some((palette.border, 1)),
+            );
+            draw_text(
+                hdc,
+                ctx.fonts.body,
+                i18n::tr(ctx.lang, HISTORY_EMPTY),
+                empty,
+                palette.muted_text,
+                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+            return;
+        }
+
+        for (index, hex) in entries.iter().enumerate().take(HISTORY_LIMIT) {
+            let Some(rgb) = crate::color::parse_hex(hex) else {
+                continue;
+            };
+            let tile = history_tile_rect(index);
+            let hovered = ctx.hover == HitTarget::HistoryTile(index);
+            let pressed = ctx.pressed == HitTarget::HistoryTile(index);
+            let fill = if pressed {
+                palette.pressed_bg
+            } else if hovered {
+                palette.hover_bg
+            } else {
+                palette.control_bg
+            };
+            let border_color = if hovered || pressed {
+                palette.accent
+            } else {
+                palette.border
+            };
+            fill_round_rect(hdc, tile, 7, fill, Some((border_color, 1)));
+
+            let swatch = history_tile_swatch_rect(index);
+            fill_round_rect(hdc, swatch, 4, rgb, Some((palette.border, 1)));
+            draw_text(
+                hdc,
+                ctx.fonts.small,
+                hex,
+                history_tile_label_rect(index),
+                palette.text,
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        }
+    }
+
+    fn paint_footer(ctx: &SettingsContext, hdc: HDC) {
+        let palette = &ctx.palette;
+        fill_rect_color(hdc, footer_line_rect(), palette.card_border);
+        let about = i18n::tr_fmt(
+            ctx.lang,
+            ABOUT_VERSION_FORMAT,
+            env!("CARGO_PKG_VERSION"),
+        );
+        draw_text(
+            hdc,
+            ctx.fonts.small_strong,
+            &about,
+            about_line_rect(),
+            palette.text,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+        draw_text(
+            hdc,
+            ctx.fonts.small,
+            i18n::tr(ctx.lang, ABOUT_DESCRIPTION),
+            about_desc_rect(),
+            palette.muted_text,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+        if !ctx.status_text.is_empty() {
+            let color = if ctx.status_is_error {
+                palette.error
+            } else {
+                palette.accent
+            };
+            draw_text(
+                hdc,
+                ctx.fonts.small_strong,
+                &ctx.status_text,
+                status_line_rect(),
+                color,
+                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        }
+    }
+
+    fn paint_scene(ctx: &SettingsContext, hdc: HDC, width: i32, height: i32) {
+        fill_rect_color(
+            hdc,
+            UiRect::new(0, 0, width.max(0), height.max(0)),
+            ctx.palette.window_bg,
+        );
+        paint_header(ctx, hdc);
+        paint_hotkey_card(ctx, hdc);
+        paint_format_card(ctx, hdc);
+        paint_behaviour_card(ctx, hdc);
+        paint_language_card(ctx, hdc);
+        paint_history_card(ctx, hdc);
+        paint_footer(ctx, hdc);
+    }
+
+    fn paint_window(ctx: &SettingsContext, hwnd: HWND) {
+        unsafe {
+            let mut paint = windows::Win32::Graphics::Gdi::PAINTSTRUCT::default();
+            let hdc = windows::Win32::Graphics::Gdi::BeginPaint(hwnd, &mut paint);
+            if hdc.0.is_null() {
+                return;
+            }
+            let mut client = RECT::default();
+            let _ = GetClientRect(hwnd, &mut client);
+            let width = client.right - client.left;
+            let height = client.bottom - client.top;
+            let mem_dc = CreateCompatibleDC(hdc);
+            let bitmap = if !mem_dc.0.is_null() && width > 0 && height > 0 {
+                CreateCompatibleBitmap(hdc, width, height)
+            } else {
+                windows::Win32::Graphics::Gdi::HBITMAP::default()
+            };
+            if !mem_dc.0.is_null() && !bitmap.0.is_null() {
+                let old = SelectObject(mem_dc, HGDIOBJ(bitmap.0));
+                paint_scene(ctx, mem_dc, width, height);
+                let _ = BitBlt(hdc, 0, 0, width, height, mem_dc, 0, 0, SRCCOPY);
+                SelectObject(mem_dc, old);
+                let _ = DeleteObject(HGDIOBJ(bitmap.0));
+                let _ = DeleteDC(mem_dc);
+            } else {
+                paint_scene(ctx, hdc, width, height);
+                if !mem_dc.0.is_null() {
+                    let _ = DeleteDC(mem_dc);
+                }
+            }
+            let _ = windows::Win32::Graphics::Gdi::EndPaint(hwnd, &paint);
         }
     }
 
@@ -1206,159 +1695,146 @@ mod platform {
                 }
             }
         }
-        let ctx_ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) }
-            as *mut SettingsContext;
+        let ctx_ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut SettingsContext;
         if !ctx_ptr.is_null() {
             let ctx = unsafe { &mut *ctx_ptr };
             match message {
-                windows::Win32::UI::WindowsAndMessaging::WM_CREATE => {
-                    if let Ok(hinstance) = unsafe { GetModuleHandleW(None) } {
-                        unsafe {
-                            ctx.build_children(hwnd, hinstance.into());
-                        }
-                        refresh_from_state(ctx);
-                    }
+                WM_CREATE => {
+                    ctx.window_hwnd = hwnd;
+                    set_window_icons(hwnd, ctx.small_icon.as_ref(), ctx.big_icon.as_ref());
+                    refresh_from_state(ctx);
                     return LRESULT(0);
                 }
-                WM_COMMAND => {
-                    let id = (wparam.0 & 0xFFFF) as i32;
-                    let code = ((wparam.0 >> 16) & 0xFFFF) as u32;
-                    if code == BN_CLICKED {
-                        match id {
-                            ID_HOTKEY_RECORDER => {
-                                if !ctx.recording {
-                                    ctx.recording = true;
-                                    let lang = ctx.lang;
-                                    set_text(
-                                        ctx.btn_recorder,
-                                        i18n::tr(lang, HOTKEY_RECORDING),
-                                    );
-                                    unsafe {
-                                        set_hotkey_message(ctx, "", false);
-                                        let _ = SetFocus(ctx.btn_recorder);
-                                    }
-                                }
-                            }
-                            ID_FORMAT_HEX => apply_format(ctx, ColorFormat::Hex),
-                            ID_FORMAT_RGB => apply_format(ctx, ColorFormat::Rgb),
-                            ID_FORMAT_HSL => apply_format(ctx, ColorFormat::Hsl),
-                            ID_AUTOSTART => {
-                                let desired = is_checked(ctx.chk_autostart);
-                                apply_autostart(ctx, desired);
-                            }
-                            ID_LANG_SYSTEM => apply_language(ctx, LanguageChoice::System),
-                            ID_LANG_ENGLISH => apply_language(ctx, LanguageChoice::English),
-                            ID_LANG_SPANISH => apply_language(ctx, LanguageChoice::Spanish),
-                            ID_CLEAR_HISTORY => clear_history(ctx),
-                            _ => {}
-                        }
-                    }
+                WM_PAINT => {
+                    paint_window(ctx, hwnd);
                     return LRESULT(0);
-                }
-                WM_CTLCOLORSTATIC => {
-                    let hdc = HDC(wparam.0 as *mut c_void);
-                    let target = HWND(lparam.0 as *mut c_void);
-                    let rgb = text_color_for(ctx, target);
-                    unsafe {
-                        let _ = SetBkColor(hdc, colorref(ctx.palette.window_bg));
-                        let _ = SetTextColor(hdc, colorref(rgb));
-                        let _ = SetBkMode(hdc, TRANSPARENT);
-                    }
-                    return LRESULT(ctx.background_brush.0 as isize);
-                }
-                WM_CTLCOLORBTN => {
-                    let hdc = HDC(wparam.0 as *mut c_void);
-                    unsafe {
-                        let _ = SetBkColor(hdc, colorref(ctx.palette.window_bg));
-                        let _ = SetTextColor(hdc, colorref(ctx.palette.control_text));
-                        let _ = SetBkMode(hdc, TRANSPARENT);
-                    }
-                    return LRESULT(ctx.background_brush.0 as isize);
-                }
-                WM_CTLCOLOREDIT => {
-                    let hdc = HDC(wparam.0 as *mut c_void);
-                    unsafe {
-                        let _ = SetBkColor(hdc, colorref(ctx.palette.control_bg));
-                        let _ = SetTextColor(hdc, colorref(ctx.palette.control_text));
-                    }
-                    return LRESULT(ctx.control_brush.0 as isize);
                 }
                 WM_ERASEBKGND => return LRESULT(1),
-                WM_PAINT => {
-                    let mut paint = windows::Win32::Graphics::Gdi::PAINTSTRUCT::default();
-                    let hdc = unsafe { BeginPaint(hwnd, &mut paint) };
-                    let mut rect = RECT::default();
-                    unsafe {
-                        let _ = GetClientRect(hwnd, &mut rect);
-                        let bg = RECT {
-                            left: 0,
-                            top: 0,
-                            right: rect.right,
-                            bottom: rect.bottom,
-                        };
-                        let _ = FillRect(hdc, &bg, ctx.background_brush);
-                        let strip = RECT {
-                            left: 0,
-                            top: 0,
-                            right: 4,
-                            bottom: rect.bottom,
-                        };
-                        let _ = FillRect(hdc, &strip, ctx.accent_brush);
-                        let border = RECT {
-                            left: SWATCH_X,
-                            top: SWATCH_Y,
-                            right: SWATCH_X + SWATCH_SIZE,
-                            bottom: SWATCH_Y + SWATCH_SIZE,
-                        };
-                        let _ = FillRect(hdc, &border, ctx.accent_brush);
-                        let inner = RECT {
-                            left: SWATCH_X + 2,
-                            top: SWATCH_Y + 2,
-                            right: SWATCH_X + SWATCH_SIZE - 2,
-                            bottom: SWATCH_Y + SWATCH_SIZE - 2,
-                        };
-                        let _ = FillRect(hdc, &inner, ctx.sample_brush);
-                        for (index, hex) in ctx
-                            .host()
-                            .history
-                            .entries()
-                            .iter()
-                            .enumerate()
-                            .take(HISTORY_LIMIT)
-                        {
-                            let Some(rgb) = crate::color::parse_hex(hex) else {
-                                continue;
-                            };
-                            let column = (index % HISTORY_COLUMNS) as i32;
-                            let row = (index / HISTORY_COLUMNS) as i32;
-                            let x = HISTORY_X + column * HISTORY_COL_WIDTH;
-                            let y = HISTORY_TOP
-                                + row * HISTORY_ROW_HEIGHT
-                                + HISTORY_SWATCH_OFFSET_Y;
-                            let border = RECT {
-                                left: x,
-                                top: y,
-                                right: x + HISTORY_SWATCH_SIZE,
-                                bottom: y + HISTORY_SWATCH_SIZE,
-                            };
-                            let _ = FillRect(hdc, &border, ctx.border_brush);
-                            let fill = RECT {
-                                left: x + 1,
-                                top: y + 1,
-                                right: x + HISTORY_SWATCH_SIZE - 1,
-                                bottom: y + HISTORY_SWATCH_SIZE - 1,
-                            };
-                            let color_brush = CreateSolidBrush(colorref(rgb));
-                            if !color_brush.0.is_null() {
-                                let _ = FillRect(hdc, &fill, color_brush);
-                                let _ = DeleteObject(HGDIOBJ(color_brush.0));
-                            }
-                        }
-                        let _ = EndPaint(hwnd, &paint);
+                WM_SETFOCUS => {
+                    ctx.has_focus = true;
+                    ctx.repaint();
+                    return LRESULT(0);
+                }
+                WM_KILLFOCUS => {
+                    ctx.has_focus = false;
+                    if ctx.recording {
+                        cancel_recording(ctx, false);
+                    } else {
+                        ctx.repaint();
                     }
+                    return LRESULT(0);
+                }
+                WM_MOUSEMOVE => {
+                    let (x, y) = lparam_xy(lparam);
+                    let len = ctx.host().history.len();
+                    let target = hit_test(x, y, len);
+                    if ctx.hover != target {
+                        ctx.hover = target;
+                        ctx.repaint();
+                    }
+                    if !ctx.tracking_mouse {
+                        let mut track = TRACKMOUSEEVENT {
+                            cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
+                            dwFlags: TME_LEAVE,
+                            hwndTrack: hwnd,
+                            dwHoverTime: 0,
+                        };
+                        let _ = unsafe { TrackMouseEvent(&mut track) };
+                        ctx.tracking_mouse = true;
+                    }
+                    return LRESULT(0);
+                }
+                WM_MOUSELEAVE => {
+                    ctx.tracking_mouse = false;
+                    if ctx.hover != HitTarget::None {
+                        ctx.hover = HitTarget::None;
+                        ctx.repaint();
+                    }
+                    return LRESULT(0);
+                }
+                WM_LBUTTONDOWN => {
+                    let (x, y) = lparam_xy(lparam);
+                    let len = ctx.host().history.len();
+                    let target = hit_test(x, y, len);
+                    let _ = unsafe { SetFocus(hwnd) };
+                    if ctx.recording && target != HitTarget::Control(FOCUS_RECORDER) {
+                        cancel_recording(ctx, false);
+                    }
+                    ctx.pressed = target;
+                    if target != HitTarget::None {
+                        activate_target(ctx, target);
+                    }
+                    ctx.repaint();
+                    return LRESULT(0);
+                }
+                WM_LBUTTONUP => {
+                    if ctx.pressed != HitTarget::None {
+                        ctx.pressed = HitTarget::None;
+                        ctx.repaint();
+                    }
+                    return LRESULT(0);
+                }
+                WM_KEYDOWN => {
+                    let vk = wparam.0 as u32;
+                    if ctx.recording {
+                        let _ = handle_recorder_key(ctx, vk);
+                        return LRESULT(0);
+                    }
+                    match vk {
+                        VK_TAB => {
+                            let reverse = key_down(VK_SHIFT);
+                            ctx.focus = tab_focus(ctx.focus, reverse);
+                            ctx.repaint();
+                            return LRESULT(0);
+                        }
+                        VK_RETURN | VK_SPACE => {
+                            activate_focus(ctx);
+                            return LRESULT(0);
+                        }
+                        VK_LEFT | VK_UP | VK_RIGHT | VK_DOWN => {
+                            let arrow = match vk {
+                                VK_LEFT => Arrow::Left,
+                                VK_UP => Arrow::Up,
+                                VK_RIGHT => Arrow::Right,
+                                _ => Arrow::Down,
+                            };
+                            match arrow_action(ctx.focus, arrow) {
+                                NavAction::MoveFocus(focus) => {
+                                    ctx.focus = focus;
+                                    ctx.repaint();
+                                }
+                                NavAction::ChooseFormat { focus, format } => {
+                                    ctx.focus = focus;
+                                    apply_format(ctx, format);
+                                }
+                                NavAction::ChooseLanguage { focus, choice } => {
+                                    ctx.focus = focus;
+                                    apply_language(ctx, choice);
+                                }
+                            }
+                            return LRESULT(0);
+                        }
+                        _ => {}
+                    }
+                }
+                WM_SYSKEYDOWN => {
+                    if ctx.recording {
+                        let _ = handle_recorder_key(ctx, wparam.0 as u32);
+                        return LRESULT(0);
+                    }
+                }
+                WM_KEYUP | WM_SYSKEYUP => {
+                    if ctx.recording {
+                        return LRESULT(0);
+                    }
+                }
+                WM_CHAR | WM_SYSCHAR => {
                     return LRESULT(0);
                 }
                 WM_CLOSE => {
+                    ctx.recording = false;
+                    ctx.hover = HitTarget::None;
+                    ctx.pressed = HitTarget::None;
                     unsafe {
                         let _ = ShowWindow(hwnd, SW_HIDE);
                     }
@@ -1371,6 +1847,7 @@ mod platform {
                     }
                     return LRESULT(0);
                 }
+                WM_COMMAND => return LRESULT(0),
                 _ => {}
             }
         }
@@ -1390,7 +1867,7 @@ mod platform {
             ..Default::default()
         };
         unsafe {
-            let _ = RegisterClassExW(&class);
+            let _ = windows::Win32::UI::WindowsAndMessaging::RegisterClassExW(&class);
         }
     }
 
@@ -1404,7 +1881,7 @@ mod platform {
         }
         unsafe {
             let ctx = &mut *ctx_ptr;
-            refresh_history(ctx);
+            ctx.repaint();
         }
     }
 
@@ -1420,12 +1897,20 @@ mod platform {
                 refresh_from_state(ctx);
                 let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
                 let _ = SetForegroundWindow(hwnd);
+                let _ = SetFocus(hwnd);
             }
             return;
         }
 
         let host_state = state as *mut HostState;
-        let mut ctx = Box::new(SettingsContext::new(host_hwnd, host_state));
+        let small_icon = crate::appicon::app_icon_small();
+        let big_icon = crate::appicon::app_icon_big();
+        let mut ctx = Box::new(SettingsContext::new(
+            host_hwnd,
+            host_state,
+            small_icon,
+            big_icon,
+        ));
         let ctx_ptr = &mut *ctx as *mut SettingsContext;
 
         let Ok(hinstance) = (unsafe { GetModuleHandleW(None) }) else {
@@ -1436,11 +1921,7 @@ mod platform {
 
         let class_wide = wide(SETTINGS_CLASS);
         let title_wide = wide(SETTINGS_TITLE);
-        let style = WS_OVERLAPPED
-            | WS_CAPTION
-            | WS_SYSMENU
-            | WS_MINIMIZEBOX
-            | WS_CLIPCHILDREN;
+        let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
         let mut rect = RECT {
             left: 0,
             top: 0,
@@ -1448,17 +1929,10 @@ mod platform {
             bottom: CLIENT_H,
         };
         unsafe {
-            let _ = windows::Win32::UI::WindowsAndMessaging::AdjustWindowRectEx(
-                &mut rect,
-                style,
-                false,
-                WINDOW_EX_STYLE(0),
-            );
+            let _ = AdjustWindowRectEx(&mut rect, style, false, WINDOW_EX_STYLE(0));
         }
         let width = rect.right - rect.left;
         let height = rect.bottom - rect.top;
-        let small_icon = crate::appicon::app_icon_small();
-        let big_icon = crate::appicon::app_icon_big();
         let hwnd = unsafe {
             CreateWindowExW(
                 WINDOW_EX_STYLE(0),
@@ -1477,16 +1951,19 @@ mod platform {
         };
         match hwnd {
             Ok(hwnd) => {
-                set_window_icons(hwnd, small_icon.as_ref(), big_icon.as_ref());
-                let window = SettingsWindow::new(hwnd, ctx, ctx_ptr, small_icon, big_icon);
+                let window = SettingsWindow::new(hwnd, ctx, ctx_ptr);
                 state.settings = Some(window);
                 unsafe {
                     let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
                     let _ = SetForegroundWindow(hwnd);
+                    let _ = SetFocus(hwnd);
                 }
             }
             Err(error) => {
-                eprintln!("mrpicker: settings window creation failed (error {})", error.code().0);
+                eprintln!(
+                    "mrpicker: settings window creation failed (error {})",
+                    error.code().0
+                );
             }
         }
     }
@@ -1497,5 +1974,339 @@ mod platform {
                 let _ = DestroyWindow(window.hwnd);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::i18n::{Lang, LanguageChoice};
+
+    fn assert_inside(inner: UiRect, outer: UiRect, label: &str) {
+        assert!(inner.width > 0 && inner.height > 0, "{label}: positive size");
+        assert!(inner.left >= outer.left, "{label}: left inside");
+        assert!(inner.top >= outer.top, "{label}: top inside");
+        assert!(inner.right() <= outer.right(), "{label}: right inside");
+        assert!(inner.bottom() <= outer.bottom(), "{label}: bottom inside");
+    }
+
+    #[test]
+    fn layout_cards_are_spacious_ordered_and_inside_the_client() {
+        let client = UiRect::new(0, 0, CLIENT_W, CLIENT_H);
+        assert!((520..=580).contains(&CLIENT_W));
+        assert!((600..=700).contains(&CLIENT_H));
+        let cards = [
+            hotkey_card_rect(),
+            format_card_rect(),
+            behaviour_card_rect(),
+            language_card_rect(),
+            history_card_rect(),
+        ];
+        for card in cards {
+            assert_inside(card, client, "card");
+            assert!(card.width >= 240, "cards keep breathing room");
+        }
+        for (index, pair) in cards.windows(2).enumerate() {
+            if index == 2 {
+                // Behaviour and language share a row.
+                assert_eq!(pair[0].top, pair[1].top);
+                assert!(pair[0].right() + 8 <= pair[1].left);
+            } else {
+                assert!(
+                    pair[0].bottom() + 8 <= pair[1].top,
+                    "cards separated at index {index}"
+                );
+            }
+        }
+        assert_inside(header_logo_rect(), client, "logo");
+        assert_inside(header_title_rect(), client, "title");
+        assert_inside(header_subtitle_rect(), client, "subtitle");
+        assert!(header_logo_rect().bottom() < hotkey_card_rect().top);
+        assert!(history_card_rect().bottom() < footer_line_rect().top);
+        assert_inside(about_line_rect(), client, "about line");
+        assert_inside(about_desc_rect(), client, "about description");
+        assert_inside(status_line_rect(), client, "status line");
+    }
+
+    #[test]
+    fn card_children_stay_inside_their_cards_without_overlap() {
+        let hotkey = hotkey_card_rect();
+        assert_inside(hotkey_title_rect(), hotkey, "hotkey title");
+        assert_inside(recorder_rect(), hotkey, "recorder");
+        assert_inside(hotkey_message_rect(), hotkey, "hotkey message");
+        assert!(hotkey_title_rect().bottom() <= recorder_rect().top);
+        assert!(recorder_rect().bottom() <= hotkey_message_rect().top);
+
+        let format = format_card_rect();
+        assert_inside(format_title_rect(), format, "format title");
+        for index in 0..3 {
+            assert_inside(format_row_rect(index), format, "format row");
+            assert_inside(format_name_rect(index), format_row_rect(index), "format name");
+            assert_inside(format_sample_rect(index), format_row_rect(index), "format sample");
+            assert_inside(
+                format_indicator_rect(index),
+                format_row_rect(index),
+                "format indicator",
+            );
+        }
+        assert_inside(format_preview_rect(), format, "format preview");
+        assert_eq!(format_row_rect(0).top, format_preview_rect().top);
+        assert_eq!(format_row_rect(2).bottom(), format_preview_rect().bottom());
+        assert!(format_row_rect(0).right() + 8 <= format_preview_rect().left);
+
+        for (index, _) in [
+            LanguageChoice::System,
+            LanguageChoice::English,
+            LanguageChoice::Spanish,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert_inside(
+                language_segment_rect(index),
+                language_card_rect(),
+                "language segment",
+            );
+        }
+        assert_inside(toggle_rect(), autostart_hit_rect(), "toggle");
+        assert_inside(autostart_label_rect(), autostart_hit_rect(), "autostart label");
+        assert_inside(autostart_hit_rect(), behaviour_card_rect(), "autostart hit area");
+
+        let history = history_card_rect();
+        assert_inside(history_title_rect(), history, "history title");
+        assert_inside(clear_history_rect(), history, "clear history");
+        assert_inside(history_grid_rect(), history, "history grid");
+        assert!(history_title_rect().right() <= clear_history_rect().left);
+        assert!(history_title_rect().bottom() <= history_grid_rect().top);
+    }
+
+    #[test]
+    fn header_icon_is_centered_in_the_logo_tile() {
+        let logo = header_logo_rect();
+        let icon = header_icon_rect();
+        assert_eq!(icon.left, logo.left + (logo.width - icon.width) / 2);
+        assert_eq!(icon.top, logo.top + (logo.height - icon.height) / 2);
+        assert_eq!(icon.width, 32);
+        assert_eq!(icon.height, 32);
+    }
+
+    #[test]
+    fn history_grid_fills_the_inner_width_and_stays_in_its_card() {
+        let card = history_card_rect();
+        let grid = history_grid_rect();
+        assert_eq!(history_tile_rect(0).left, grid.left);
+        assert_eq!(history_tile_rect(4).right(), grid.right());
+        assert_eq!(history_tile_rect(19).bottom(), grid.bottom());
+        for index in 0..HISTORY_LIMIT {
+            let tile = history_tile_rect(index);
+            assert_inside(tile, card, "history tile");
+            assert_inside(history_tile_swatch_rect(index), tile, "tile swatch");
+            assert_inside(history_tile_label_rect(index), tile, "tile label");
+            assert!(
+                history_tile_swatch_rect(index).right() <= history_tile_label_rect(index).left
+            );
+            if index % HISTORY_COLUMNS != HISTORY_COLUMNS - 1 {
+                assert!(tile.right() + 2 <= history_tile_rect(index + 1).left);
+            }
+            if index + HISTORY_COLUMNS < HISTORY_LIMIT {
+                assert!(tile.bottom() + 2 <= history_tile_rect(index + HISTORY_COLUMNS).top);
+            }
+        }
+    }
+
+    #[test]
+    fn hit_test_maps_controls_and_visible_history_tiles() {
+        let recorder = recorder_rect();
+        assert_eq!(
+            hit_test(recorder.left, recorder.top, 0),
+            HitTarget::Control(FOCUS_RECORDER)
+        );
+        assert_eq!(
+            hit_test(recorder.right() - 1, recorder.bottom() - 1, 0),
+            HitTarget::Control(FOCUS_RECORDER)
+        );
+        assert_eq!(hit_test(recorder.right(), recorder.top, 0), HitTarget::None);
+        assert_eq!(hit_test(10, 10, 20), HitTarget::None);
+
+        for index in 0..3 {
+            let row = format_row_rect(index);
+            assert_eq!(
+                hit_test(row.left + 4, row.top + 4, 20),
+                HitTarget::Control(FOCUS_FORMAT_HEX + index)
+            );
+        }
+        let label = autostart_label_rect();
+        assert_eq!(
+            hit_test(label.left + 4, label.top + 4, 20),
+            HitTarget::Control(FOCUS_AUTOSTART)
+        );
+        for index in 0..3 {
+            let segment = language_segment_rect(index);
+            assert_eq!(
+                hit_test(segment.left + 4, segment.top + 4, 20),
+                HitTarget::Control(FOCUS_LANG_SYSTEM + index)
+            );
+        }
+        let clear = clear_history_rect();
+        assert_eq!(
+            hit_test(clear.left + 4, clear.top + 4, 20),
+            HitTarget::Control(FOCUS_CLEAR_HISTORY)
+        );
+
+        let tile = history_tile_rect(2);
+        assert_eq!(
+            hit_test(tile.left + 3, tile.top + 3, 3),
+            HitTarget::HistoryTile(2)
+        );
+        assert_eq!(
+            hit_test(tile.left + 3, tile.top + 3, 2),
+            HitTarget::None,
+            "tiles beyond the current history length are not clickable"
+        );
+        assert_eq!(hit_test(tile.left + 3, tile.top + 3, 0), HitTarget::None);
+
+        let last = history_tile_rect(19);
+        assert_eq!(
+            hit_test(last.right() - 1, last.bottom() - 1, 20),
+            HitTarget::HistoryTile(19)
+        );
+    }
+
+    #[test]
+    fn tab_and_arrow_navigation_wrap_within_groups_and_controls() {
+        assert_eq!(tab_focus(FOCUS_RECORDER, false), FOCUS_FORMAT_HEX);
+        assert_eq!(tab_focus(FOCUS_CLEAR_HISTORY, false), FOCUS_RECORDER);
+        assert_eq!(tab_focus(FOCUS_RECORDER, true), FOCUS_CLEAR_HISTORY);
+        assert_eq!(tab_focus(FOCUS_CLEAR_HISTORY, true), FOCUS_LANG_SPANISH);
+
+        assert_eq!(
+            arrow_action(FOCUS_FORMAT_HEX, Arrow::Right),
+            NavAction::ChooseFormat {
+                focus: FOCUS_FORMAT_RGB,
+                format: ColorFormat::Rgb
+            }
+        );
+        assert_eq!(
+            arrow_action(FOCUS_FORMAT_HEX, Arrow::Left),
+            NavAction::ChooseFormat {
+                focus: FOCUS_FORMAT_HSL,
+                format: ColorFormat::Hsl
+            }
+        );
+        assert_eq!(
+            arrow_action(FOCUS_FORMAT_HSL, Arrow::Down),
+            NavAction::ChooseFormat {
+                focus: FOCUS_FORMAT_HEX,
+                format: ColorFormat::Hex
+            }
+        );
+        assert_eq!(
+            arrow_action(FOCUS_LANG_SYSTEM, Arrow::Left),
+            NavAction::ChooseLanguage {
+                focus: FOCUS_LANG_SPANISH,
+                choice: LanguageChoice::Spanish
+            }
+        );
+        assert_eq!(
+            arrow_action(FOCUS_LANG_SYSTEM, Arrow::Down),
+            NavAction::ChooseLanguage {
+                focus: FOCUS_LANG_ENGLISH,
+                choice: LanguageChoice::English
+            }
+        );
+        assert_eq!(
+            arrow_action(FOCUS_LANG_SPANISH, Arrow::Right),
+            NavAction::ChooseLanguage {
+                focus: FOCUS_LANG_SYSTEM,
+                choice: LanguageChoice::System
+            }
+        );
+        assert_eq!(
+            arrow_action(FOCUS_RECORDER, Arrow::Right),
+            NavAction::MoveFocus(FOCUS_FORMAT_HEX)
+        );
+        assert_eq!(
+            arrow_action(FOCUS_RECORDER, Arrow::Up),
+            NavAction::MoveFocus(FOCUS_CLEAR_HISTORY)
+        );
+        assert_eq!(
+            arrow_action(FOCUS_CLEAR_HISTORY, Arrow::Down),
+            NavAction::MoveFocus(FOCUS_RECORDER)
+        );
+        assert_eq!(
+            arrow_action(FOCUS_AUTOSTART, Arrow::Left),
+            NavAction::MoveFocus(FOCUS_FORMAT_HSL)
+        );
+    }
+
+    #[test]
+    fn control_action_maps_every_visible_control() {
+        assert_eq!(
+            control_action(HitTarget::Control(FOCUS_RECORDER)),
+            ControlAction::StartRecording
+        );
+        assert_eq!(
+            control_action(HitTarget::Control(FOCUS_FORMAT_HEX)),
+            ControlAction::SetFormat(ColorFormat::Hex)
+        );
+        assert_eq!(
+            control_action(HitTarget::Control(FOCUS_FORMAT_RGB)),
+            ControlAction::SetFormat(ColorFormat::Rgb)
+        );
+        assert_eq!(
+            control_action(HitTarget::Control(FOCUS_FORMAT_HSL)),
+            ControlAction::SetFormat(ColorFormat::Hsl)
+        );
+        assert_eq!(
+            control_action(HitTarget::Control(FOCUS_AUTOSTART)),
+            ControlAction::ToggleAutostart
+        );
+        assert_eq!(
+            control_action(HitTarget::Control(FOCUS_LANG_SYSTEM)),
+            ControlAction::SetLanguage(LanguageChoice::System)
+        );
+        assert_eq!(
+            control_action(HitTarget::Control(FOCUS_LANG_ENGLISH)),
+            ControlAction::SetLanguage(LanguageChoice::English)
+        );
+        assert_eq!(
+            control_action(HitTarget::Control(FOCUS_LANG_SPANISH)),
+            ControlAction::SetLanguage(LanguageChoice::Spanish)
+        );
+        assert_eq!(
+            control_action(HitTarget::Control(FOCUS_CLEAR_HISTORY)),
+            ControlAction::ClearHistory
+        );
+        assert_eq!(
+            control_action(HitTarget::HistoryTile(0)),
+            ControlAction::CopyHistory
+        );
+        assert_eq!(control_action(HitTarget::None), ControlAction::None);
+    }
+
+    #[test]
+    fn recorder_and_format_labels_are_localized() {
+        assert_eq!(
+            recorder_label(true, Lang::En, "Ctrl+Alt+C"),
+            i18n::tr(Lang::En, i18n::HOTKEY_RECORDING)
+        );
+        assert_eq!(
+            recorder_label(true, Lang::Es, "Ctrl+Alt+C"),
+            i18n::tr(Lang::Es, i18n::HOTKEY_RECORDING)
+        );
+        assert_eq!(recorder_label(false, Lang::En, "Ctrl+Alt+C"), "Ctrl+Alt+C");
+        assert_eq!(recorder_label(false, Lang::Es, "Ctrl+Alt+C"), "Ctrl+Alt+C");
+
+        let sample = Rgb::new(58, 123, 213);
+        let en = format_choice_labels(Lang::En, sample);
+        let es = format_choice_labels(Lang::Es, sample);
+        assert_eq!(en[0].0, "HEX");
+        assert_eq!(en[1].0, "RGB");
+        assert_eq!(en[2].0, "HSL");
+        assert_eq!(es[0].0, "HEX");
+        assert_eq!(en[0].1, "#3a7bd5");
+        assert_eq!(en[1].1, "rgb(58, 123, 213)");
+        assert_eq!(en[2].1, crate::format::format_color(sample, ColorFormat::Hsl));
+        assert_eq!(en, es);
     }
 }

@@ -53,6 +53,10 @@ pub const HISTORY_SAVE_FAILED: &str = "history.save_failed";
 
 pub const ABOUT_DESCRIPTION: &str = "about.description";
 pub const ABOUT_VERSION_FORMAT: &str = "about.version_format";
+pub const HEADER_SUBTITLE_FORMAT: &str = "header.subtitle_format";
+pub const BEHAVIOUR_SECTION: &str = "behaviour.section";
+pub const HISTORY_COPIED_FORMAT: &str = "history.copied_format";
+pub const HISTORY_COPY_FAILED: &str = "history.copy_failed";
 
 pub const STATUS_SAVED: &str = "status.saved";
 pub const STATUS_SAVE_FAILED: &str = "status.save_failed";
@@ -94,6 +98,10 @@ const EN_TABLE: &[(&str, &str)] = &[
     (HISTORY_SAVE_FAILED, "Could not save history: {}"),
     (ABOUT_DESCRIPTION, "A fast color picker add-on for rustyfiles."),
     (ABOUT_VERSION_FORMAT, "mrpicker {} — MIT"),
+    (HEADER_SUBTITLE_FORMAT, "v{} · MIT"),
+    (BEHAVIOUR_SECTION, "Behaviour"),
+    (HISTORY_COPIED_FORMAT, "Copied {}"),
+    (HISTORY_COPY_FAILED, "Could not copy the colour"),
     (STATUS_SAVED, "Settings saved"),
     (STATUS_SAVE_FAILED, "Could not save settings: {}"),
     (OVERLAY_HINT, "Click to copy · Esc to cancel"),
@@ -133,6 +141,10 @@ const ES_TABLE: &[(&str, &str)] = &[
     (HISTORY_CLEARED, "Historial borrado"),
     (HISTORY_SAVE_FAILED, "No se pudo guardar el historial: {}"),
     (ABOUT_DESCRIPTION, "Un selector de color rápido para rustyfiles."),
+    (HEADER_SUBTITLE_FORMAT, "v{} · MIT"),
+    (BEHAVIOUR_SECTION, "Comportamiento"),
+    (HISTORY_COPIED_FORMAT, "Copiado {}"),
+    (HISTORY_COPY_FAILED, "No se pudo copiar el color"),
     (STATUS_SAVED, "Ajustes guardados"),
     (STATUS_SAVE_FAILED, "No se pudieron guardar los ajustes: {}"),
     (OVERLAY_HINT, "Clic para copiar · Esc para cancelar"),
@@ -323,6 +335,28 @@ mod tests {
         }
         assert_eq!(tr(Lang::Es, "overlay.missing"), "overlay.missing");
         assert_eq!(tr(Lang::En, "overlay.missing"), "overlay.missing");
+    }
+
+    #[test]
+    fn new_settings_labels_have_english_spanish_and_fallback() {
+        assert_eq!(tr_fmt(Lang::En, HEADER_SUBTITLE_FORMAT, "0.1.0"), "v0.1.0 · MIT");
+        assert_eq!(tr_fmt(Lang::Es, HEADER_SUBTITLE_FORMAT, "0.1.0"), "v0.1.0 · MIT");
+        assert_eq!(tr(Lang::En, BEHAVIOUR_SECTION), "Behaviour");
+        assert_eq!(tr(Lang::Es, BEHAVIOUR_SECTION), "Comportamiento");
+        assert_eq!(tr_fmt(Lang::En, HISTORY_COPIED_FORMAT, "#ff8800"), "Copied #ff8800");
+        assert_eq!(tr_fmt(Lang::Es, HISTORY_COPIED_FORMAT, "#ff8800"), "Copiado #ff8800");
+        assert_eq!(tr(Lang::En, HISTORY_COPY_FAILED), "Could not copy the colour");
+        assert_eq!(tr(Lang::Es, HISTORY_COPY_FAILED), "No se pudo copiar el color");
+        for key in [
+            HEADER_SUBTITLE_FORMAT,
+            BEHAVIOUR_SECTION,
+            HISTORY_COPIED_FORMAT,
+            HISTORY_COPY_FAILED,
+        ] {
+            assert!(lookup(Lang::En, key).is_some());
+            assert!(lookup(Lang::Es, key).is_some());
+        }
+        assert_eq!(tr(Lang::Es, "settings.missing"), "settings.missing");
     }
 
     #[test]
