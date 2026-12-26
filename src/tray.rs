@@ -101,16 +101,22 @@ mod platform {
     pub struct TrayIcon {
         data: NOTIFYICONDATAW,
         added: bool,
+        // Owned app logo icon; destroyed after the tray entry is removed.
+        _icon: Option<crate::appicon::AppIcon>,
     }
 
     impl TrayIcon {
         pub fn install(hwnd: HWND) -> Result<Self, TrayError> {
-            let icon = unsafe { LoadIconW(HINSTANCE::default(), IDI_APPLICATION) }.map_err(|error| {
-                TrayError {
-                    operation: "icon load",
-                    code: error.code().0 as u32,
-                }
-            })?;
+            let owned_icon = crate::appicon::app_icon_big();
+            let icon = match owned_icon.as_ref() {
+                Some(app_icon) => app_icon.handle(),
+                None => unsafe { LoadIconW(HINSTANCE::default(), IDI_APPLICATION) }.map_err(
+                    |error| TrayError {
+                        operation: "icon load",
+                        code: error.code().0 as u32,
+                    },
+                )?,
+            };
             let mut data = NOTIFYICONDATAW {
                 cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
                 hWnd: hwnd,
@@ -128,7 +134,11 @@ mod platform {
                     code: unsafe { windows::Win32::Foundation::GetLastError().0 },
                 });
             }
-            Ok(Self { data, added: true })
+            Ok(Self {
+                data,
+                added: true,
+                _icon: owned_icon,
+            })
         }
 
         /// Shows a balloon notification (tray notice for hotkey conflicts).

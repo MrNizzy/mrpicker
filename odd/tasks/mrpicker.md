@@ -68,6 +68,9 @@ uninstall target checks); `cargo test` and `cargo clippy` green before each work
 | T4 | F3 resident lifecycle, stable launcher, autostart toggle, settings window, `--pick`/`--settings`/`--quit`, update handover, `--uninstall` cleanup | S6, S8, S9 | gentle-ai-worker (T4a/T4b) | b2c2853, 62d3361 |
 | T5 | F4 history (20, no timestamps), history UI, clear, optional custom formats/color name per DESIGN.md | S4, S9 | gentle-ai-worker | da431a8 |
 | T6 | F5 store listing: icon/screenshots, English store copy, release zip workflow, addons entry with sha256/size, full test pass, PR to `addons.json` | S1, S6, S10 | gentle-ai-worker (PR pending user) | 7757846 |
+| T7a | App logo pipeline: keep user SVG in assets/mrpicker.svg, render matching PNG/ICO/BGRA assets, runtime logo for tray/window/settings, refresh store icon | S11 | gentle-ai-worker | pending |
+| T7b | Picker overlay polish: larger modern loupe panel, cleaner grid, centre highlight, formatted value, hint and Copied state, balanced dim | S11, S3, S7 | gentle-ai-worker | pending |
+| T7c | Settings window polish: spacious layout, logo header, custom-drawn controls, segmented format/language, toggle, history tiles, focus/hover states | S11, S9, S10 | gentle-ai-worker | pending |
 
 ## Log
 
@@ -104,3 +107,10 @@ on CI; tray icon uses the system default; optional parity items (custom formats,
 L11 (user bug report + fix): "Le di click pero no abrió nada, solo salio un log en la consola, continua".
 Reproduced: a bare start ran resident with tray only (no visible window) and the release binary was a console-subsystem exe.
 Fixed: release builds use `windows_subsystem = "windows"`; a bare start / add-ons Open opens the settings window (first launch and takeover) and a second Open brings the running instance's settings forward; README/listing updated. Verified visually (settings window opens on bare start) and tests 127 pass.
+
+S11 UI polish and app logo: user request verbatim: "mejoremos la interfaz y agreguemos este icono como logo de la app:" with the SVG
+`<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none" /><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m14 13l-5 5l-5 2l2-5l5-5M9 8l7 7m-2-2l1 1l4-4a3.536 3.536 0 0 0-5-5l-4 4l1 1" /></svg>`.
+Use this glyph as the app logo (store icon, tray/window icon, settings header) and improve the settings window and picker overlay
+presentation while keeping every existing behaviour and the S7 performance budgets.
+
+L12 (user): "[Image #1] [Image #2] mejoremos la interfaz y agreguemos este icono como logo de la app:" followed by the SVG above.

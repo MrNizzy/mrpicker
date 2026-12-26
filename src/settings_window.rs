@@ -41,11 +41,13 @@ mod platform {
     use windows::Win32::UI::WindowsAndMessaging::{
         BN_CLICKED, BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_PUSHBUTTON,
         CallWindowProcW, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA,
-        GWLP_WNDPROC, GetClientRect, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, RegisterClassExW,
+        GWLP_WNDPROC, GetClientRect, GetWindowLongPtrW, ICON_BIG, ICON_SMALL, IDC_ARROW,
+        LoadCursorW, RegisterClassExW,
         SW_HIDE, SW_SHOW, SW_SHOWNORMAL, SendMessageW, SetForegroundWindow, SetWindowLongPtrW,
         SetWindowTextW, ShowWindow, WM_CHAR, WM_CLOSE, WM_COMMAND, WM_CTLCOLORBTN, WM_CTLCOLOREDIT,
         WM_CTLCOLORSTATIC, WM_DESTROY, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS,
-        WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETFONT, WM_SYSCHAR, WM_SYSKEYDOWN, WNDCLASSEXW,
+        WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETFONT, WM_SETICON, WM_SYSCHAR, WM_SYSKEYDOWN,
+        WNDCLASSEXW,
         WINDOW_EX_STYLE, WINDOW_STYLE, WS_CAPTION, WS_CHILD, WS_CLIPCHILDREN, WS_GROUP,
         WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU, WS_TABSTOP, WS_VISIBLE, CREATESTRUCTW,
     };
@@ -84,14 +86,49 @@ mod platform {
         hwnd: HWND,
         ctx: Box<SettingsContext>,
         ctx_ptr: *mut SettingsContext,
+        _small_icon: Option<crate::appicon::AppIcon>,
+        _big_icon: Option<crate::appicon::AppIcon>,
     }
 
     impl SettingsWindow {
-        fn new(hwnd: HWND, ctx: Box<SettingsContext>, ctx_ptr: *mut SettingsContext) -> Self {
+        fn new(
+            hwnd: HWND,
+            ctx: Box<SettingsContext>,
+            ctx_ptr: *mut SettingsContext,
+            small_icon: Option<crate::appicon::AppIcon>,
+            big_icon: Option<crate::appicon::AppIcon>,
+        ) -> Self {
             Self {
                 hwnd,
                 ctx,
                 ctx_ptr,
+                _small_icon: small_icon,
+                _big_icon: big_icon,
+            }
+        }
+    }
+
+    fn set_window_icons(
+        hwnd: HWND,
+        small: Option<&crate::appicon::AppIcon>,
+        big: Option<&crate::appicon::AppIcon>,
+    ) {
+        unsafe {
+            if let Some(icon) = small {
+                let _ = SendMessageW(
+                    hwnd,
+                    WM_SETICON,
+                    WPARAM(ICON_SMALL as usize),
+                    LPARAM(icon.handle().0 as isize),
+                );
+            }
+            if let Some(icon) = big {
+                let _ = SendMessageW(
+                    hwnd,
+                    WM_SETICON,
+                    WPARAM(ICON_BIG as usize),
+                    LPARAM(icon.handle().0 as isize),
+                );
             }
         }
     }
@@ -1420,6 +1457,8 @@ mod platform {
         }
         let width = rect.right - rect.left;
         let height = rect.bottom - rect.top;
+        let small_icon = crate::appicon::app_icon_small();
+        let big_icon = crate::appicon::app_icon_big();
         let hwnd = unsafe {
             CreateWindowExW(
                 WINDOW_EX_STYLE(0),
@@ -1438,7 +1477,8 @@ mod platform {
         };
         match hwnd {
             Ok(hwnd) => {
-                let window = SettingsWindow::new(hwnd, ctx, ctx_ptr);
+                set_window_icons(hwnd, small_icon.as_ref(), big_icon.as_ref());
+                let window = SettingsWindow::new(hwnd, ctx, ctx_ptr, small_icon, big_icon);
                 state.settings = Some(window);
                 unsafe {
                     let _ = ShowWindow(hwnd, SW_SHOWNORMAL);

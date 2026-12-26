@@ -1,6 +1,12 @@
-# Generates the mrpicker icon assets with Windows System.Drawing:
-#   assets/mrpicker.png  (256x256, store/release icon)
-#   assets/mrpicker.ico  (multi-size 16/32/48/256)
+# Generates the mrpicker logo assets with Windows System.Drawing:
+#   assets/mrpicker.png       (256x256 RGBA, store/release icon)
+#   assets/mrpicker.ico       (multi-size 16/32/48/256, 32bpp BMP frames)
+#   assets/mrpicker-32.bgra   (32x32 top-down 32bpp BGRA, straight alpha)
+#   assets/mrpicker-16.bgra   (16x16 top-down 32bpp BGRA, straight alpha)
+#
+# The glyph is the user-provided 24-unit SVG (assets/mrpicker.svg, stroke-width
+# 2, round caps/joins) drawn geometrically on a dark rounded tile with accent
+# outline. The raw BGRA files feed the runtime HICON builder in src/appicon.rs.
 #
 # Usage:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools/make_icon.ps1
@@ -49,12 +55,15 @@ function New-IconBitmap {
         $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
         $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
         $g.Clear([System.Drawing.Color]::Transparent)
-        $g.ScaleTransform([single]($Size / 256.0), [single]($Size / 256.0))
 
-        # Dark rounded square with an accent outline.
-        $bgPath = New-RoundedRectPath 18 18 220 220 54
+        # Draw in the SVG's 24-unit viewBox coordinate space.
+        $scale = [single]($Size / 24.0)
+        $g.ScaleTransform($scale, $scale)
+
+        # Dark rounded square tile with the accent-blue outline.
+        $bgPath = New-RoundedRectPath 1.5 1.5 21 21 4.8
         $bgBrush = New-Object System.Drawing.SolidBrush([System.Drawing.ColorTranslator]::FromHtml('#1C222C'))
-        $accentPen = New-Object System.Drawing.Pen([System.Drawing.ColorTranslator]::FromHtml('#4C8DFF'), 7)
+        $accentPen = New-Object System.Drawing.Pen([System.Drawing.ColorTranslator]::FromHtml('#4C8DFF'), [single]0.66)
         $accentPen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
         try {
             $g.FillPath($bgBrush, $bgPath)
@@ -65,85 +74,53 @@ function New-IconBitmap {
             $bgPath.Dispose()
         }
 
-        # Colour swatch wheel (upper-left).
-        $wheelCx = 92.0
-        $wheelCy = 96.0
-        $wheelRadius = 52.0
-        $wheelRect = New-Object System.Drawing.Rectangle(
-            [int]($wheelCx - $wheelRadius),
-            [int]($wheelCy - $wheelRadius),
-            [int]($wheelRadius * 2),
-            [int]($wheelRadius * 2)
-        )
-        $hues = @('#FF4D4D', '#FF9F43', '#FFE14D', '#4CD964', '#2ED3C6', '#3B82F6', '#8B5CF6', '#EC4899')
-        for ($i = 0; $i -lt $hues.Count; $i++) {
-            $brush = New-Object System.Drawing.SolidBrush([System.Drawing.ColorTranslator]::FromHtml($hues[$i]))
-            try {
-                $g.FillPie($brush, $wheelRect, [single](-90 + $i * 45), [single]45)
-            } finally {
-                $brush.Dispose()
-            }
-        }
-        $ringPen = New-Object System.Drawing.Pen([System.Drawing.ColorTranslator]::FromHtml('#0F1319'), 6)
-        $ringPen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
-        try {
-            $g.DrawEllipse($ringPen, $wheelRect)
-        } finally {
-            $ringPen.Dispose()
-        }
-        $holeBrush = New-Object System.Drawing.SolidBrush([System.Drawing.ColorTranslator]::FromHtml('#1C222C'))
-        try {
-            $g.FillEllipse($holeBrush, [single]($wheelCx - 20), [single]($wheelCy - 20), [single]40, [single]40)
-        } finally {
-            $holeBrush.Dispose()
-        }
-        $dotBrush = New-Object System.Drawing.SolidBrush([System.Drawing.ColorTranslator]::FromHtml('#4C8DFF'))
-        try {
-            $g.FillEllipse($dotBrush, [single]($wheelCx - 9), [single]($wheelCy - 9), [single]18, [single]18)
-        } finally {
-            $dotBrush.Dispose()
-        }
+        # Glyph: stroke-width 2, round caps and joins, in 24-unit coordinates.
+        # Path 1: m14 13 l-5 5 l-5 2 l2-5 l5-5
+        # Path 2: M9 8 l7 7
+        # Path 3: m-2-2 l1 1 l4-4 a3.536 3.536 0 0 0 -5 -5 l-4 4 l1 1
+        $glyphColor = [System.Drawing.ColorTranslator]::FromHtml('#F5F7FB')
+        $glyphPen = New-Object System.Drawing.Pen($glyphColor, [single]2)
+        $glyphPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+        $glyphPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+        $glyphPen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
 
-        # Eyedropper diagonal from lower-left tip to upper-right bulb.
-        $outlinePen = New-Object System.Drawing.Pen([System.Drawing.ColorTranslator]::FromHtml('#0F1319'), 5)
-        $outlinePen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
-        $bodyBrush = New-Object System.Drawing.SolidBrush([System.Drawing.ColorTranslator]::FromHtml('#F5F7FB'))
-        $collarBrush = New-Object System.Drawing.SolidBrush([System.Drawing.ColorTranslator]::FromHtml('#C9D3E0'))
-        $tipBrush = New-Object System.Drawing.SolidBrush([System.Drawing.ColorTranslator]::FromHtml('#4C8DFF'))
-        $barrelPath = New-RoundedRectPath -50 -11 70 22 6
-        $collarPath = New-RoundedRectPath 18 -17 14 34 4
-        $bulb = New-Object System.Drawing.RectangleF([single]28, [single]-20, [single]48, [single]40)
-        $tip = New-Object System.Drawing.Drawing2D.GraphicsPath
-        $tip.AddPolygon([System.Drawing.PointF[]]@(
-                (New-Object System.Drawing.PointF([single]-86, [single]0)),
-                (New-Object System.Drawing.PointF([single]-48, [single]-11)),
-                (New-Object System.Drawing.PointF([single]-48, [single]11))
-            ))
+        $tipPath = New-Object System.Drawing.Drawing2D.GraphicsPath
+        $handlePath = New-Object System.Drawing.Drawing2D.GraphicsPath
         try {
-            $state = $g.Save()
-            try {
-                $g.TranslateTransform([single]132, [single]126)
-                $g.RotateTransform([single]-45)
+            $tipPath.AddLines([System.Drawing.PointF[]]@(
+                    (New-Object System.Drawing.PointF([single]14, [single]13)),
+                    (New-Object System.Drawing.PointF([single]9, [single]18)),
+                    (New-Object System.Drawing.PointF([single]4, [single]20)),
+                    (New-Object System.Drawing.PointF([single]6, [single]15)),
+                    (New-Object System.Drawing.PointF([single]11, [single]10))
+                ))
 
-                $g.FillPath($bodyBrush, $barrelPath)
-                $g.DrawPath($outlinePen, $barrelPath)
-                $g.FillEllipse($bodyBrush, $bulb)
-                $g.DrawEllipse($outlinePen, $bulb)
-                $g.FillPath($collarBrush, $collarPath)
-                $g.DrawPath($outlinePen, $collarPath)
-                $g.FillPath($tipBrush, $tip)
-                $g.DrawPath($outlinePen, $tip)
-            } finally {
-                $g.Restore($state)
-            }
+            # Path 3 starts at (14,13): line to (15,14), line to (19,10),
+            # semicircular bulb cap (r = 3.536) to (14,5), then (10,9), (11,10).
+            $radius = [single]3.536
+            $centerX = [single]16.5
+            $centerY = [single]7.5
+            $handlePath.StartFigure()
+            $handlePath.AddLine([single]14, [single]13, [single]15, [single]14)
+            $handlePath.AddLine([single]15, [single]14, [single]19, [single]10)
+            $handlePath.AddArc(
+                [single]($centerX - $radius),
+                [single]($centerY - $radius),
+                [single]($radius * 2),
+                [single]($radius * 2),
+                [single]45,
+                [single]-180
+            )
+            $handlePath.AddLine([single]14, [single]5, [single]10, [single]9)
+            $handlePath.AddLine([single]10, [single]9, [single]11, [single]10)
+
+            $g.DrawPath($glyphPen, $tipPath)
+            $g.DrawLine($glyphPen, [single]9, [single]8, [single]16, [single]15)
+            $g.DrawPath($glyphPen, $handlePath)
         } finally {
-            $tip.Dispose()
-            $collarPath.Dispose()
-            $barrelPath.Dispose()
-            $tipBrush.Dispose()
-            $collarBrush.Dispose()
-            $bodyBrush.Dispose()
-            $outlinePen.Dispose()
+            $handlePath.Dispose()
+            $tipPath.Dispose()
+            $glyphPen.Dispose()
         }
     } finally {
         $g.Dispose()
@@ -156,30 +133,109 @@ function Save-Png {
     $Bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
 }
 
+# Returns top-down 32-bit BGRA pixels (straight alpha) from an ARGB bitmap.
+function Get-BgraBytes {
+    param([System.Drawing.Bitmap]$Bitmap)
+    $width = $Bitmap.Width
+    $height = $Bitmap.Height
+    $rect = New-Object System.Drawing.Rectangle(0, 0, $width, $height)
+    $data = $Bitmap.LockBits(
+        $rect,
+        [System.Drawing.Imaging.ImageLockMode]::ReadOnly,
+        [System.Drawing.Imaging.PixelFormat]::Format32bppArgb
+    )
+    try {
+        $stride = $data.Stride
+        $rowBytes = $width * 4
+        $bytes = New-Object byte[] ($rowBytes * $height)
+        $row = New-Object byte[] $rowBytes
+        for ($y = 0; $y -lt $height; $y++) {
+            $rowPtr = [IntPtr]::Add($data.Scan0, $y * $stride)
+            [System.Runtime.InteropServices.Marshal]::Copy($rowPtr, $row, 0, $rowBytes)
+            [System.Buffer]::BlockCopy($row, 0, $bytes, $y * $rowBytes, $rowBytes)
+        }
+        return ,$bytes
+    } finally {
+        $Bitmap.UnlockBits($data)
+    }
+}
+
+# Top-down 1-bit AND mask rows: 1 marks pixels below 50% alpha transparent.
+function Get-MaskBytes {
+    param([byte[]]$Bgra, [int]$Size)
+    $rowBytes = [int]([Math]::Floor(($Size + 31) / 32) * 4)
+    $mask = New-Object byte[] ($rowBytes * $Size)
+    for ($y = 0; $y -lt $Size; $y++) {
+        for ($x = 0; $x -lt $Size; $x++) {
+            $alpha = $Bgra[(($y * $Size) + $x) * 4 + 3]
+            if ($alpha -lt 128) {
+                $index = ($y * $rowBytes) + [int][Math]::Floor($x / 8)
+                $mask[$index] = $mask[$index] -bor (0x80 -shr ($x % 8))
+            }
+        }
+    }
+    return ,$mask
+}
+
+# Builds a 32bpp ICO frame: BITMAPINFOHEADER + bottom-up XOR BGRA + AND mask.
+function Get-BmpIconFrame {
+    param([byte[]]$Bgra, [int]$Size)
+    $mask = Get-MaskBytes -Bgra $Bgra -Size $Size
+    $xorRowBytes = $Size * 4
+    $maskRowBytes = [int]([Math]::Floor(($Size + 31) / 32) * 4)
+    $xorBytes = $xorRowBytes * $Size
+    $maskBytes = $maskRowBytes * $Size
+    $ms = New-Object System.IO.MemoryStream
+    $bw = New-Object System.IO.BinaryWriter($ms)
+    try {
+        $bw.Write([uint32]40)
+        $bw.Write([int32]$Size)
+        $bw.Write([int32]($Size * 2))
+        $bw.Write([uint16]1)
+        $bw.Write([uint16]32)
+        $bw.Write([uint32]0)
+        $bw.Write([uint32]($xorBytes + $maskBytes))
+        $bw.Write([int32]0)
+        $bw.Write([int32]0)
+        $bw.Write([uint32]0)
+        $bw.Write([uint32]0)
+        for ($y = $Size - 1; $y -ge 0; $y--) {
+            $bw.Write($Bgra, $y * $xorRowBytes, $xorRowBytes)
+        }
+        for ($y = $Size - 1; $y -ge 0; $y--) {
+            $bw.Write($mask, $y * $maskRowBytes, $maskRowBytes)
+        }
+        $bw.Flush()
+        return ,$ms.ToArray()
+    } finally {
+        $bw.Dispose()
+        $ms.Dispose()
+    }
+}
+
 $pngPath = Join-Path $OutDir 'mrpicker.png'
 $icoPath = Join-Path $OutDir 'mrpicker.ico'
+$bgra32Path = Join-Path $OutDir 'mrpicker-32.bgra'
+$bgra16Path = Join-Path $OutDir 'mrpicker-16.bgra'
 
 $sizes = @(16, 32, 48, 256)
 $frames = @()
+$bgraBySize = @{}
 foreach ($size in $sizes) {
     $bmp = New-IconBitmap -Size $size
     try {
+        $bgra = Get-BgraBytes -Bitmap $bmp
+        $bgraBySize[$size] = $bgra
         if ($size -eq 256) {
             Save-Png -Bitmap $bmp -Path $pngPath
         }
-        $ms = New-Object System.IO.MemoryStream
-        try {
-            $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
-            $frames += , @($size, $ms.ToArray())
-        } finally {
-            $ms.Dispose()
-        }
+        $frames += , @($size, [byte[]](Get-BmpIconFrame -Bgra $bgra -Size $size))
     } finally {
         $bmp.Dispose()
     }
 }
 
-# Multi-size ICO with PNG-compressed frames (supported by Windows Vista+).
+# Multi-size ICO: all frames stored as 32bpp BMP DIBs (widest Windows support).
 $stream = [System.IO.File]::Create($icoPath)
 $writer = New-Object System.IO.BinaryWriter($stream)
 try {
@@ -210,5 +266,18 @@ try {
     $stream.Dispose()
 }
 
-Write-Host "PNG: $pngPath"
-Write-Host "ICO: $icoPath"
+$bgra32 = [byte[]]$bgraBySize[32]
+$bgra16 = [byte[]]$bgraBySize[16]
+if ($bgra32.Length -ne (32 * 32 * 4)) {
+    throw "Unexpected 32px BGRA size: $($bgra32.Length)"
+}
+if ($bgra16.Length -ne (16 * 16 * 4)) {
+    throw "Unexpected 16px BGRA size: $($bgra16.Length)"
+}
+[System.IO.File]::WriteAllBytes($bgra32Path, $bgra32)
+[System.IO.File]::WriteAllBytes($bgra16Path, $bgra16)
+
+Write-Host "PNG:  $pngPath"
+Write-Host "ICO:  $icoPath"
+Write-Host "BGRA: $bgra32Path ($($bgra32.Length) bytes)"
+Write-Host "BGRA: $bgra16Path ($($bgra16.Length) bytes)"
