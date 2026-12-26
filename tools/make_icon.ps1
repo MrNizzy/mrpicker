@@ -5,7 +5,7 @@
 #   assets/mrpicker-16.bgra   (16x16 top-down 32bpp BGRA, straight alpha)
 #
 # The glyph is the user-provided 24-unit SVG (assets/mrpicker.svg, stroke-width
-# 2, round caps/joins) drawn alone in accent blue on a transparent background.
+# 2, round caps/joins) drawn alone in white on a transparent background.
 # The raw BGRA files feed the runtime HICON builder in src/appicon.rs.
 #
 # Usage:
@@ -52,7 +52,7 @@ function New-IconBitmap {
         # Path 1: m14 13 l-5 5 l-5 2 l2-5 l5-5
         # Path 2: M9 8 l7 7
         # Path 3: m-2-2 l1 1 l4-4 a3.536 3.536 0 0 0 -5 -5 l-4 4 l1 1
-        $glyphColor = [System.Drawing.ColorTranslator]::FromHtml('#4C8DFF')
+        $glyphColor = [System.Drawing.ColorTranslator]::FromHtml('#FFFFFF')
         $glyphPen = New-Object System.Drawing.Pen($glyphColor, [single]2)
         $glyphPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
         $glyphPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round

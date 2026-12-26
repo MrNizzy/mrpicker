@@ -125,3 +125,5 @@ transparent background (no rounded tile, no blue border).
 L14 (user): "[Image #1] Los bordes de las opciones se ven aserruchadas como si no tuviera buena definición, y el icono de la app tiene un borde azul, deja solo el icono".
 
 L15 (evidence): T7d commit above: software AA raster (src/raster.rs) for all custom-drawn shapes in the settings window, glyph-only transparent accent-blue logo in assets (PNG/ICO/BGRA) and header tile removed. Visual smokes: 3x zoom of format cards shows smooth anti-aliased rounded corners/circles with crisp ClearType text; header/window title show the blue pipette alone. Checks: 161 tests pass, clippy clean, release exe 1,104,384 bytes, zip/entry refreshed.
+
+L16 (user): "Deja el icono en blanco". Logo glyph stroke switched from accent blue to white (transparent background unchanged); PNG/ICO/BGRA regenerated, appicon test updated, zip/entry refreshed.

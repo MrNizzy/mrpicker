@@ -264,9 +264,11 @@ mod tests {
                     }
                     if pixel[3] >= 128 {
                         visible += 1;
+                        let rgb_min = pixel[0].min(pixel[1]).min(pixel[2]);
+                        let rgb_max = pixel[0].max(pixel[1]).max(pixel[2]);
                         assert!(
-                            pixel[0] > pixel[1] && pixel[1] > pixel[2],
-                            "glyph must use accent blue: {pixel:?} at ({x},{y}) size {size}"
+                            rgb_min >= 200 && rgb_max - rgb_min <= 12,
+                            "glyph must be white: {pixel:?} at ({x},{y}) size {size}"
                         );
                     }
                     max_alpha = max_alpha.max(pixel[3]);
