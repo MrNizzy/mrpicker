@@ -250,13 +250,40 @@ mod tests {
     }
 
     #[test]
-    fn embedded_bgra_has_opaque_tile_and_transparent_corners() {
+    fn embedded_bgra_is_a_transparent_glyph_only_logo() {
         for (bgra, size) in [(ICON_SMALL_BGRA, SMALL_SIZE), (ICON_BIG_BGRA, BIG_SIZE)] {
-            let corner = bgra_pixel(bgra, size, 0, 0).expect("corner pixel");
-            assert_eq!(corner[3], 0);
-            let center = bgra_pixel(bgra, size, size / 2, size / 2).expect("center pixel");
-            assert_eq!(center[3], 255);
-            assert_eq!(bgra_pixel(bgra, size, size, 0), None);
+            let total = (size * size) as usize;
+            let mut transparent = 0usize;
+            let mut visible = 0usize;
+            let mut max_alpha = 0u8;
+            for y in 0..size {
+                for x in 0..size {
+                    let pixel = bgra_pixel(bgra, size, x, y).expect("pixel");
+                    if pixel[3] == 0 {
+                        transparent += 1;
+                    }
+                    if pixel[3] >= 128 {
+                        visible += 1;
+                        assert!(
+                            pixel[0] > pixel[1] && pixel[1] > pixel[2],
+                            "glyph must use accent blue: {pixel:?} at ({x},{y}) size {size}"
+                        );
+                    }
+                    max_alpha = max_alpha.max(pixel[3]);
+                }
+            }
+            assert_eq!(bgra_pixel(bgra, size, 0, 0).unwrap()[3], 0);
+            assert!(
+                transparent * 2 > total,
+                "background must be transparent: {transparent}/{total} size {size}"
+            );
+            assert!(visible > 0, "glyph must have visible pixels size {size}");
+            assert!(
+                visible * 3 < total,
+                "old tile must be gone: {visible}/{total} size {size}"
+            );
+            assert!(max_alpha >= 200, "glyph stroke alpha={max_alpha}");
+
             let mask = build_mask(bgra, size);
             assert_eq!(mask.len(), (mask_stride(size) * size) as usize);
             // Transparent corner must be marked in the AND mask.

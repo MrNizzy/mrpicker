@@ -1,0 +1,399 @@
+//! Coverage-based anti-aliased raster primitives for the settings window.
+//!
+//! Pure-Rust, dependency-free software rasterizer over a top-down 32-bit BGRA
+//! buffer (straight alpha). Shapes are filled/stroked with signed-distance
+//! coverage so rounded corners and circles stay smooth at 100% scaling.
+
+use crate::color::Rgb;
+
+/// Top-down 32-bit BGRA pixel buffer with straight (non-premultiplied) alpha.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Canvas {
+    width: i32,
+    height: i32,
+    pixels: Vec<u8>,
+}
+
+/// Source-over blend of `src` with `coverage` over a BGRA destination pixel.
+///
+/// Both input and output use `[B, G, R, A]` byte order with straight alpha.
+pub fn blend_over(dst: [u8; 4], src: Rgb, coverage: f32) -> [u8; 4] {
+    let alpha = coverage.clamp(0.0, 1.0);
+    blend_premultiplied(
+        dst,
+        f32::from(src.b) * alpha,
+        f32::from(src.g) * alpha,
+        f32::from(src.r) * alpha,
+        alpha,
+    )
+}
+
+fn blend_premultiplied(
+    dst: [u8; 4],
+    src_b: f32,
+    src_g: f32,
+    src_r: f32,
+    src_a: f32,
+) -> [u8; 4] {
+    let sa = src_a.clamp(0.0, 1.0);
+    if sa <= 0.0 {
+        return dst;
+    }
+    let da = f32::from(dst[3]) / 255.0;
+    let out_a = sa + da * (1.0 - sa);
+    if out_a <= 0.0 {
+        return [0, 0, 0, 0];
+    }
+    let dst_weight = da * (1.0 - sa);
+    let channel = |src: f32, dst_channel: u8| {
+        ((src + f32::from(dst_channel) * dst_weight) / out_a)
+            .round()
+            .clamp(0.0, 255.0) as u8
+    };
+    [
+        channel(src_b, dst[0]),
+        channel(src_g, dst[1]),
+        channel(src_r, dst[2]),
+        (out_a * 255.0).round().clamp(0.0, 255.0) as u8,
+    ]
+}
+
+/// Maps a signed distance (negative inside) to pixel coverage in `0..=1`.
+fn coverage(distance: f32) -> f32 {
+    (0.5 - distance).clamp(0.0, 1.0)
+}
+
+fn rounded_rect_sdf(
+    px: f32,
+    py: f32,
+    cx: f32,
+    cy: f32,
+    half_width: f32,
+    half_height: f32,
+    radius: f32,
+) -> f32 {
+    let qx = (px - cx).abs() - (half_width - radius);
+    let qy = (py - cy).abs() - (half_height - radius);
+    let outside = (qx.max(0.0) * qx.max(0.0) + qy.max(0.0) * qy.max(0.0)).sqrt();
+    let inside = qx.max(qy).min(0.0);
+    outside + inside - radius
+}
+
+fn ellipse_sdf(px: f32, py: f32, cx: f32, cy: f32, half_width: f32, half_height: f32) -> f32 {
+    let dx = px - cx;
+    let dy = py - cy;
+    let ux = dx / half_width;
+    let uy = dy / half_height;
+    let k = (ux * ux + uy * uy).sqrt();
+    if k <= 1.0e-6 {
+        return -half_width.min(half_height);
+    }
+    let gx = dx / (half_width * half_width);
+    let gy = dy / (half_height * half_height);
+    let gradient = (gx * gx + gy * gy).sqrt() / k;
+    (k - 1.0) / gradient.max(1.0e-6)
+}
+
+impl Canvas {
+    /// Creates an opaque canvas pre-filled with `background`.
+    pub fn new(width: i32, height: i32, background: Rgb) -> Self {
+        let width = width.max(0);
+        let height = height.max(0);
+        let mut pixels = vec![0u8; width as usize * height as usize * 4];
+        for pixel in pixels.as_chunks_mut::<4>().0 {
+            pixel[0] = background.b;
+            pixel[1] = background.g;
+            pixel[2] = background.r;
+            pixel[3] = 255;
+        }
+        Self {
+            width,
+            height,
+            pixels,
+        }
+    }
+
+    /// Creates a fully transparent canvas.
+    pub fn transparent(width: i32, height: i32) -> Self {
+        let width = width.max(0);
+        let height = height.max(0);
+        Self {
+            width,
+            height,
+            pixels: vec![0u8; width as usize * height as usize * 4],
+        }
+    }
+
+    pub fn width(&self) -> i32 {
+        self.width
+    }
+
+    pub fn height(&self) -> i32 {
+        self.height
+    }
+
+    pub fn pixels(&self) -> &[u8] {
+        &self.pixels
+    }
+
+    pub fn pixel(&self, x: i32, y: i32) -> Option<[u8; 4]> {
+        if x < 0 || y < 0 || x >= self.width || y >= self.height {
+            return None;
+        }
+        let index = (y as usize * self.width as usize + x as usize) * 4;
+        let pixel = &self.pixels[index..index + 4];
+        Some([pixel[0], pixel[1], pixel[2], pixel[3]])
+    }
+
+    fn composite(&mut self, x: i32, y: i32, src_b: f32, src_g: f32, src_r: f32, src_a: f32) {
+        if src_a <= 0.0 || x < 0 || y < 0 || x >= self.width || y >= self.height {
+            return;
+        }
+        let index = (y as usize * self.width as usize + x as usize) * 4;
+        let dst = [
+            self.pixels[index],
+            self.pixels[index + 1],
+            self.pixels[index + 2],
+            self.pixels[index + 3],
+        ];
+        let out = blend_premultiplied(dst, src_b, src_g, src_r, src_a);
+        self.pixels[index..index + 4].copy_from_slice(&out);
+    }
+
+    /// Fills an axis-aligned rectangle with crisp integer-aligned edges.
+    pub fn fill_rect(&mut self, left: i32, top: i32, width: i32, height: i32, color: Rgb) {
+        self.fill_round_rect(left, top, width, height, 0, color, None);
+    }
+
+    /// Fills and optionally strokes a rounded rectangle (pills clamp the radius).
+    #[allow(clippy::too_many_arguments)]
+    pub fn fill_round_rect(
+        &mut self,
+        left: i32,
+        top: i32,
+        width: i32,
+        height: i32,
+        radius: i32,
+        fill: Rgb,
+        border: Option<(Rgb, i32)>,
+    ) {
+        if width <= 0 || height <= 0 || self.width <= 0 || self.height <= 0 {
+            return;
+        }
+        let half_width = width as f32 / 2.0;
+        let half_height = height as f32 / 2.0;
+        let center_x = left as f32 + half_width;
+        let center_y = top as f32 + half_height;
+        let radius = (radius.max(0) as f32).min(half_width).min(half_height);
+        let x_start = left.max(0);
+        let y_start = top.max(0);
+        let x_end = (left + width).min(self.width);
+        let y_end = (top + height).min(self.height);
+        for y in y_start..y_end {
+            let py = y as f32 + 0.5;
+            for x in x_start..x_end {
+                let px = x as f32 + 0.5;
+                let distance =
+                    rounded_rect_sdf(px, py, center_x, center_y, half_width, half_height, radius);
+                self.composite_shape(x, y, distance, fill, border);
+            }
+        }
+    }
+
+    /// Fills and optionally strokes an ellipse bounded by the given rectangle.
+    pub fn fill_ellipse(
+        &mut self,
+        left: i32,
+        top: i32,
+        width: i32,
+        height: i32,
+        fill: Rgb,
+        border: Option<(Rgb, i32)>,
+    ) {
+        if width <= 0 || height <= 0 || self.width <= 0 || self.height <= 0 {
+            return;
+        }
+        let half_width = width as f32 / 2.0;
+        let half_height = height as f32 / 2.0;
+        let center_x = left as f32 + half_width;
+        let center_y = top as f32 + half_height;
+        let x_start = left.max(0);
+        let y_start = top.max(0);
+        let x_end = (left + width).min(self.width);
+        let y_end = (top + height).min(self.height);
+        for y in y_start..y_end {
+            let py = y as f32 + 0.5;
+            for x in x_start..x_end {
+                let px = x as f32 + 0.5;
+                let distance = ellipse_sdf(px, py, center_x, center_y, half_width, half_height);
+                self.composite_shape(x, y, distance, fill, border);
+            }
+        }
+    }
+
+    fn composite_shape(
+        &mut self,
+        x: i32,
+        y: i32,
+        distance: f32,
+        fill: Rgb,
+        border: Option<(Rgb, i32)>,
+    ) {
+        let outer = coverage(distance);
+        if outer <= 0.0 {
+            return;
+        }
+        let (src_b, src_g, src_r) = match border {
+            Some((border_color, border_width)) if border_width > 0 => {
+                let inner = coverage(distance + border_width as f32).min(outer);
+                let ring = (outer - inner).max(0.0);
+                (
+                    f32::from(border_color.b) * ring + f32::from(fill.b) * inner,
+                    f32::from(border_color.g) * ring + f32::from(fill.g) * inner,
+                    f32::from(border_color.r) * ring + f32::from(fill.r) * inner,
+                )
+            }
+            _ => (
+                f32::from(fill.b) * outer,
+                f32::from(fill.g) * outer,
+                f32::from(fill.r) * outer,
+            ),
+        };
+        self.composite(x, y, src_b, src_g, src_r, outer);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn blend_over_matches_source_over_math() {
+        let black = [0, 0, 0, 255];
+        assert_eq!(
+            blend_over(black, Rgb::new(255, 255, 255), 0.5),
+            [128, 128, 128, 255]
+        );
+        assert_eq!(blend_over(black, Rgb::new(255, 255, 255), 0.0), black);
+        assert_eq!(
+            blend_over(black, Rgb::new(10, 20, 30), 1.0),
+            [30, 20, 10, 255]
+        );
+        let transparent = [0, 0, 0, 0];
+        let half_red = blend_over(transparent, Rgb::new(255, 0, 0), 0.5);
+        assert_eq!(half_red, [0, 0, 255, 128]);
+        let over = blend_over(half_red, Rgb::new(0, 255, 0), 0.5);
+        assert_eq!(over, [0, 170, 85, 192]);
+    }
+
+    #[test]
+    fn rounded_rect_corners_are_anti_aliased_and_interior_is_clean() {
+        let mut canvas = Canvas::transparent(24, 24);
+        canvas.fill_round_rect(2, 2, 20, 20, 6, Rgb::new(255, 255, 255), None);
+        assert_eq!(canvas.pixel(0, 0).unwrap()[3], 0);
+        assert_eq!(canvas.pixel(2, 2).unwrap()[3], 0);
+        assert_eq!(canvas.pixel(1, 12).unwrap()[3], 0);
+        assert_eq!(canvas.pixel(22, 12).unwrap()[3], 0);
+        assert_eq!(canvas.pixel(12, 2).unwrap()[3], 255);
+        assert_eq!(canvas.pixel(12, 12).unwrap()[3], 255);
+        assert_eq!(canvas.pixel(21, 12).unwrap()[3], 255);
+        let mut partial = false;
+        for y in 2..8 {
+            for x in 2..8 {
+                let alpha = canvas.pixel(x, y).unwrap()[3];
+                if alpha > 0 && alpha < 255 {
+                    partial = true;
+                }
+            }
+        }
+        assert!(partial, "rounded corner must contain partial coverage");
+    }
+
+    #[test]
+    fn filled_rect_covers_exact_bounds_and_clips_to_the_canvas() {
+        let mut clipped = Canvas::transparent(10, 10);
+        clipped.fill_rect(-2, -2, 20, 20, Rgb::new(1, 2, 3));
+        assert_eq!(clipped.pixel(0, 0).unwrap(), [3, 2, 1, 255]);
+        assert_eq!(clipped.pixel(9, 9).unwrap(), [3, 2, 1, 255]);
+
+        let mut canvas = Canvas::transparent(10, 10);
+        canvas.fill_rect(2, 3, 4, 2, Rgb::new(255, 255, 255));
+        for y in 0..10 {
+            for x in 0..10 {
+                let alpha = canvas.pixel(x, y).unwrap()[3];
+                let inside = (2..6).contains(&x) && (3..5).contains(&y);
+                assert_eq!(alpha, if inside { 255 } else { 0 }, "({x},{y})");
+            }
+        }
+    }
+
+    #[test]
+    fn stroked_rect_keeps_fill_interior_and_border_ring() {
+        let mut canvas = Canvas::new(20, 20, Rgb::new(0, 0, 0));
+        canvas.fill_round_rect(
+            4,
+            4,
+            12,
+            12,
+            3,
+            Rgb::new(255, 0, 0),
+            Some((Rgb::new(0, 255, 0), 2)),
+        );
+        assert_eq!(canvas.pixel(2, 2).unwrap(), [0, 0, 0, 255]);
+        assert_eq!(canvas.pixel(10, 4).unwrap(), [0, 255, 0, 255]);
+        assert_eq!(canvas.pixel(10, 5).unwrap(), [0, 255, 0, 255]);
+        assert_eq!(canvas.pixel(10, 6).unwrap(), [0, 0, 255, 255]);
+        assert_eq!(canvas.pixel(10, 10).unwrap(), [0, 0, 255, 255]);
+    }
+
+    #[test]
+    fn circle_coverage_is_symmetric_and_anti_aliased() {
+        let mut canvas = Canvas::transparent(20, 20);
+        canvas.fill_ellipse(0, 0, 20, 20, Rgb::new(0, 128, 255), None);
+        for y in 0..20 {
+            for x in 0..20 {
+                let pixel = canvas.pixel(x, y).unwrap();
+                assert_eq!(pixel, canvas.pixel(19 - x, y).unwrap(), "x mirror");
+                assert_eq!(pixel, canvas.pixel(x, 19 - y).unwrap(), "y mirror");
+            }
+        }
+        assert_eq!(canvas.pixel(0, 0).unwrap()[3], 0);
+        assert_eq!(canvas.pixel(10, 10).unwrap()[3], 255);
+        let top = canvas.pixel(9, 0).unwrap();
+        assert!(top[3] > 0 && top[3] < 255, "top={top:?}");
+        assert_eq!(top, canvas.pixel(10, 0).unwrap());
+    }
+
+    #[test]
+    fn ellipse_respects_non_square_dimensions() {
+        let mut canvas = Canvas::transparent(30, 20);
+        canvas.fill_ellipse(2, 2, 26, 16, Rgb::new(255, 255, 255), None);
+        assert_eq!(canvas.pixel(15, 10).unwrap()[3], 255);
+        assert_eq!(canvas.pixel(2, 2).unwrap()[3], 0);
+        assert_eq!(canvas.pixel(27, 2).unwrap()[3], 0);
+        assert_eq!(canvas.pixel(15, 1).unwrap()[3], 0);
+        assert_eq!(canvas.pixel(1, 10).unwrap()[3], 0);
+        let left = canvas.pixel(2, 10).unwrap()[3];
+        let right = canvas.pixel(27, 10).unwrap()[3];
+        assert!(left > 0 && left < 255, "left={left}");
+        assert!(right > 0 && right < 255, "right={right}");
+        assert_eq!(canvas.pixel(3, 10).unwrap()[3], 255);
+        assert_eq!(canvas.pixel(26, 10).unwrap()[3], 255);
+        assert_eq!(canvas.pixel(15, 3).unwrap()[3], 255);
+    }
+
+    #[test]
+    fn pill_shape_clamps_radius_to_half_height() {
+        let mut pill = Canvas::transparent(40, 24);
+        pill.fill_round_rect(4, 4, 32, 16, 8, Rgb::new(255, 255, 255), None);
+        let mut larger = Canvas::transparent(40, 24);
+        larger.fill_round_rect(4, 4, 32, 16, 100, Rgb::new(255, 255, 255), None);
+        let mut tall = Canvas::transparent(40, 24);
+        tall.fill_round_rect(4, 4, 32, 16, 16, Rgb::new(255, 255, 255), None);
+        assert_eq!(pill.pixels(), larger.pixels());
+        assert_eq!(pill.pixels(), tall.pixels());
+        assert_eq!(pill.pixel(4, 4).unwrap()[3], 0);
+        assert_eq!(pill.pixel(36, 4).unwrap()[3], 0);
+        assert_eq!(pill.pixel(20, 12).unwrap()[3], 255);
+    }
+}

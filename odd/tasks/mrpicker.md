@@ -71,6 +71,7 @@ uninstall target checks); `cargo test` and `cargo clippy` green before each work
 | T7a | App logo pipeline: keep user SVG in assets/mrpicker.svg, render matching PNG/ICO/BGRA assets, runtime logo for tray/window/settings, refresh store icon | S11 | gentle-ai-worker | 36d0112 |
 | T7b | Picker overlay polish: larger modern loupe panel, cleaner grid, centre highlight, formatted value, hint and Copied state, balanced dim | S11, S3, S7 | gentle-ai-worker | 3501717 |
 | T7c | Settings window polish: spacious layout, logo header, custom-drawn controls, segmented format/language, toggle, history tiles, focus/hover states | S11, S9, S10 | gentle-ai-worker | 9d5bb96 |
+| T7d | Anti-aliased custom-drawn shapes in the settings window + glyph-only transparent logo (regenerate assets, drop header tile) | S12, S11, S10 | gentle-ai-worker | pending |
 
 ## Log
 
@@ -116,3 +117,9 @@ presentation while keeping every existing behaviour and the S7 performance budge
 L12 (user): "[Image #1] [Image #2] mejoremos la interfaz y agreguemos este icono como logo de la app:" followed by the SVG above.
 
 L13 (evidence): UI polish delivered: 36d0112 (T7a logo), 3501717 (T7b overlay), settings redesign (T7c). Visual smokes: logo PNG (white pipette SVG on dark tile with accent border) used in tray/window; overlay card 260×336 with 15×15 grid, accent centre ring, swatch + bold formatted value, hint, 50% dim; settings window 560×700 custom-drawn cards (logo header, hotkey pill, format rows + live swatch, autostart toggle, language segments, history tiles + Clear, about footer). Checks: 154 tests pass, clippy clean, release exe 1,103,360 bytes, zip/entry refreshed.
+
+S12 UI edge quality and logo-only glyph: user request verbatim: "Los bordes de las opciones se ven aserruchadas como si no tuviera buena definición, y el icono de la app tiene un borde azul, deja solo el icono".
+Custom-drawn shapes in the settings window must be anti-aliased (no jagged rounded corners/circles), and the app logo must be the pipette glyph alone on a
+transparent background (no rounded tile, no blue border).
+
+L14 (user): "[Image #1] Los bordes de las opciones se ven aserruchadas como si no tuviera buena definición, y el icono de la app tiene un borde azul, deja solo el icono".

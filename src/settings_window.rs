@@ -55,11 +55,11 @@ impl UiRect {
 }
 
 pub fn header_logo_rect() -> UiRect {
-    UiRect::new(28, 16, 44, 44)
+    UiRect::new(28, 5, 44, 44)
 }
 
 pub fn header_icon_rect() -> UiRect {
-    UiRect::new(34, 22, 32, 32)
+    UiRect::new(34, 11, 32, 32)
 }
 
 pub fn header_title_rect() -> UiRect {
@@ -411,6 +411,7 @@ mod platform {
         modifier_bits, parse_hotkey_or_default,
     };
     use crate::look::{self, ResolvedLook, SettingsPalette, contrast_text};
+    use crate::raster::Canvas;
     use crate::i18n::{
         ABOUT_DESCRIPTION, ABOUT_VERSION_FORMAT, AUTOSTART_ERROR, AUTOSTART_LABEL,
         BEHAVIOUR_SECTION, FORMAT_SECTION, HEADER_SUBTITLE_FORMAT, HISTORY_CLEAR, HISTORY_CLEARED,
@@ -421,13 +422,15 @@ mod platform {
         LANGUAGE_ENGLISH, LANGUAGE_SECTION, LANGUAGE_SPANISH, LANGUAGE_SYSTEM, STATUS_SAVED,
         STATUS_SAVE_FAILED,
     };
-    use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM};
+    use std::ffi::c_void;
+    use windows::Win32::Foundation::{
+        COLORREF, HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM,
+    };
     use windows::Win32::Graphics::Gdi::{
-        BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateFontW, CreatePen,
-        CreateSolidBrush, DRAW_TEXT_FORMAT, DT_CENTER, DT_END_ELLIPSIS, DT_LEFT, DT_SINGLELINE,
-        DT_VCENTER, DeleteDC, DeleteObject, DrawTextW, Ellipse, FillRect, GetStockObject, HDC,
-        HFONT, HGDIOBJ, HPEN, InvalidateRect, NULL_PEN, PS_SOLID, RoundRect, SRCCOPY, SelectObject,
-        SetBkMode, SetTextColor, TRANSPARENT,
+        BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CreateCompatibleDC, CreateDIBSection,
+        CreateFontW, DIB_RGB_COLORS, DRAW_TEXT_FORMAT, DT_CENTER, DT_END_ELLIPSIS, DT_LEFT,
+        DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW, HDC, HFONT, HGDIOBJ,
+        InvalidateRect, SRCCOPY, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
     };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -436,8 +439,8 @@ mod platform {
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         AdjustWindowRectEx, CREATESTRUCTW, CreateWindowExW, DI_NORMAL, DefWindowProcW,
-        DestroyWindow, DrawIconEx, GetClientRect, GetWindowLongPtrW, GWLP_USERDATA, ICON_BIG,
-        ICON_SMALL, IDC_ARROW, LoadCursorW, SW_HIDE, SW_SHOWNORMAL, SendMessageW,
+        DestroyWindow, DrawIconEx, GetClientRect, GetWindowLongPtrW, GWLP_USERDATA, HICON,
+        ICON_BIG, ICON_SMALL, IDC_ARROW, LoadCursorW, SW_HIDE, SW_SHOWNORMAL, SendMessageW,
         SetForegroundWindow, SetWindowLongPtrW, ShowWindow, WM_CHAR, WM_CLOSE, WM_COMMAND,
         WM_CREATE, WM_DESTROY, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDOWN,
         WM_LBUTTONUP, WM_MOUSEMOVE, WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETFOCUS, WM_SETICON,
@@ -1019,92 +1022,106 @@ mod platform {
         perform_action(ctx, action);
     }
 
-    fn fill_rect_color(hdc: HDC, rect: UiRect, color: Rgb) {
-        if rect.width <= 0 || rect.height <= 0 {
-            return;
-        }
-        unsafe {
-            let brush = CreateSolidBrush(colorref(color));
-            if brush.0.is_null() {
-                return;
-            }
-            let bounds = RECT {
-                left: rect.left,
-                top: rect.top,
-                right: rect.right(),
-                bottom: rect.bottom(),
-            };
-            let _ = FillRect(hdc, &bounds, brush);
-            let _ = DeleteObject(HGDIOBJ(brush.0));
-        }
+    struct TextOp {
+        font: HFONT,
+        text: String,
+        rect: UiRect,
+        color: Rgb,
+        flags: DRAW_TEXT_FORMAT,
     }
 
-    fn fill_round_rect(
-        hdc: HDC,
+    struct IconOp {
+        icon: HICON,
         rect: UiRect,
-        radius: i32,
-        fill: Rgb,
-        border: Option<(Rgb, i32)>,
-    ) {
-        if rect.width <= 0 || rect.height <= 0 {
-            return;
-        }
-        unsafe {
-            let brush = CreateSolidBrush(colorref(fill));
-            if brush.0.is_null() {
-                return;
+    }
+
+    struct Scene {
+        canvas: Canvas,
+        texts: Vec<TextOp>,
+        icons: Vec<IconOp>,
+    }
+
+    impl Scene {
+        fn new(width: i32, height: i32, background: Rgb) -> Self {
+            Self {
+                canvas: Canvas::new(width, height, background),
+                texts: Vec::new(),
+                icons: Vec::new(),
             }
-            let (pen, owns_pen) = match border {
-                Some((color, width)) if width > 0 => (
-                    CreatePen(PS_SOLID, width.max(1), colorref(color)),
-                    true,
-                ),
-                _ => (HPEN(GetStockObject(NULL_PEN).0), false),
-            };
-            let old_brush = SelectObject(hdc, HGDIOBJ(brush.0));
-            let old_pen = SelectObject(hdc, HGDIOBJ(pen.0));
-            let _ = RoundRect(
-                hdc,
+        }
+
+        fn fill_rect(&mut self, rect: UiRect, color: Rgb) {
+            self.canvas
+                .fill_rect(rect.left, rect.top, rect.width, rect.height, color);
+        }
+
+        fn fill_round_rect(
+            &mut self,
+            rect: UiRect,
+            radius: i32,
+            fill: Rgb,
+            border: Option<(Rgb, i32)>,
+        ) {
+            self.canvas.fill_round_rect(
                 rect.left,
                 rect.top,
-                rect.right(),
-                rect.bottom(),
-                (radius * 2).max(1),
-                (radius * 2).max(1),
+                rect.width,
+                rect.height,
+                radius,
+                fill,
+                border,
             );
-            SelectObject(hdc, old_brush);
-            SelectObject(hdc, old_pen);
-            let _ = DeleteObject(HGDIOBJ(brush.0));
-            if owns_pen {
-                let _ = DeleteObject(HGDIOBJ(pen.0));
-            }
         }
-    }
 
-    fn fill_ellipse(hdc: HDC, rect: UiRect, fill: Rgb, border: Option<(Rgb, i32)>) {
-        if rect.width <= 0 || rect.height <= 0 {
-            return;
+        fn fill_ellipse(&mut self, rect: UiRect, fill: Rgb, border: Option<(Rgb, i32)>) {
+            self.canvas
+                .fill_ellipse(rect.left, rect.top, rect.width, rect.height, fill, border);
         }
-        unsafe {
-            let brush = CreateSolidBrush(colorref(fill));
-            if brush.0.is_null() {
+
+        fn text(
+            &mut self,
+            font: HFONT,
+            text: &str,
+            rect: UiRect,
+            color: Rgb,
+            flags: DRAW_TEXT_FORMAT,
+        ) {
+            if text.is_empty() || font.0.is_null() {
                 return;
             }
-            let (pen, owns_pen) = match border {
-                Some((color, width)) if width > 0 => (
-                    CreatePen(PS_SOLID, width.max(1), colorref(color)),
-                    true,
-                ),
-                _ => (HPEN(GetStockObject(NULL_PEN).0), false),
-            };
-            let old_brush = SelectObject(hdc, HGDIOBJ(brush.0));
-            let old_pen = SelectObject(hdc, HGDIOBJ(pen.0));
-            let _ = Ellipse(hdc, rect.left, rect.top, rect.right(), rect.bottom());
-            SelectObject(hdc, old_brush);
-            SelectObject(hdc, old_pen);
-            let _ = DeleteObject(HGDIOBJ(brush.0));
-            if owns_pen {
-                let _ = DeleteObject(HGDIOBJ(pen.0));
+            self.texts.push(TextOp {
+                font,
+                text: text.to_string(),
+                rect,
+                color,
+                flags,
+            });
+        }
+
+        fn icon(&mut self, icon: HICON, rect: UiRect) {
+            self.icons.push(IconOp { icon, rect });
+        }
+
+        fn paint_overlay(&self, hdc: HDC) {
+            for item in &self.icons {
+                unsafe {
+                    let _ = DrawIconEx(
+                        hdc,
+                        item.rect.left,
+                        item.rect.top,
+                        item.icon,
+                        item.rect.width,
+                        item.rect.height,
+                        0,
+                        None,
+                        DI_NORMAL,
+                    );
+                }
+            }
+            for item in &self.texts {
+                draw_text(
+                    hdc, item.font, &item.text, item.rect, item.color, item.flags,
+                );
             }
         }
     }
@@ -1136,9 +1153,8 @@ mod platform {
         }
     }
 
-    fn draw_card(hdc: HDC, palette: &SettingsPalette, rect: UiRect) {
-        fill_round_rect(
-            hdc,
+    fn draw_card(scene: &mut Scene, palette: &SettingsPalette, rect: UiRect) {
+        scene.fill_round_rect(
             rect,
             14,
             palette.card_bg,
@@ -1146,33 +1162,12 @@ mod platform {
         );
     }
 
-    fn paint_header(ctx: &SettingsContext, hdc: HDC) {
+    fn paint_header(ctx: &SettingsContext, scene: &mut Scene) {
         let palette = &ctx.palette;
-        fill_round_rect(
-            hdc,
-            header_logo_rect(),
-            12,
-            palette.accent_soft,
-            Some((palette.card_border, 1)),
-        );
         if let Some(icon) = ctx.big_icon.as_ref() {
-            let icon_rect = header_icon_rect();
-            unsafe {
-                let _ = DrawIconEx(
-                    hdc,
-                    icon_rect.left,
-                    icon_rect.top,
-                    icon.handle(),
-                    icon_rect.width,
-                    icon_rect.height,
-                    0,
-                    None,
-                    DI_NORMAL,
-                );
-            }
+            scene.icon(icon.handle(), header_icon_rect());
         }
-        draw_text(
-            hdc,
+        scene.text(
             ctx.fonts.title,
             "mrpicker",
             header_title_rect(),
@@ -1184,24 +1179,22 @@ mod platform {
             HEADER_SUBTITLE_FORMAT,
             env!("CARGO_PKG_VERSION"),
         );
-        draw_text(
-            hdc,
+        scene.text(
             ctx.fonts.subtitle,
             &subtitle,
             header_subtitle_rect(),
             palette.muted_text,
             DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
         );
-        fill_round_rect(hdc, header_accent_rect(), 1, palette.accent, None);
-        fill_rect_color(hdc, header_line_rect(), palette.card_border);
+        scene.fill_round_rect(header_accent_rect(), 1, palette.accent, None);
+        scene.fill_rect(header_line_rect(), palette.card_border);
     }
 
-    fn paint_hotkey_card(ctx: &SettingsContext, hdc: HDC) {
+    fn paint_hotkey_card(ctx: &SettingsContext, scene: &mut Scene) {
         let palette = &ctx.palette;
         let card = hotkey_card_rect();
-        draw_card(hdc, palette, card);
-        draw_text(
-            hdc,
+        draw_card(scene, palette, card);
+        scene.text(
             ctx.fonts.section,
             i18n::tr(ctx.lang, HOTKEY_SECTION),
             hotkey_title_rect(),
@@ -1228,8 +1221,7 @@ mod platform {
             palette.border
         };
         let border_width = if ctx.recording || focused { 2 } else { 1 };
-        fill_round_rect(
-            hdc,
+        scene.fill_round_rect(
             recorder,
             10,
             fill,
@@ -1248,8 +1240,7 @@ mod platform {
             recorder.width - 32,
             recorder.height,
         );
-        draw_text(
-            hdc,
+        scene.text(
             ctx.fonts.control,
             &label,
             text_rect,
@@ -1263,8 +1254,7 @@ mod platform {
             } else {
                 palette.muted_text
             };
-            draw_text(
-                hdc,
+            scene.text(
                 ctx.fonts.small,
                 &ctx.hotkey_message,
                 hotkey_message_rect(),
@@ -1274,12 +1264,11 @@ mod platform {
         }
     }
 
-    fn paint_format_card(ctx: &SettingsContext, hdc: HDC) {
+    fn paint_format_card(ctx: &SettingsContext, scene: &mut Scene) {
         let palette = &ctx.palette;
         let card = format_card_rect();
-        draw_card(hdc, palette, card);
-        draw_text(
-            hdc,
+        draw_card(scene, palette, card);
+        scene.text(
             ctx.fonts.section,
             i18n::tr(ctx.lang, FORMAT_SECTION),
             format_title_rect(),
@@ -1313,7 +1302,7 @@ mod platform {
                 palette.border
             };
             let border_width = if focused { 2 } else { 1 };
-            fill_round_rect(hdc, row, 9, fill, Some((border_color, border_width)));
+            scene.fill_round_rect(row, 9, fill, Some((border_color, border_width)));
 
             let indicator = format_indicator_rect(index);
             let indicator_border = if is_selected {
@@ -1322,27 +1311,24 @@ mod platform {
                 palette.border
             };
             let indicator_width = if is_selected { 2 } else { 1 };
-            fill_ellipse(
-                hdc,
+            scene.fill_ellipse(
                 indicator,
                 fill,
                 Some((indicator_border, indicator_width)),
             );
             if is_selected {
                 let dot = UiRect::new(indicator.left + 4, indicator.top + 4, 6, 6);
-                fill_ellipse(hdc, dot, palette.accent, Some((palette.accent, 1)));
+                scene.fill_ellipse(dot, palette.accent, Some((palette.accent, 1)));
             }
 
-            draw_text(
-                hdc,
+            scene.text(
                 ctx.fonts.small_strong,
                 name,
                 format_name_rect(index),
                 palette.text,
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
-            draw_text(
-                hdc,
+            scene.text(
                 ctx.fonts.small,
                 value,
                 format_sample_rect(index),
@@ -1356,10 +1342,9 @@ mod platform {
         }
 
         let preview = format_preview_rect();
-        fill_round_rect(hdc, preview, 12, sample, Some((palette.border, 1)));
+        scene.fill_round_rect(preview, 12, sample, Some((palette.border, 1)));
         let hex = sample.to_hex();
-        draw_text(
-            hdc,
+        scene.text(
             ctx.fonts.small_strong,
             &hex,
             preview,
@@ -1368,11 +1353,10 @@ mod platform {
         );
     }
 
-    fn paint_behaviour_card(ctx: &SettingsContext, hdc: HDC) {
+    fn paint_behaviour_card(ctx: &SettingsContext, scene: &mut Scene) {
         let palette = &ctx.palette;
-        draw_card(hdc, palette, behaviour_card_rect());
-        draw_text(
-            hdc,
+        draw_card(scene, palette, behaviour_card_rect());
+        scene.text(
             ctx.fonts.section,
             i18n::tr(ctx.lang, BEHAVIOUR_SECTION),
             behaviour_title_rect(),
@@ -1399,8 +1383,7 @@ mod platform {
             palette.border
         };
         let track_width = if focused { 2 } else { 1 };
-        fill_round_rect(
-            hdc,
+        scene.fill_round_rect(
             track,
             11,
             track_fill,
@@ -1417,9 +1400,8 @@ mod platform {
         } else {
             palette.muted_text
         };
-        fill_ellipse(hdc, knob, knob_fill, Some((knob_fill, 1)));
-        draw_text(
-            hdc,
+        scene.fill_ellipse(knob, knob_fill, Some((knob_fill, 1)));
+        scene.text(
             ctx.fonts.body_strong,
             i18n::tr(ctx.lang, AUTOSTART_LABEL),
             autostart_label_rect(),
@@ -1428,11 +1410,10 @@ mod platform {
         );
     }
 
-    fn paint_language_card(ctx: &SettingsContext, hdc: HDC) {
+    fn paint_language_card(ctx: &SettingsContext, scene: &mut Scene) {
         let palette = &ctx.palette;
-        draw_card(hdc, palette, language_card_rect());
-        draw_text(
-            hdc,
+        draw_card(scene, palette, language_card_rect());
+        scene.text(
             ctx.fonts.section,
             i18n::tr(ctx.lang, LANGUAGE_SECTION),
             language_title_rect(),
@@ -1468,15 +1449,8 @@ mod platform {
                 palette.border
             };
             let border_width = if focused { 2 } else { 1 };
-            fill_round_rect(
-                hdc,
-                segment,
-                9,
-                fill,
-                Some((border_color, border_width)),
-            );
-            draw_text(
-                hdc,
+            scene.fill_round_rect(segment, 9, fill, Some((border_color, border_width)));
+            scene.text(
                 ctx.fonts.small_strong,
                 i18n::tr(ctx.lang, key),
                 segment,
@@ -1490,11 +1464,10 @@ mod platform {
         }
     }
 
-    fn paint_history_card(ctx: &SettingsContext, hdc: HDC) {
+    fn paint_history_card(ctx: &SettingsContext, scene: &mut Scene) {
         let palette = &ctx.palette;
-        draw_card(hdc, palette, history_card_rect());
-        draw_text(
-            hdc,
+        draw_card(scene, palette, history_card_rect());
+        scene.text(
             ctx.fonts.section,
             i18n::tr(ctx.lang, HISTORY_SECTION),
             history_title_rect(),
@@ -1519,15 +1492,13 @@ mod platform {
             palette.border
         };
         let border_width = if focused { 2 } else { 1 };
-        fill_round_rect(
-            hdc,
+        scene.fill_round_rect(
             clear,
             13,
             fill,
             Some((border_color, border_width)),
         );
-        draw_text(
-            hdc,
+        scene.text(
             ctx.fonts.small_strong,
             i18n::tr(ctx.lang, HISTORY_CLEAR),
             clear,
@@ -1538,15 +1509,13 @@ mod platform {
         let entries = ctx.host().history.entries();
         if entries.is_empty() {
             let empty = history_grid_rect();
-            fill_round_rect(
-                hdc,
+            scene.fill_round_rect(
                 empty,
                 10,
                 palette.control_bg,
                 Some((palette.border, 1)),
             );
-            draw_text(
-                hdc,
+            scene.text(
                 ctx.fonts.body,
                 i18n::tr(ctx.lang, HISTORY_EMPTY),
                 empty,
@@ -1575,12 +1544,11 @@ mod platform {
             } else {
                 palette.border
             };
-            fill_round_rect(hdc, tile, 7, fill, Some((border_color, 1)));
+            scene.fill_round_rect(tile, 7, fill, Some((border_color, 1)));
 
             let swatch = history_tile_swatch_rect(index);
-            fill_round_rect(hdc, swatch, 4, rgb, Some((palette.border, 1)));
-            draw_text(
-                hdc,
+            scene.fill_round_rect(swatch, 4, rgb, Some((palette.border, 1)));
+            scene.text(
                 ctx.fonts.small,
                 hex,
                 history_tile_label_rect(index),
@@ -1590,24 +1558,22 @@ mod platform {
         }
     }
 
-    fn paint_footer(ctx: &SettingsContext, hdc: HDC) {
+    fn paint_footer(ctx: &SettingsContext, scene: &mut Scene) {
         let palette = &ctx.palette;
-        fill_rect_color(hdc, footer_line_rect(), palette.card_border);
+        scene.fill_rect(footer_line_rect(), palette.card_border);
         let about = i18n::tr_fmt(
             ctx.lang,
             ABOUT_VERSION_FORMAT,
             env!("CARGO_PKG_VERSION"),
         );
-        draw_text(
-            hdc,
+        scene.text(
             ctx.fonts.small_strong,
             &about,
             about_line_rect(),
             palette.text,
             DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
         );
-        draw_text(
-            hdc,
+        scene.text(
             ctx.fonts.small,
             i18n::tr(ctx.lang, ABOUT_DESCRIPTION),
             about_desc_rect(),
@@ -1620,8 +1586,7 @@ mod platform {
             } else {
                 palette.accent
             };
-            draw_text(
-                hdc,
+            scene.text(
                 ctx.fonts.small_strong,
                 &ctx.status_text,
                 status_line_rect(),
@@ -1631,19 +1596,16 @@ mod platform {
         }
     }
 
-    fn paint_scene(ctx: &SettingsContext, hdc: HDC, width: i32, height: i32) {
-        fill_rect_color(
-            hdc,
-            UiRect::new(0, 0, width.max(0), height.max(0)),
-            ctx.palette.window_bg,
-        );
-        paint_header(ctx, hdc);
-        paint_hotkey_card(ctx, hdc);
-        paint_format_card(ctx, hdc);
-        paint_behaviour_card(ctx, hdc);
-        paint_language_card(ctx, hdc);
-        paint_history_card(ctx, hdc);
-        paint_footer(ctx, hdc);
+    fn paint_scene(ctx: &SettingsContext, width: i32, height: i32) -> Scene {
+        let mut scene = Scene::new(width.max(0), height.max(0), ctx.palette.window_bg);
+        paint_header(ctx, &mut scene);
+        paint_hotkey_card(ctx, &mut scene);
+        paint_format_card(ctx, &mut scene);
+        paint_behaviour_card(ctx, &mut scene);
+        paint_language_card(ctx, &mut scene);
+        paint_history_card(ctx, &mut scene);
+        paint_footer(ctx, &mut scene);
+        scene
     }
 
     fn paint_window(ctx: &SettingsContext, hwnd: HWND) {
@@ -1657,23 +1619,47 @@ mod platform {
             let _ = GetClientRect(hwnd, &mut client);
             let width = client.right - client.left;
             let height = client.bottom - client.top;
-            let mem_dc = CreateCompatibleDC(hdc);
-            let bitmap = if !mem_dc.0.is_null() && width > 0 && height > 0 {
-                CreateCompatibleBitmap(hdc, width, height)
-            } else {
-                windows::Win32::Graphics::Gdi::HBITMAP::default()
-            };
-            if !mem_dc.0.is_null() && !bitmap.0.is_null() {
-                let old = SelectObject(mem_dc, HGDIOBJ(bitmap.0));
-                paint_scene(ctx, mem_dc, width, height);
-                let _ = BitBlt(hdc, 0, 0, width, height, mem_dc, 0, 0, SRCCOPY);
-                SelectObject(mem_dc, old);
-                let _ = DeleteObject(HGDIOBJ(bitmap.0));
-                let _ = DeleteDC(mem_dc);
-            } else {
-                paint_scene(ctx, hdc, width, height);
-                if !mem_dc.0.is_null() {
-                    let _ = DeleteDC(mem_dc);
+            if width > 0 && height > 0 {
+                let scene = paint_scene(ctx, width, height);
+                let info = BITMAPINFO {
+                    bmiHeader: BITMAPINFOHEADER {
+                        biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                        biWidth: width,
+                        // Negative height selects a top-down DIB.
+                        biHeight: -height,
+                        biPlanes: 1,
+                        biBitCount: 32,
+                        biCompression: BI_RGB.0,
+                        biSizeImage: (width * height * 4) as u32,
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                };
+                let mut bits: *mut c_void = std::ptr::null_mut();
+                if let Ok(bitmap) = CreateDIBSection(
+                    HDC::default(),
+                    &info,
+                    DIB_RGB_COLORS,
+                    &mut bits,
+                    HANDLE::default(),
+                    0,
+                ) {
+                    if !bits.is_null() {
+                        std::ptr::copy_nonoverlapping(
+                            scene.canvas.pixels().as_ptr(),
+                            bits as *mut u8,
+                            scene.canvas.pixels().len(),
+                        );
+                    }
+                    let mem_dc = CreateCompatibleDC(hdc);
+                    if !mem_dc.0.is_null() {
+                        let old = SelectObject(mem_dc, HGDIOBJ(bitmap.0));
+                        scene.paint_overlay(mem_dc);
+                        let _ = BitBlt(hdc, 0, 0, width, height, mem_dc, 0, 0, SRCCOPY);
+                        SelectObject(mem_dc, old);
+                        let _ = DeleteDC(mem_dc);
+                    }
+                    let _ = DeleteObject(HGDIOBJ(bitmap.0));
                 }
             }
             let _ = windows::Win32::Graphics::Gdi::EndPaint(hwnd, &paint);
@@ -2081,13 +2067,15 @@ mod tests {
     }
 
     #[test]
-    fn header_icon_is_centered_in_the_logo_tile() {
+    fn header_icon_is_centered_in_the_logo_slot_and_aligned_with_title() {
         let logo = header_logo_rect();
         let icon = header_icon_rect();
+        let title = header_title_rect();
         assert_eq!(icon.left, logo.left + (logo.width - icon.width) / 2);
         assert_eq!(icon.top, logo.top + (logo.height - icon.height) / 2);
         assert_eq!(icon.width, 32);
         assert_eq!(icon.height, 32);
+        assert_eq!(icon.top + icon.height / 2, title.top + title.height / 2);
     }
 
     #[test]

@@ -22,6 +22,7 @@ mod layout;
 mod look;
 mod overlay;
 mod paths;
+mod raster;
 mod settings_window;
 mod tray;
 

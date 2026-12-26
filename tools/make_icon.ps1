@@ -5,8 +5,8 @@
 #   assets/mrpicker-16.bgra   (16x16 top-down 32bpp BGRA, straight alpha)
 #
 # The glyph is the user-provided 24-unit SVG (assets/mrpicker.svg, stroke-width
-# 2, round caps/joins) drawn geometrically on a dark rounded tile with accent
-# outline. The raw BGRA files feed the runtime HICON builder in src/appicon.rs.
+# 2, round caps/joins) drawn alone in accent blue on a transparent background.
+# The raw BGRA files feed the runtime HICON builder in src/appicon.rs.
 #
 # Usage:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools/make_icon.ps1
@@ -26,24 +26,6 @@ if ([string]::IsNullOrWhiteSpace($OutDir)) {
 }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
-function New-RoundedRectPath {
-    param(
-        [single]$X,
-        [single]$Y,
-        [single]$Width,
-        [single]$Height,
-        [single]$Radius
-    )
-    $path = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $diameter = $Radius * 2
-    $path.AddArc($X, $Y, $diameter, $diameter, 180, 90)
-    $path.AddArc($X + $Width - $diameter, $Y, $diameter, $diameter, 270, 90)
-    $path.AddArc($X + $Width - $diameter, $Y + $Height - $diameter, $diameter, $diameter, 0, 90)
-    $path.AddArc($X, $Y + $Height - $diameter, $diameter, $diameter, 90, 90)
-    $path.CloseFigure()
-    return $path
-}
-
 function New-IconBitmap {
     param([int]$Size)
 
@@ -56,29 +38,21 @@ function New-IconBitmap {
         $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
         $g.Clear([System.Drawing.Color]::Transparent)
 
-        # Draw in the SVG's 24-unit viewBox coordinate space.
-        $scale = [single]($Size / 24.0)
-        $g.ScaleTransform($scale, $scale)
-
-        # Dark rounded square tile with the accent-blue outline.
-        $bgPath = New-RoundedRectPath 1.5 1.5 21 21 4.8
-        $bgBrush = New-Object System.Drawing.SolidBrush([System.Drawing.ColorTranslator]::FromHtml('#1C222C'))
-        $accentPen = New-Object System.Drawing.Pen([System.Drawing.ColorTranslator]::FromHtml('#4C8DFF'), [single]0.66)
-        $accentPen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
-        try {
-            $g.FillPath($bgBrush, $bgPath)
-            $g.DrawPath($accentPen, $bgPath)
-        } finally {
-            $accentPen.Dispose()
-            $bgBrush.Dispose()
-            $bgPath.Dispose()
-        }
+        # Fit the glyph bounds (with stroke, ~18.2 units around 12,12) into the
+        # icon with a small transparent margin so the stroke is never clipped.
+        $margin = [single][Math]::Max(1.0, $Size * 0.06)
+        $glyphExtent = [single]18.2
+        $scale = [single](($Size - 2.0 * $margin) / $glyphExtent)
+        $offset = [single]($Size / 2.0 - 12.0 * $scale)
+        $g.Transform = New-Object System.Drawing.Drawing2D.Matrix(
+            $scale, [single]0, [single]0, $scale, $offset, $offset
+        )
 
         # Glyph: stroke-width 2, round caps and joins, in 24-unit coordinates.
         # Path 1: m14 13 l-5 5 l-5 2 l2-5 l5-5
         # Path 2: M9 8 l7 7
         # Path 3: m-2-2 l1 1 l4-4 a3.536 3.536 0 0 0 -5 -5 l-4 4 l1 1
-        $glyphColor = [System.Drawing.ColorTranslator]::FromHtml('#F5F7FB')
+        $glyphColor = [System.Drawing.ColorTranslator]::FromHtml('#4C8DFF')
         $glyphPen = New-Object System.Drawing.Pen($glyphColor, [single]2)
         $glyphPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
         $glyphPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
