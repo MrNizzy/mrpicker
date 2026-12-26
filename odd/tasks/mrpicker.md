@@ -68,9 +68,9 @@ uninstall target checks); `cargo test` and `cargo clippy` green before each work
 | T4 | F3 resident lifecycle, stable launcher, autostart toggle, settings window, `--pick`/`--settings`/`--quit`, update handover, `--uninstall` cleanup | S6, S8, S9 | gentle-ai-worker (T4a/T4b) | b2c2853, 62d3361 |
 | T5 | F4 history (20, no timestamps), history UI, clear, optional custom formats/color name per DESIGN.md | S4, S9 | gentle-ai-worker | da431a8 |
 | T6 | F5 store listing: icon/screenshots, English store copy, release zip workflow, addons entry with sha256/size, full test pass, PR to `addons.json` | S1, S6, S10 | gentle-ai-worker (PR pending user) | 7757846 |
-| T7a | App logo pipeline: keep user SVG in assets/mrpicker.svg, render matching PNG/ICO/BGRA assets, runtime logo for tray/window/settings, refresh store icon | S11 | gentle-ai-worker | pending |
-| T7b | Picker overlay polish: larger modern loupe panel, cleaner grid, centre highlight, formatted value, hint and Copied state, balanced dim | S11, S3, S7 | gentle-ai-worker | pending |
-| T7c | Settings window polish: spacious layout, logo header, custom-drawn controls, segmented format/language, toggle, history tiles, focus/hover states | S11, S9, S10 | gentle-ai-worker | pending |
+| T7a | App logo pipeline: keep user SVG in assets/mrpicker.svg, render matching PNG/ICO/BGRA assets, runtime logo for tray/window/settings, refresh store icon | S11 | gentle-ai-worker | 36d0112 |
+| T7b | Picker overlay polish: larger modern loupe panel, cleaner grid, centre highlight, formatted value, hint and Copied state, balanced dim | S11, S3, S7 | gentle-ai-worker | 3501717 |
+| T7c | Settings window polish: spacious layout, logo header, custom-drawn controls, segmented format/language, toggle, history tiles, focus/hover states | S11, S9, S10 | gentle-ai-worker | 9d5bb96 |
 
 ## Log
 
@@ -114,3 +114,5 @@ Use this glyph as the app logo (store icon, tray/window icon, settings header) a
 presentation while keeping every existing behaviour and the S7 performance budgets.
 
 L12 (user): "[Image #1] [Image #2] mejoremos la interfaz y agreguemos este icono como logo de la app:" followed by the SVG above.
+
+L13 (evidence): UI polish delivered: 36d0112 (T7a logo), 3501717 (T7b overlay), settings redesign (T7c). Visual smokes: logo PNG (white pipette SVG on dark tile with accent border) used in tray/window; overlay card 260×336 with 15×15 grid, accent centre ring, swatch + bold formatted value, hint, 50% dim; settings window 560×700 custom-drawn cards (logo header, hotkey pill, format rows + live swatch, autostart toggle, language segments, history tiles + Clear, about footer). Checks: 154 tests pass, clippy clean, release exe 1,103,360 bytes, zip/entry refreshed.
