@@ -71,7 +71,7 @@ uninstall target checks); `cargo test` and `cargo clippy` green before each work
 | T7a | App logo pipeline: keep user SVG in assets/mrpicker.svg, render matching PNG/ICO/BGRA assets, runtime logo for tray/window/settings, refresh store icon | S11 | gentle-ai-worker | 36d0112 |
 | T7b | Picker overlay polish: larger modern loupe panel, cleaner grid, centre highlight, formatted value, hint and Copied state, balanced dim | S11, S3, S7 | gentle-ai-worker | 3501717 |
 | T7c | Settings window polish: spacious layout, logo header, custom-drawn controls, segmented format/language, toggle, history tiles, focus/hover states | S11, S9, S10 | gentle-ai-worker | 9d5bb96 |
-| T7d | Anti-aliased custom-drawn shapes in the settings window + glyph-only transparent logo (regenerate assets, drop header tile) | S12, S11, S10 | gentle-ai-worker | pending |
+| T7d | Anti-aliased custom-drawn shapes in the settings window + glyph-only transparent logo (regenerate assets, drop header tile) | S12, S11, S10 | gentle-ai-worker | bce6b51 |
 
 ## Log
 
@@ -123,3 +123,5 @@ Custom-drawn shapes in the settings window must be anti-aliased (no jagged round
 transparent background (no rounded tile, no blue border).
 
 L14 (user): "[Image #1] Los bordes de las opciones se ven aserruchadas como si no tuviera buena definición, y el icono de la app tiene un borde azul, deja solo el icono".
+
+L15 (evidence): T7d commit above: software AA raster (src/raster.rs) for all custom-drawn shapes in the settings window, glyph-only transparent accent-blue logo in assets (PNG/ICO/BGRA) and header tile removed. Visual smokes: 3x zoom of format cards shows smooth anti-aliased rounded corners/circles with crisp ClearType text; header/window title show the blue pipette alone. Checks: 161 tests pass, clippy clean, release exe 1,104,384 bytes, zip/entry refreshed.
