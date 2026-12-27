@@ -187,3 +187,5 @@ L27 (evidence): T10c overlay bar docking (bottom default, 15% band dwell ~270 ms
 L28 (evidence): T10c review approved after one bounded correction (restored baseline palette switch hint wording, commit 336117f); docking dwell/sticky state machine, work-area bar placement, loupe reservation, +N overflow and digits quick copy covered; 238 tests green, clippy clean.
 
 L29 (evidence): T10d Quick Palette panel: configurable palette_hotkey (default Ctrl+Alt+P, empty disabled), second hotkey registration + tray conflict warning, tray Quick palette item, non-activating layered 8x8 panel with top/bottom docking, digits/arrows/Enter/Tab/wheel/Esc input, stay-open multi-copy with clipboard+history, EN/ES strings, overlay docking timer cleanup and shared helpers. 262 tests pass, clippy clean.
+
+L30 (evidence): T10d review approved after one bounded correction (modifier-aware Quick Palette keyboard hook so modified keys/hotkey/Alt+Tab/Win+arrow pass through, commit 880038c); 262 tests green, clippy clean.
