@@ -11,13 +11,29 @@ The add-on uses a lean native Windows stack (Win32 + GDI/layered windows, no
 UI framework runtime), so the resident process stays small and idle when no
 overlay is open.
 
+## Screenshots
+
+![mrpicker picker overlay with magnifier loupe](docs/overlay.png)
+
+*The pick overlay dims the screen and shows a magnifier loupe with the centre
+pixel highlighted, the live colour value and a copy/cancel hint.*
+
+![mrpicker settings window](docs/settings.png)
+
+*Settings: hotkey recorder, default format with live samples, opt-in Start with
+Windows, language, and the 20-colour history (click a tile to copy it).*
+
+The screenshots use a synthetic colour backdrop and isolated settings; no
+desktop or personal data is shown.
+
 ## Features
 
 - Global activation hotkey `Ctrl+Alt+C`, configurable from the settings window
   with a chord recorder that validates a new chord before saving it.
-- Full-virtual-desktop dimmed overlay (55% dim) plus a 13×13 magnifier loupe
-  that follows the cursor, shows the live colour value and swatch, and clamps
-  inside the virtual screen across multiple monitors and mixed DPI.
+- Full-virtual-desktop dimmed overlay (50% dim) plus a rounded 15×15
+  magnifier loupe card that follows the cursor, highlights the centre pixel,
+  shows the live colour value and swatch, and clamps inside the virtual screen
+  across multiple monitors and mixed DPI.
 - Non-activating overlay: the app you came from keeps focus, so `Ctrl+V` pastes
   the copied colour immediately. Left click copies; `Esc`, right click or
   pressing the hotkey again cancels.
@@ -26,13 +42,16 @@ overlay is open.
 - Clipboard writes use `CF_UNICODETEXT` and retry briefly if another process
   holds the clipboard. After a left click the overlay confirms `Copied` or
   `Copy failed` for ~600 ms and closes.
-- Tray icon with left-click pick and a menu for Pick color, Settings and Quit.
+- Tray icon with left-click pick and a menu for Pick color, History, Settings
+  and Quit.
   If the hotkey cannot be registered, a tray notification warns the user and
   Settings lets them record another chord.
-- Settings window (native Win32): hotkey recorder, default format, autostart
-  toggle, language override (System / English / Español), 20-colour history
-  grid with Clear, and About. It follows the rustyfiles look (theme, accent and
-  font/text scale) and language.
+- Settings window (native Win32, custom-drawn with anti-aliased shapes): logo
+  header, hotkey recorder, default format rows with live samples and swatch,
+  autostart toggle, language segmented control (System / English / Español),
+  20-colour history tiles with Clear and click-to-copy, and About. It follows
+  the rustyfiles look (theme, accent and font/text scale) and language, and is
+  keyboard-navigable (Tab/Shift+Tab, Enter/Space, arrow keys, Esc).
 - History keeps the last 20 unique colours, newest first, with no timestamps;
   it is persisted and can be cleared from Settings.
 - Follows the rustyfiles add-on contract: `--theme`/`--lang` in both
@@ -48,13 +67,13 @@ overlay is open.
 ## Requirements
 
 - Windows 10/11, x64 or arm64. Release zips are built for both architectures.
-- To build locally: Rust stable with the GNU target used on this machine
-  (`x86_64-pc-windows-gnu`). No gcc, clang or MSVC is required locally:
-  `.cargo/config.toml` selects the `rust-lld` linker shipped with the
-  toolchain. GitHub Actions builds the MSVC targets instead.
+- To build locally: Rust stable with the GNU target (`x86_64-pc-windows-gnu`).
+  No gcc, clang or MSVC is required locally: `.cargo/config.toml` selects the
+  `rust-lld` linker shipped with the toolchain. GitHub Actions builds the MSVC
+  targets instead.
 
-`cargo` is not on `PATH` by default on this machine. Put the toolchain bin
-directory first before building or testing:
+If `cargo` is not on `PATH`, put the toolchain bin directory first before
+building or testing:
 
 ```bash
 export PATH="$HOME/.rustup/toolchains/stable-x86_64-pc-windows-gnu/bin:$PATH"
@@ -64,14 +83,13 @@ export PATH="$HOME/.rustup/toolchains/stable-x86_64-pc-windows-gnu/bin:$PATH"
 
 ### From rustyfiles Add-ons
 
-`mrpicker` is a community add-on (`by: "community"`). Once the listing PR to
-`gelenmedya/rustyfiles` (`addons.json`) is merged and a release is published,
-open rustyfiles settings, go to Add-ons, select `mrpicker` and install it.
+`mrpicker` is listed as a community add-on (`by: "community"`, experimental)
+in `gelenmedya/rustyfiles` (`addons.json`, PR
+[#6847](https://github.com/gelenmedya/rustyfiles/pull/6847), merged). Open
+rustyfiles settings, go to Add-ons, select `mrpicker` and install it.
 rustyfiles downloads the zip for the machine architecture and runs
-`mrpicker --uninstall` when removing the add-on.
-
-The upstream listing is **not submitted yet**; see
-[Community listing status](#community-listing-status) and `store/listing.md`.
+`mrpicker --uninstall` when removing the add-on. The release is
+[v0.1.0](https://github.com/MrNizzy/mrpicker/releases/tag/v0.1.0).
 
 ### Standalone zip
 
@@ -308,9 +326,11 @@ Parameters and outputs:
   for `gelenmedya/rustyfiles` and the community-rules checklist live in
   `store/listing.md`; `tools/package_addon.ps1` writes the same text into
   `dist\addons-entry.json` and `tools\dev-addons.json`.
-- Status: assets, packaging, release workflow and listing copy are prepared
-  locally. The GitHub repository/remote, tag push and the upstream PR have not
-  been created yet (no remote exists in this working copy).
+- Status: listed. Public repo https://github.com/MrNizzy/mrpicker, release
+  `v0.1.0` built by GitHub Actions (`mrpicker-0.1.0-x64.zip` and
+  `-arm64.zip`), and PR
+  [#6847](https://github.com/gelenmedya/rustyfiles/pull/6847) merged into
+  `addons.json` on 2026-12-27.
 
 ## License
 
