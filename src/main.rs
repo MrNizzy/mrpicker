@@ -21,6 +21,7 @@ mod launcher;
 mod layout;
 mod look;
 mod overlay;
+mod palettes;
 mod paths;
 mod raster;
 mod settings_window;

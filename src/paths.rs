@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 pub const APP_DIR_NAME: &str = "mrpicker";
 pub const STATE_FILE_NAME: &str = "mrpicker-state.json";
+pub const PALETTES_FILE_NAME: &str = "mrpicker-palettes.json";
 
 fn non_empty(path: Option<&Path>) -> Option<&Path> {
     path.filter(|p| !p.as_os_str().is_empty())
@@ -54,6 +55,25 @@ pub fn state_file_from_env() -> Option<PathBuf> {
     let state_dir = state_dir_from_env();
     let rusty = env_path("RUSTYFILES_CONFIG_DIR");
     resolve_state_file(state_dir.as_deref(), rusty.as_deref())
+}
+
+/// Palette state lives in the same directory as the history state file:
+/// next to rustyfiles' settings when `RUSTYFILES_CONFIG_DIR` is set, otherwise
+/// `%LOCALAPPDATA%\mrpicker\mrpicker-palettes.json`.
+pub fn resolve_palettes_file(
+    state_dir: Option<&Path>,
+    rustyfiles_config_dir: Option<&Path>,
+) -> Option<PathBuf> {
+    if let Some(rusty_dir) = non_empty(rustyfiles_config_dir) {
+        return Some(rusty_dir.join(PALETTES_FILE_NAME));
+    }
+    non_empty(state_dir).map(|dir| dir.join(PALETTES_FILE_NAME))
+}
+
+pub fn palettes_file_from_env() -> Option<PathBuf> {
+    let state_dir = state_dir_from_env();
+    let rusty = env_path("RUSTYFILES_CONFIG_DIR");
+    resolve_palettes_file(state_dir.as_deref(), rusty.as_deref())
 }
 
 #[cfg(test)]
@@ -112,5 +132,35 @@ mod tests {
             Some(local_state.join("mrpicker-state.json"))
         );
         assert_eq!(resolve_state_file(None, None), None);
+    }
+
+    #[test]
+    fn palettes_file_name_is_mrpicker_palettes_json() {
+        assert_eq!(PALETTES_FILE_NAME, "mrpicker-palettes.json");
+    }
+
+    #[test]
+    fn palettes_file_uses_same_state_directory_rules_as_state_file() {
+        let local_state = PathBuf::from(r"C:\Users\u\AppData\Local\mrpicker");
+        let rusty = PathBuf::from(r"C:\Users\u\AppData\Roaming\rustyfiles");
+        assert_eq!(
+            resolve_palettes_file(Some(&local_state), Some(&rusty)),
+            Some(rusty.join("mrpicker-palettes.json"))
+        );
+        assert_eq!(
+            resolve_palettes_file(Some(&local_state), None),
+            Some(local_state.join("mrpicker-palettes.json"))
+        );
+        assert_eq!(
+            resolve_palettes_file(Some(&local_state), Some(Path::new(""))),
+            Some(local_state.join("mrpicker-palettes.json"))
+        );
+        assert_eq!(
+            resolve_palettes_file(Some(Path::new("")), Some(&rusty)),
+            Some(rusty.join(PALETTES_FILE_NAME))
+        );
+        assert_eq!(resolve_palettes_file(None, None), None);
+        assert_eq!(resolve_palettes_file(None, Some(Path::new(""))), None);
+        assert_eq!(resolve_palettes_file(Some(Path::new("")), None), None);
     }
 }
