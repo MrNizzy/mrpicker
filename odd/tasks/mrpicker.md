@@ -179,3 +179,5 @@ L23 (user): "Aún no me convence del todo el orden de guardado de paletas, deber
 L24 (evidence): T10a Palettes v2 model: defaults Default (empty, target) + Material/Tailwind/Web; version 2 JSON with v1 one-way migration; MAX_COLORS 64; LastPalette guard + localized error; settings grid temporarily capped to 16 visible slots until T10e paging. Checks: cargo test --locked 229 passed, clippy clean, release build ok.
 
 L25 (evidence): T10b auto-save: every screen pick adds to target palette with outcomes added/duplicate/full/save-failed/no-palette, localized confirmations (EN/ES) including clipboard-failure combos, S key/hint removed, single 1200 ms confirmation window; history and swatch-copy behaviour preserved; 230 tests pass, clippy clean.
+
+L26 (evidence): T10b review approved (lineage review-864bd6cfb323f019 after one provider repetition failure retry); auto-save outcomes and EN/ES confirmations verified; 230 tests green, clippy clean.
