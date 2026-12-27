@@ -75,7 +75,7 @@ uninstall target checks); `cargo test` and `cargo clippy` green before each work
 | T8a | Colorful fmicon logo: assets from color-swatch SVG, reproducible rasterisation, runtime icons, attribution notices | S13, S10 | gentle-ai-worker | 09e6d2a |
 | T8b | Palettes model + persistence: named palettes, colours, active id, defaults, atomic JSON, tests | S14, S10 | gentle-ai-worker | af76996 |
 | T8c | Settings Palettes management UI: tabs, CRUD palettes, HEX add/edit/remove/reorder colours | S14, S9, S10 | gentle-ai-worker | 7a5068b |
-| T8d | Overlay palette strip, Left/Right/wheel switching, swatch click copy, S save on pick | S14, S3, S7, S10 | gentle-ai-worker | pending |
+| T8d | Overlay palette strip, Left/Right/wheel switching, swatch click copy, S save on pick | S14, S3, S7, S10 | gentle-ai-worker | ef302d6 |
 | T8e | Release 0.2.0: docs/screenshots, tag, VT scans, upstream addons.json update PR | S13, S14, S1, S6 | deferred | pending |
 
 ## Log
@@ -157,3 +157,9 @@ L18 (answers): icon = "Colorida (fmicon-color:color-swatch)"; palettes UX = "Aju
 L19 (evidence): T8a (colorful fmicon logo) and T8b (palettes model/persistence): icon SVG matches fmicon color-swatch verbatim, transparent PNG/ICO/BGRA rendered via headless Edge script, attribution in THIRD-PARTY-NOTICES.md + assets/ICON-LICENSE.md; palettes module with Material/Tailwind/Web seeded defaults, CRUD/reorder/cycle, atomic mrpicker-palettes.json in the state directory. Checks: cargo test --locked 185 passed, clippy clean, release build ok.
 
 L20 (evidence): T8c Settings Palettes tab: General/Palettes tabs, palette chips with active marker, +New/Rename/Delete/Set active, colour grid, HEX add/edit/remove/reorder, localized statuses. Visual smoke confirmed layout and defaults Material/Tailwind/Web; 194 tests pass, clippy clean.
+
+S15 UX review and interface improvements: user request verbatim: "usa las skills de ux y mejora la interfaz de la app".
+Apply the ux-design-review skill (Nielsen heuristics, WCAG 2.2 AA baseline, ethics gate, desktop platform notes) to mrpicker's settings window, palettes tab and picker overlay. Fixes to implement: interactive control boundary contrast >= 3:1 vs adjacent background (while decorative card borders stay subtle), visible focus rings and >=24x24 px targets for every interactive control, two-step confirmation for destructive actions (Delete palette, Clear history) with cancel/disarm and danger styling, clearer microcopy and hints (history click-to-copy, palettes editor hint, actionable empty states using the current hotkey), palette bar hover/pressed feedback showing the hovered colour's hex, clearer active-vs-selected palette labelling, and updated EN/ES strings with tests. Keep all behaviour, existing tests and S7 performance budgets intact.
+
+L21 (user): "usa las skills de ux y mejora la interfaz de la app"
+| T9 | UX polish pass: contrast/borders, focus/targets, destructive confirm, microcopy/empty states, palette bar hover+hex, active/selected clarity, EN/ES tests | S15, S9, S11, S10 | gentle-ai-worker | pending |
