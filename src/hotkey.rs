@@ -4,6 +4,8 @@ use std::fmt;
 
 pub const DEFAULT_HOTKEY: &str = "Ctrl+Alt+C";
 pub const HOTKEY_ID: i32 = 1;
+pub const DEFAULT_PALETTE_HOTKEY: &str = "Ctrl+Alt+P";
+pub const HOTKEY_ID_PALETTE: i32 = 2;
 
 // Win32 MOD_* / virtual-key values kept as plain integers so the parser stays
 // pure and independently testable.
@@ -76,8 +78,35 @@ pub fn default_hotkey() -> Hotkey {
     Hotkey::new(MOD_CONTROL | MOD_ALT, b'C' as u32)
 }
 
+pub fn default_palette_hotkey() -> Hotkey {
+    Hotkey::new(MOD_CONTROL | MOD_ALT, b'P' as u32)
+}
+
 pub fn parse_hotkey_or_default(spec: &str) -> Hotkey {
     parse_hotkey(spec).unwrap_or_else(|_| default_hotkey())
+}
+
+/// Normalizes the stored Quick Palette hotkey: an empty string means disabled,
+/// valid chords are canonicalized and invalid stored values fall back to the
+/// default `Ctrl+Alt+P` without breaking config load/save.
+pub fn normalize_palette_hotkey(spec: &str) -> String {
+    let trimmed = spec.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    parse_hotkey(trimmed)
+        .map(|hotkey| hotkey.format())
+        .unwrap_or_else(|_| DEFAULT_PALETTE_HOTKEY.to_string())
+}
+
+/// Runtime parse of the Quick Palette hotkey: empty means disabled (`None`),
+/// any other value falls back to the default chord when invalid.
+pub fn parse_palette_hotkey(spec: &str) -> Option<Hotkey> {
+    let trimmed = spec.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(parse_hotkey(trimmed).unwrap_or_else(|_| default_palette_hotkey()))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -471,6 +500,48 @@ mod tests {
         assert_eq!(modifier_bits(true, false, true, false), MOD_CONTROL | MOD_SHIFT);
         assert_eq!(modifier_bits(false, true, false, true), MOD_ALT | MOD_WIN);
         assert_eq!(modifier_bits(false, false, false, false), 0);
+    }
+
+    #[test]
+    fn palette_hotkey_defaults_to_ctrl_alt_p_and_uses_a_separate_id() {
+        assert_ne!(HOTKEY_ID_PALETTE, HOTKEY_ID);
+        assert_eq!(HOTKEY_ID_PALETTE, 2);
+        assert_eq!(
+            parse_hotkey(DEFAULT_PALETTE_HOTKEY).unwrap(),
+            default_palette_hotkey()
+        );
+        assert_eq!(default_palette_hotkey().format(), "Ctrl+Alt+P");
+        assert_eq!(default_palette_hotkey().modifiers, MOD_CONTROL | MOD_ALT);
+        assert_eq!(default_palette_hotkey().vk, b'P' as u32);
+        assert_ne!(default_palette_hotkey(), default_hotkey());
+    }
+
+    #[test]
+    fn palette_hotkey_normalization_handles_disabled_valid_and_invalid() {
+        assert_eq!(normalize_palette_hotkey(""), "");
+        assert_eq!(normalize_palette_hotkey("   "), "");
+        assert_eq!(normalize_palette_hotkey(" ctrl + alt + p "), "Ctrl+Alt+P");
+        assert_eq!(normalize_palette_hotkey("Ctrl+Shift+9"), "Ctrl+Shift+9");
+        assert_eq!(normalize_palette_hotkey("Alt+F9"), "Alt+F9");
+        assert_eq!(normalize_palette_hotkey("not-a-hotkey"), DEFAULT_PALETTE_HOTKEY);
+        assert_eq!(normalize_palette_hotkey("Ctrl+Alt"), DEFAULT_PALETTE_HOTKEY);
+        assert_eq!(normalize_palette_hotkey("Ctrl+Alt+C+B"), DEFAULT_PALETTE_HOTKEY);
+
+        assert_eq!(parse_palette_hotkey(""), None);
+        assert_eq!(parse_palette_hotkey("   "), None);
+        assert_eq!(
+            parse_palette_hotkey("ctrl+alt+p"),
+            Some(default_palette_hotkey())
+        );
+        assert_eq!(
+            parse_palette_hotkey("Ctrl+Shift+H"),
+            Some(Hotkey::new(MOD_CONTROL | MOD_SHIFT, b'H' as u32))
+        );
+        assert_eq!(
+            parse_palette_hotkey("garbage"),
+            Some(default_palette_hotkey()),
+            "invalid runtime values fall back to the default"
+        );
     }
 
     #[test]

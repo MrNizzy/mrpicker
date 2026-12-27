@@ -601,6 +601,47 @@ impl DockState {
     }
 }
 
+/// Pure action for the docking dwell timer, shared by the overlay bar and the
+/// quick palette panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DockTimerAction {
+    /// Timer already armed (or nothing to do).
+    Leave,
+    /// Arm the docking dwell timer for the given milliseconds.
+    Arm(u32),
+    /// Kill any armed timer and clear its flag.
+    Disarm,
+}
+
+/// Decides what to do with the docking dwell timer after a pointer or timer
+/// event: arm it when a side change is pending and no timer is armed, disarm it
+/// when no side change is pending, otherwise leave it alone.
+pub fn dock_timer_action(armed: bool, pending_remaining_ms: Option<u32>) -> DockTimerAction {
+    match pending_remaining_ms {
+        Some(remaining) => {
+            if armed {
+                DockTimerAction::Leave
+            } else {
+                DockTimerAction::Arm(remaining.max(1))
+            }
+        }
+        None => {
+            if armed {
+                DockTimerAction::Disarm
+            } else {
+                DockTimerAction::Leave
+            }
+        }
+    }
+}
+
+/// When the docking timer fires, the WM_TIMER handler must always kill it:
+/// `SetTimer` timers are periodic, so clearing only the active flag would leave
+/// a periodic timer firing until shutdown.
+pub fn dock_timer_on_fire() -> DockTimerAction {
+    DockTimerAction::Disarm
+}
+
 fn bar_surface_y(work_area: Rect, side: DockSide) -> i32 {
     let surface_h = BAR_CARD_H + BAR_SHADOW_MARGIN * 2;
     let card_top = match side {
@@ -748,10 +789,16 @@ pub fn digit_swatch_index(vk: u32) -> Option<usize> {
     }
 }
 
+/// Colour of the swatch at `index` in the view, if it exists. Shared by the
+/// overlay digit copy path and the quick palette panel.
+pub fn palette_swatch_color(view: &ActivePaletteView, index: usize) -> Option<Rgb> {
+    view.colors.get(index).copied()
+}
+
 /// Swatch colour targeted by a digit key, if that index exists in the view.
 pub fn digit_swatch_color(view: &ActivePaletteView, vk: u32) -> Option<Rgb> {
     let index = digit_swatch_index(vk)?;
-    view.colors.get(index).copied()
+    palette_swatch_color(view, index)
 }
 
 /// Hover/pressed state of the palette-bar swatches. Hover is cleared when the
@@ -1105,7 +1152,7 @@ pub fn blend_premultiplied_bgra(destination: &mut [u8], color: Rgb, coverage: f3
     destination[3] = (out_alpha * 255.0).round().clamp(0.0, 255.0) as u8;
 }
 
-fn draw_rounded_rect_bgra(
+pub(crate) fn draw_rounded_rect_bgra(
     pixels: &mut [u8],
     stride: usize,
     rect: Rect,
@@ -1145,7 +1192,7 @@ fn draw_rounded_rect_bgra(
     }
 }
 
-fn draw_rounded_frame_bgra(
+pub(crate) fn draw_rounded_frame_bgra(
     pixels: &mut [u8],
     stride: usize,
     rect: Rect,
@@ -1194,7 +1241,7 @@ fn draw_rounded_frame_bgra(
     }
 }
 
-fn draw_card_chrome(
+pub(crate) fn draw_card_chrome(
     pixels: &mut [u8],
     stride: usize,
     card: Rect,
@@ -1540,7 +1587,7 @@ const WM_APP_OVERLAY_DIGIT: u32 = windows::Win32::UI::WindowsAndMessaging::WM_AP
 pub use platform::pick_once;
 
 #[cfg(windows)]
-mod platform {
+pub(crate) mod platform {
     use super::*;
     use crate::capture::Frame;
     use crate::color::Rgb;
@@ -1585,7 +1632,7 @@ mod platform {
         )
     }
 
-    fn create_ui_font(height: i32, weight: i32) -> HFONT {
+    pub(crate) fn create_ui_font(height: i32, weight: i32) -> HFONT {
         unsafe {
             CreateFontW(
                 height,
@@ -1606,7 +1653,7 @@ mod platform {
         }
     }
 
-    fn draw_text(
+    pub(crate) fn draw_text(
         hdc: HDC,
         font: HFONT,
         text: &str,
@@ -1682,7 +1729,7 @@ mod platform {
         }
     }
 
-    struct LayeredSurface {
+    pub(crate) struct LayeredSurface {
         hdc: HDC,
         bitmap: windows::Win32::Graphics::Gdi::HBITMAP,
         old: HGDIOBJ,
@@ -1693,7 +1740,7 @@ mod platform {
     }
 
     impl LayeredSurface {
-        fn create(width: i32, height: i32) -> Result<Self, OverlayError> {
+        pub(crate) fn create(width: i32, height: i32) -> Result<Self, OverlayError> {
             if width <= 0 || height <= 0 {
                 return Err(OverlayError::InvalidBounds);
             }
@@ -1759,11 +1806,15 @@ mod platform {
             })
         }
 
-        fn pixels(&mut self) -> &mut [u8] {
+        pub(crate) fn pixels(&mut self) -> &mut [u8] {
             unsafe { std::slice::from_raw_parts_mut(self.bits, self.len) }
         }
 
-        fn present(
+        pub(crate) fn hdc(&self) -> HDC {
+            self.hdc
+        }
+
+        pub(crate) fn present(
             &self,
             hwnd: HWND,
             position: (i32, i32),
@@ -2347,12 +2398,12 @@ mod platform {
         }
 
         fn stop_dock_timer(&mut self) {
-            if self.dock_timer_active {
+            if !self.dim_hwnd.0.is_null() {
                 unsafe {
                     let _ = KillTimer(self.dim_hwnd, DOCK_TIMER_ID);
                 }
-                self.dock_timer_active = false;
             }
+            self.dock_timer_active = false;
         }
 
         fn now_ms(&self) -> u64 {
@@ -2363,15 +2414,12 @@ mod platform {
         }
 
         /// Total valid colour count of the active palette, or `None` when the
-        /// bar is omitted (no palette or no colours).
+        /// bar is omitted (no palette or no colours). Derived from
+        /// `active_palette_view` so presence and count share one rule.
         fn active_bar_total(&self) -> Option<usize> {
-            let palette = self.palettes.active_palette()?;
-            let total = palette
-                .colors
-                .iter()
-                .filter(|hex| crate::color::parse_hex(hex).is_some())
-                .count();
-            (total > 0).then_some(total)
+            active_palette_view(&self.palettes)
+                .filter(ActivePaletteView::has_strip)
+                .map(|view| view.total_colors)
         }
 
         fn update_work_for_point(&mut self, point: (i32, i32)) {
@@ -2401,15 +2449,19 @@ mod platform {
                 self.flip_dock();
                 return;
             }
-            if let Some(remaining) = self.dock.pending_remaining_ms(now) {
-                if !self.dock_timer_active {
-                    let timer = unsafe {
-                        SetTimer(self.dim_hwnd, DOCK_TIMER_ID, remaining.max(1), None)
-                    };
+            match dock_timer_action(
+                self.dock_timer_active,
+                self.dock.pending_remaining_ms(now),
+            ) {
+                DockTimerAction::Arm(ms) => {
+                    if self.dim_hwnd.0.is_null() {
+                        return;
+                    }
+                    let timer = unsafe { SetTimer(self.dim_hwnd, DOCK_TIMER_ID, ms, None) };
                     self.dock_timer_active = timer != 0;
                 }
-            } else {
-                self.stop_dock_timer();
+                DockTimerAction::Disarm => self.stop_dock_timer(),
+                DockTimerAction::Leave => {}
             }
         }
 
@@ -2669,7 +2721,7 @@ mod platform {
                 return;
             }
             let Some(color) = active_palette_view(&self.palettes)
-                .and_then(|view| view.colors.get(index).copied())
+                .and_then(|view| palette_swatch_color(&view, index))
             else {
                 return;
             };
@@ -2868,7 +2920,10 @@ mod platform {
                     return LRESULT(0);
                 }
                 WM_TIMER if wparam.0 == DOCK_TIMER_ID => {
-                    runtime.dock_timer_active = false;
+                    // Always kill the periodic timer before clearing its flag.
+                    if dock_timer_on_fire() == DockTimerAction::Disarm {
+                        runtime.stop_dock_timer();
+                    }
                     let point = runtime.pending_cursor;
                     runtime.evaluate_dock(point);
                     return LRESULT(0);
@@ -3021,13 +3076,13 @@ mod platform {
         }
     }
 
-    fn cursor_position() -> Result<(i32, i32), OverlayError> {
+    pub(crate) fn cursor_position() -> Result<(i32, i32), OverlayError> {
         let mut point = POINT::default();
         unsafe { GetCursorPos(&mut point) }.map_err(|error| stage("cursor", error.code().0 as u32))?;
         Ok((point.x, point.y))
     }
 
-    fn overlay_ex_style() -> WINDOW_EX_STYLE {
+    pub(crate) fn overlay_ex_style() -> WINDOW_EX_STYLE {
         WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
     }
 
@@ -3061,7 +3116,7 @@ mod platform {
     /// Work area (`rcWork`, excluding the taskbar) in physical pixels of the
     /// monitor under `point`; falls back to the full virtual desktop when
     /// monitor detection fails.
-    fn work_area_for_point(point: (i32, i32), fallback: Rect) -> Rect {
+    pub(crate) fn work_area_for_point(point: (i32, i32), fallback: Rect) -> Rect {
         use windows::Win32::Graphics::Gdi::{
             GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
         };
@@ -4552,6 +4607,49 @@ mod tests {
         assert_eq!(digit_swatch_color(&view, 0x35), Some(Rgb::new(4, 4, 4)));
         assert_eq!(digit_swatch_color(&view, 0x36), None);
         assert_eq!(digit_swatch_color(&view, 0x30), None);
+    }
+
+    #[test]
+    fn dock_timer_action_arms_disarms_and_always_kills_on_fire() {
+        assert_eq!(dock_timer_action(false, None), DockTimerAction::Leave);
+        assert_eq!(dock_timer_action(true, None), DockTimerAction::Disarm);
+        assert_eq!(
+            dock_timer_action(false, Some(120)),
+            DockTimerAction::Arm(120)
+        );
+        assert_eq!(
+            dock_timer_action(false, Some(0)),
+            DockTimerAction::Arm(1),
+            "arm delay is never zero"
+        );
+        assert_eq!(
+            dock_timer_action(true, Some(120)),
+            DockTimerAction::Leave,
+            "an armed timer is not re-armed on every mouse move"
+        );
+        assert_eq!(
+            dock_timer_on_fire(),
+            DockTimerAction::Disarm,
+            "firing the repeating dock timer always kills it"
+        );
+    }
+
+    #[test]
+    fn palette_swatch_color_shared_helper_bounds_checks() {
+        use crate::palettes::PaletteStore;
+        let mut store = PaletteStore::defaults();
+        store.set_active("p2").unwrap();
+        let view = active_palette_view(&store).unwrap();
+        assert_eq!(
+            palette_swatch_color(&view, 0),
+            Some(Rgb::new(0xf4, 0x43, 0x36))
+        );
+        assert_eq!(palette_swatch_color(&view, 11), Some(Rgb::new(0xff, 0x57, 0x22)));
+        assert_eq!(palette_swatch_color(&view, 12), None);
+        assert_eq!(
+            palette_swatch_color(&view, 0),
+            digit_swatch_color(&view, 0x31)
+        );
     }
 
     #[test]

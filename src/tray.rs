@@ -13,14 +13,24 @@ pub const MENU_PICK: u32 = 1;
 pub const MENU_HISTORY: u32 = 4;
 pub const MENU_SETTINGS: u32 = 2;
 pub const MENU_QUIT: u32 = 3;
+pub const MENU_QUICK_PALETTE: u32 = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayCommand {
     Pick,
     History,
     Settings,
+    QuickPalette,
     Quit,
 }
+
+/// Tray menu entries in display order before the separator and Quit.
+pub const TRAY_MENU_ITEMS: [(u32, &str); 4] = [
+    (MENU_PICK, crate::i18n::TRAY_PICK),
+    (MENU_HISTORY, crate::i18n::HISTORY_SECTION),
+    (MENU_SETTINGS, crate::i18n::TRAY_SETTINGS),
+    (MENU_QUICK_PALETTE, crate::i18n::TRAY_QUICK_PALETTE),
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayClick {
@@ -33,6 +43,7 @@ pub fn tray_command_from_id(id: u32) -> Option<TrayCommand> {
         MENU_PICK => Some(TrayCommand::Pick),
         MENU_HISTORY => Some(TrayCommand::History),
         MENU_SETTINGS => Some(TrayCommand::Settings),
+        MENU_QUICK_PALETTE => Some(TrayCommand::QuickPalette),
         MENU_QUIT => Some(TrayCommand::Quit),
         _ => None,
     }
@@ -66,8 +77,8 @@ pub use platform::{TrayIcon, show_tray_menu};
 #[cfg(windows)]
 mod platform {
     use super::{
-        MENU_HISTORY, MENU_PICK, MENU_QUIT, MENU_SETTINGS, TRAY_CALLBACK_MESSAGE, TRAY_ICON_ID,
-        TRAY_TOOLTIP, TrayCommand, TrayError, tray_command_from_id,
+        MENU_QUIT, TRAY_CALLBACK_MESSAGE, TRAY_ICON_ID, TRAY_MENU_ITEMS, TRAY_TOOLTIP,
+        TrayCommand, TrayError, tray_command_from_id,
     };
     use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, POINT, WPARAM};
     use windows::Win32::UI::Shell::{
@@ -176,43 +187,27 @@ mod platform {
 
     pub fn show_tray_menu(hwnd: HWND, lang: crate::i18n::Lang) -> Option<TrayCommand> {
         let menu = unsafe { CreatePopupMenu() }.ok()?;
-        let pick_label = wide(crate::i18n::tr(lang, crate::i18n::TRAY_PICK));
-        let history_label = wide(crate::i18n::tr(lang, crate::i18n::HISTORY_SECTION));
-        let settings_label = wide(crate::i18n::tr(lang, crate::i18n::TRAY_SETTINGS));
+        let labels: Vec<Vec<u16>> = TRAY_MENU_ITEMS
+            .iter()
+            .map(|(_, key)| wide(crate::i18n::tr(lang, key)))
+            .collect();
         let quit_label = wide(crate::i18n::tr(lang, crate::i18n::TRAY_QUIT));
-        let build = unsafe {
-            AppendMenuW(
-                menu,
-                MF_STRING,
-                MENU_PICK as usize,
-                PCWSTR(pick_label.as_ptr()),
-            )
-            .and_then(|()| {
-                AppendMenuW(
-                    menu,
-                    MF_STRING,
-                    MENU_HISTORY as usize,
-                    PCWSTR(history_label.as_ptr()),
-                )
-            })
-            .and_then(|()| {
-                AppendMenuW(
-                    menu,
-                    MF_STRING,
-                    MENU_SETTINGS as usize,
-                    PCWSTR(settings_label.as_ptr()),
-                )
-            })
-            .and_then(|()| AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null()))
-            .and_then(|()| {
+        let mut build = Ok(());
+        for ((id, _), label) in TRAY_MENU_ITEMS.iter().zip(labels.iter()) {
+            build = build.and_then(|()| unsafe {
+                AppendMenuW(menu, MF_STRING, *id as usize, PCWSTR(label.as_ptr()))
+            });
+        }
+        let build = build
+            .and_then(|()| unsafe { AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null()) })
+            .and_then(|()| unsafe {
                 AppendMenuW(
                     menu,
                     MF_STRING,
                     MENU_QUIT as usize,
                     PCWSTR(quit_label.as_ptr()),
                 )
-            })
-        };
+            });
         if build.is_err() {
             unsafe {
                 let _ = DestroyMenu(menu);
@@ -260,9 +255,40 @@ mod tests {
             tray_command_from_id(MENU_SETTINGS),
             Some(TrayCommand::Settings)
         );
+        assert_eq!(
+            tray_command_from_id(MENU_QUICK_PALETTE),
+            Some(TrayCommand::QuickPalette)
+        );
         assert_eq!(tray_command_from_id(MENU_QUIT), Some(TrayCommand::Quit));
         assert_eq!(tray_command_from_id(0), None);
         assert_eq!(tray_command_from_id(99), None);
+    }
+
+    #[test]
+    fn tray_menu_places_quick_palette_before_quit_with_localized_labels() {
+        use crate::i18n::{Lang, TRAY_QUICK_PALETTE, tr};
+        assert_eq!(
+            TRAY_MENU_ITEMS.map(|(id, _)| id),
+            [MENU_PICK, MENU_HISTORY, MENU_SETTINGS, MENU_QUICK_PALETTE]
+        );
+        assert_eq!(
+            TRAY_MENU_ITEMS[3].1,
+            TRAY_QUICK_PALETTE,
+            "Quick palette is the last item before Quit"
+        );
+        assert_eq!(tr(Lang::En, TRAY_QUICK_PALETTE), "Quick palette");
+        assert_eq!(tr(Lang::Es, TRAY_QUICK_PALETTE), "Paleta rápida");
+        assert!(
+            TRAY_MENU_ITEMS
+                .iter()
+                .all(|(id, _)| *id != MENU_QUIT),
+            "Quit stays after the separator"
+        );
+        let mut ids: Vec<u32> = TRAY_MENU_ITEMS.iter().map(|(id, _)| *id).collect();
+        ids.push(MENU_QUIT);
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), 5, "every menu command uses a unique id");
     }
 
     #[test]

@@ -23,6 +23,7 @@ mod look;
 mod overlay;
 mod palettes;
 mod paths;
+mod quick_palette;
 mod raster;
 mod settings_window;
 mod tray;
@@ -274,7 +275,7 @@ fn run_resident(
     lang: i18n::Lang,
     show_settings: bool,
 ) -> i32 {
-    use crate::host::{HostState, WM_APP_DO_PICK};
+    use crate::host::{HostState, WM_APP_DO_PICK, WM_APP_DO_QUICK_PALETTE};
     use crate::hotkey::{HOTKEY_ID, HotkeyRegistration, parse_hotkey_or_default};
     use crate::overlay::PickOutcome;
     use crate::tray::TrayIcon;
@@ -318,6 +319,11 @@ fn run_resident(
             }
         }
     }
+    // Best effort second hotkey for the Quick Palette panel; a conflict only
+    // notifies through the tray and never breaks the pick hotkey.
+    if let Err(error) = host::register_palette_hotkey(hwnd, &mut state) {
+        eprintln!("mrpicker: quick palette hotkey unavailable: {error}");
+    }
 
     if show_settings {
         settings_window::show(hwnd, &mut state);
@@ -345,6 +351,19 @@ fn run_resident(
             settings_window::refresh_history_if_open(&mut state);
             continue;
         }
+        if message.message == WM_APP_DO_QUICK_PALETTE {
+            // The quick panel runs a nested loop on this thread and mutates
+            // the resident HostState (history, target palette) directly.
+            match quick_palette::open(&mut *state as *mut HostState) {
+                Ok(()) => {}
+                Err(error) => eprintln!("mrpicker: quick palette failed: {error}"),
+            }
+            settings_window::refresh_history_if_open(&mut state);
+            if host::take_deferred_pick() {
+                host::post_pick(hwnd);
+            }
+            continue;
+        }
         unsafe {
             let _ = TranslateMessage(&message);
             let _ = DispatchMessageW(&message);
@@ -354,6 +373,7 @@ fn run_resident(
     settings_window::destroy(&mut state);
     state.tray = None;
     state.hotkey = None;
+    state.palette_hotkey = None;
     host::destroy_host_window(hwnd);
     0
 }
