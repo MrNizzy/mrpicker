@@ -5,6 +5,7 @@ use crate::color::Rgb;
 use crate::format::{ColorFormat, format_samples};
 use crate::history::HISTORY_LIMIT;
 use crate::i18n::{self, Lang, LanguageChoice};
+use crate::look::SettingsPalette;
 use crate::palettes::{MAX_COLORS, MAX_NAME_LEN, MAX_PALETTES, PaletteError, PaletteStore};
 
 pub const CLIENT_W: i32 = 560;
@@ -20,6 +21,23 @@ pub const FOCUS_LANG_ENGLISH: usize = 6;
 pub const FOCUS_LANG_SPANISH: usize = 7;
 pub const FOCUS_CLEAR_HISTORY: usize = 8;
 pub const CONTROL_COUNT: usize = 9;
+pub const FOCUS_TAB_GENERAL: usize = 9;
+pub const FOCUS_TAB_PALETTES: usize = 10;
+pub const FOCUS_HISTORY_GRID: usize = 11;
+pub const GENERAL_FOCUS_ORDER: [usize; 12] = [
+    FOCUS_TAB_GENERAL,
+    FOCUS_TAB_PALETTES,
+    FOCUS_RECORDER,
+    FOCUS_FORMAT_HEX,
+    FOCUS_FORMAT_RGB,
+    FOCUS_FORMAT_HSL,
+    FOCUS_AUTOSTART,
+    FOCUS_LANG_SYSTEM,
+    FOCUS_LANG_ENGLISH,
+    FOCUS_LANG_SPANISH,
+    FOCUS_HISTORY_GRID,
+    FOCUS_CLEAR_HISTORY,
+];
 
 pub const HISTORY_COLUMNS: usize = 5;
 pub const HISTORY_ROWS: usize = 4;
@@ -148,11 +166,11 @@ pub fn behaviour_title_rect() -> UiRect {
 }
 
 pub fn toggle_rect() -> UiRect {
-    UiRect::new(44, 388, 38, 22)
+    UiRect::new(44, 387, 38, 24)
 }
 
 pub fn autostart_label_rect() -> UiRect {
-    UiRect::new(90, 388, 168, 22)
+    UiRect::new(90, 387, 168, 24)
 }
 
 pub fn autostart_hit_rect() -> UiRect {
@@ -180,17 +198,21 @@ pub fn history_title_rect() -> UiRect {
 }
 
 pub fn clear_history_rect() -> UiRect {
-    UiRect::new(440, 446, 76, 26)
+    UiRect::new(364, 446, 152, 26)
+}
+
+pub fn history_helper_rect() -> UiRect {
+    UiRect::new(44, 464, 316, 16)
 }
 
 pub fn history_grid_rect() -> UiRect {
-    UiRect::new(44, 476, 472, 119)
+    UiRect::new(44, 488, 472, 110)
 }
 
 pub fn history_tile_rect(index: usize) -> UiRect {
     let column = (index % HISTORY_COLUMNS) as i32;
     let row = (index / HISTORY_COLUMNS) as i32;
-    UiRect::new(44 + column * 96, 476 + row * 31, 88, 26)
+    UiRect::new(44 + column * 96, 488 + row * 28, 88, 26)
 }
 
 pub fn history_tile_swatch_rect(index: usize) -> UiRect {
@@ -224,43 +246,47 @@ pub fn palettes_card_rect() -> UiRect {
 }
 
 pub fn palettes_title_rect() -> UiRect {
-    UiRect::new(44, 94, 240, 16)
+    UiRect::new(44, 90, 240, 16)
 }
 
 pub fn palette_new_rect() -> UiRect {
-    UiRect::new(44, 116, 76, 28)
+    UiRect::new(44, 110, 76, 28)
 }
 
 pub fn palette_rename_rect() -> UiRect {
-    UiRect::new(126, 116, 88, 28)
+    UiRect::new(126, 110, 88, 28)
 }
 
 pub fn palette_delete_rect() -> UiRect {
-    UiRect::new(220, 116, 78, 28)
+    UiRect::new(220, 110, 150, 28)
 }
 
 pub fn palette_set_active_rect() -> UiRect {
-    UiRect::new(390, 116, 126, 28)
+    UiRect::new(390, 110, 126, 28)
 }
 
 pub fn palette_name_field_rect() -> UiRect {
-    UiRect::new(44, 150, 336, 30)
+    UiRect::new(44, 142, 336, 30)
 }
 
 pub fn palette_name_save_rect() -> UiRect {
-    UiRect::new(388, 150, 62, 30)
+    UiRect::new(388, 142, 62, 30)
 }
 
 pub fn palette_name_cancel_rect() -> UiRect {
-    UiRect::new(458, 150, 58, 30)
+    UiRect::new(458, 142, 58, 30)
 }
 
 pub fn palette_info_rect() -> UiRect {
-    UiRect::new(44, 150, 472, 30)
+    UiRect::new(44, 142, 472, 30)
+}
+
+pub fn palettes_active_hint_rect() -> UiRect {
+    UiRect::new(44, 174, 472, 16)
 }
 
 pub fn palette_list_rect() -> UiRect {
-    UiRect::new(44, 188, 472, 146)
+    UiRect::new(44, 194, 472, 140)
 }
 
 pub fn palette_empty_rect() -> UiRect {
@@ -270,22 +296,27 @@ pub fn palette_empty_rect() -> UiRect {
 pub fn palette_chip_rect(index: usize) -> UiRect {
     let column = (index % PALETTE_COLUMNS) as i32;
     let row = (index / PALETTE_COLUMNS) as i32;
-    UiRect::new(44 + column * 120, 188 + row * 30, 112, 26)
+    UiRect::new(44 + column * 119, 194 + row * 28, 115, 26)
 }
 
 pub fn palette_chip_label_rect(index: usize) -> UiRect {
     let chip = palette_chip_rect(index);
-    UiRect::new(chip.left + 8, chip.top, 60, chip.height)
+    UiRect::new(chip.left + 6, chip.top, 61, chip.height)
 }
 
 pub fn palette_chip_count_rect(index: usize) -> UiRect {
     let chip = palette_chip_rect(index);
-    UiRect::new(chip.left + 70, chip.top, 20, chip.height)
+    UiRect::new(chip.left + 93, chip.top, 16, chip.height)
 }
 
 pub fn palette_chip_dot_rect(index: usize) -> UiRect {
     let chip = palette_chip_rect(index);
-    UiRect::new(chip.left + 96, chip.top + 9, 8, 8)
+    UiRect::new(chip.left + 110, chip.top + 11, 4, 4)
+}
+
+pub fn palette_chip_active_rect(index: usize) -> UiRect {
+    let chip = palette_chip_rect(index);
+    UiRect::new(chip.left + 71, chip.top + 6, 38, 14)
 }
 
 pub fn color_card_rect() -> UiRect {
@@ -341,7 +372,7 @@ pub fn color_move_right_rect() -> UiRect {
 }
 
 pub fn palette_hint_rect() -> UiRect {
-    UiRect::new(44, 568, 472, 18)
+    UiRect::new(44, 560, 472, 34)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -1137,7 +1168,7 @@ pub fn hit_test(x: i32, y: i32, history_len: usize) -> HitTarget {
             return HitTarget::Control(FOCUS_LANG_SYSTEM + index);
         }
     }
-    if clear_history_rect().contains(x, y) {
+    if history_len > 0 && clear_history_rect().contains(x, y) {
         return HitTarget::Control(FOCUS_CLEAR_HISTORY);
     }
     let visible = history_len.min(HISTORY_LIMIT);
@@ -1214,6 +1245,249 @@ pub fn arrow_action(current: usize, arrow: Arrow) -> NavAction {
     NavAction::MoveFocus(tab_focus(current, backwards))
 }
 
+/// General-tab keyboard focus helpers. The legacy `tab_focus` / `arrow_action`
+/// helpers remain for the original nine-control ring; the window uses these
+/// richer helpers so tabs, history tiles and disabled Clear are covered.
+pub fn general_focus_enabled(focus: usize, history_len: usize) -> bool {
+    match focus {
+        FOCUS_TAB_GENERAL | FOCUS_TAB_PALETTES => true,
+        FOCUS_RECORDER
+        | FOCUS_FORMAT_HEX
+        | FOCUS_FORMAT_RGB
+        | FOCUS_FORMAT_HSL
+        | FOCUS_AUTOSTART
+        | FOCUS_LANG_SYSTEM
+        | FOCUS_LANG_ENGLISH
+        | FOCUS_LANG_SPANISH => true,
+        FOCUS_HISTORY_GRID => history_len > 0,
+        FOCUS_CLEAR_HISTORY => history_len > 0,
+        _ => false,
+    }
+}
+
+pub fn sync_general_focus(current: usize, history_len: usize) -> usize {
+    if general_focus_enabled(current, history_len) {
+        current
+    } else {
+        next_general_focus(current, false, history_len)
+    }
+}
+
+pub fn next_general_focus(current: usize, reverse: bool, history_len: usize) -> usize {
+    let Some(current_index) = GENERAL_FOCUS_ORDER.iter().position(|f| *f == current) else {
+        return if general_focus_enabled(FOCUS_TAB_GENERAL, history_len) {
+            FOCUS_TAB_GENERAL
+        } else {
+            FOCUS_RECORDER
+        };
+    };
+    let len = GENERAL_FOCUS_ORDER.len();
+    let step = if reverse { len - 1 } else { 1 };
+    let mut index = current_index;
+    for _ in 0..len {
+        index = (index + step) % len;
+        let candidate = GENERAL_FOCUS_ORDER[index];
+        if general_focus_enabled(candidate, history_len) {
+            return candidate;
+        }
+    }
+    current
+}
+
+pub fn history_arrow(current: Option<usize>, arrow: Arrow, len: usize) -> Option<usize> {
+    if len == 0 {
+        return None;
+    }
+    let current = current.filter(|index| *index < len);
+    match current {
+        None => Some(match arrow {
+            Arrow::Left | Arrow::Up => len - 1,
+            Arrow::Right | Arrow::Down => 0,
+        }),
+        Some(index) => Some(match arrow {
+            Arrow::Left => index.saturating_sub(1),
+            Arrow::Right => (index + 1).min(len - 1),
+            Arrow::Up => index.saturating_sub(HISTORY_COLUMNS),
+            Arrow::Down => (index + HISTORY_COLUMNS).min(len - 1),
+        }),
+    }
+}
+
+pub fn sync_history_selection(current: Option<usize>, len: usize) -> Option<usize> {
+    if len == 0 {
+        None
+    } else {
+        Some(current.unwrap_or(0).min(len - 1))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GeneralNav {
+    MoveFocus(usize),
+    ChooseFormat { focus: usize, format: ColorFormat },
+    ChooseLanguage { focus: usize, choice: LanguageChoice },
+    MoveHistory(Option<usize>),
+}
+
+pub fn general_arrow_action(
+    current: usize,
+    history_selected: Option<usize>,
+    arrow: Arrow,
+    history_len: usize,
+) -> GeneralNav {
+    if current == FOCUS_HISTORY_GRID {
+        return GeneralNav::MoveHistory(history_arrow(history_selected, arrow, history_len));
+    }
+    match arrow_action(current, arrow) {
+        NavAction::ChooseFormat { focus, format } => {
+            GeneralNav::ChooseFormat { focus, format }
+        }
+        NavAction::ChooseLanguage { focus, choice } => {
+            GeneralNav::ChooseLanguage { focus, choice }
+        }
+        NavAction::MoveFocus(_) => {
+            let backwards = matches!(arrow, Arrow::Left | Arrow::Up);
+            GeneralNav::MoveFocus(next_general_focus(current, backwards, history_len))
+        }
+    }
+}
+
+/// Two-pixel accent outline used for every focused control.
+pub fn focus_ring_style(palette: &SettingsPalette) -> (Rgb, i32) {
+    (palette.accent, 2)
+}
+
+/// Inner focus border keeps the ring visible on accent-filled controls.
+pub fn focus_ring_inner(palette: &SettingsPalette, on_accent_fill: bool) -> Rgb {
+    if on_accent_fill {
+        palette.accent_text
+    } else {
+        palette.accent
+    }
+}
+
+/// Shared border rule: focused controls always get the 2px ring; selected or
+/// hovered controls get a 1px accent edge; disabled controls stay subtle.
+pub fn control_border(
+    focused: bool,
+    hovered: bool,
+    selected: bool,
+    enabled: bool,
+    palette: &SettingsPalette,
+) -> (Rgb, i32) {
+    if !enabled {
+        (palette.disabled_border, 1)
+    } else if focused {
+        focus_ring_style(palette)
+    } else if selected || hovered {
+        (palette.accent, 1)
+    } else {
+        (palette.border, 1)
+    }
+}
+
+pub const CONFIRM_DISARM_MS: u64 = 4000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DestructiveKind {
+    #[default]
+    None,
+    ClearHistory,
+    DeletePalette,
+}
+
+/// Two-step armed confirmation for destructive actions. A first click arms
+/// the control, a second click within `CONFIRM_DISARM_MS` executes it, and
+/// expiry, cancellation or any other click disarms without deleting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct DestructiveConfirm {
+    armed: DestructiveKind,
+    armed_at_ms: u64,
+}
+
+impl DestructiveConfirm {
+    pub fn armed(&self) -> DestructiveKind {
+        self.armed
+    }
+
+    pub fn is_armed(&self, kind: DestructiveKind) -> bool {
+        self.armed == kind
+    }
+
+    pub fn arm(&mut self, kind: DestructiveKind, now_ms: u64) {
+        self.armed = kind;
+        self.armed_at_ms = now_ms;
+    }
+
+    pub fn disarm(&mut self) {
+        self.armed = DestructiveKind::None;
+        self.armed_at_ms = 0;
+    }
+
+    pub fn expired(&self, now_ms: u64) -> bool {
+        self.armed != DestructiveKind::None
+            && now_ms.saturating_sub(self.armed_at_ms) >= CONFIRM_DISARM_MS
+    }
+
+    /// Expires the armed state if the timeout elapsed. Returns true when the
+    /// visual state changed.
+    pub fn tick(&mut self, now_ms: u64) -> bool {
+        if self.expired(now_ms) {
+            self.disarm();
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Handles a click on a destructive control. Returns true only when this
+    /// click confirms an already-armed action within the timeout.
+    pub fn click(&mut self, kind: DestructiveKind, now_ms: u64) -> bool {
+        if self.armed == kind && !self.expired(now_ms) {
+            self.disarm();
+            return true;
+        }
+        if self.armed != DestructiveKind::None && self.armed != kind {
+            self.disarm();
+            return false;
+        }
+        if self.expired(now_ms) {
+            self.disarm();
+            return false;
+        }
+        self.arm(kind, now_ms);
+        false
+    }
+}
+
+pub fn clear_label(armed: bool, lang: Lang) -> String {
+    if armed {
+        i18n::tr(lang, i18n::HISTORY_CLEAR_CONFIRM).to_string()
+    } else {
+        i18n::tr(lang, i18n::HISTORY_CLEAR).to_string()
+    }
+}
+
+pub fn delete_label(armed: bool, lang: Lang) -> String {
+    if armed {
+        i18n::tr(lang, i18n::PALETTES_DELETE_CONFIRM).to_string()
+    } else {
+        i18n::tr(lang, i18n::PALETTES_DELETE).to_string()
+    }
+}
+
+pub fn history_empty_text(lang: Lang, hotkey: &str) -> String {
+    i18n::tr_fmt(lang, i18n::HISTORY_EMPTY_ACTION_FORMAT, hotkey)
+}
+
+pub fn palette_colors_title(lang: Lang, name: &str, active: bool) -> String {
+    if active {
+        i18n::tr_fmt(lang, i18n::PALETTES_COLORS_TITLE_ACTIVE_FORMAT, name)
+    } else {
+        i18n::tr_fmt(lang, i18n::PALETTES_COLORS_TITLE_FORMAT, name)
+    }
+}
+
 pub fn recorder_label(recording: bool, lang: Lang, chord: &str) -> String {
     if recording {
         i18n::tr(lang, i18n::HOTKEY_RECORDING).to_string()
@@ -1260,9 +1534,9 @@ mod platform {
     use crate::raster::Canvas;
     use crate::i18n::{
         ABOUT_DESCRIPTION, ABOUT_VERSION_FORMAT, AUTOSTART_ERROR, AUTOSTART_LABEL,
-        BEHAVIOUR_SECTION, FORMAT_SECTION, HEADER_SUBTITLE_FORMAT, HISTORY_CLEAR, HISTORY_CLEARED,
-        HISTORY_COPIED_FORMAT, HISTORY_COPY_FAILED, HISTORY_EMPTY, HISTORY_SAVE_FAILED,
-        HISTORY_SECTION, HOTKEY_CANCELLED, HOTKEY_ERROR_CONFLICT, HOTKEY_ERROR_FAILED,
+        BEHAVIOUR_SECTION, FORMAT_SECTION, HEADER_SUBTITLE_FORMAT, HISTORY_CLEARED,
+        HISTORY_COPIED_FORMAT, HISTORY_COPY_FAILED, HISTORY_SAVE_FAILED, HISTORY_SECTION,
+        HOTKEY_CANCELLED, HOTKEY_ERROR_CONFLICT, HOTKEY_ERROR_FAILED,
         HOTKEY_ERROR_MISSING_MODIFIER, HOTKEY_ERROR_MODIFIER_ONLY, HOTKEY_ERROR_RESTORE,
         HOTKEY_ERROR_RESERVED_KEY, HOTKEY_ERROR_UNSUPPORTED_KEY, HOTKEY_HINT, HOTKEY_SECTION,
         LANGUAGE_ENGLISH, LANGUAGE_SECTION, LANGUAGE_SPANISH, LANGUAGE_SYSTEM, STATUS_SAVED,
@@ -1275,7 +1549,7 @@ mod platform {
     use windows::Win32::Graphics::Gdi::{
         BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CreateCompatibleDC, CreateDIBSection,
         CreateFontW, DIB_RGB_COLORS, DRAW_TEXT_FORMAT, DT_CENTER, DT_END_ELLIPSIS, DT_LEFT,
-        DT_RIGHT, DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW,
+        DT_RIGHT, DT_SINGLELINE, DT_VCENTER, DT_WORDBREAK, DeleteDC, DeleteObject, DrawTextW,
         GetTextExtentPoint32W, HDC, HFONT, HGDIOBJ, InvalidateRect, SRCCOPY, SelectObject,
         SetBkMode, SetPixelV, SetTextColor, TRANSPARENT,
     };
@@ -1287,12 +1561,12 @@ mod platform {
     use windows::Win32::UI::WindowsAndMessaging::{
         AdjustWindowRectEx, CREATESTRUCTW, CreateWindowExW, DI_NORMAL, DefWindowProcW,
         DestroyWindow, DrawIconEx, GetClientRect, GetWindowLongPtrW, GWLP_USERDATA, HICON,
-        ICON_BIG, ICON_SMALL, IDC_ARROW, LoadCursorW, SW_HIDE, SW_SHOWNORMAL, SendMessageW,
-        SetForegroundWindow, SetWindowLongPtrW, ShowWindow, WM_CHAR, WM_CLOSE, WM_COMMAND,
-        WM_CREATE, WM_DESTROY, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDOWN,
-        WM_LBUTTONUP, WM_MOUSEMOVE, WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETFOCUS, WM_SETICON,
-        WM_SYSCHAR, WM_SYSKEYDOWN, WM_SYSKEYUP, WNDCLASSEXW, WINDOW_EX_STYLE, WS_CAPTION,
-        WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU,
+        ICON_BIG, ICON_SMALL, IDC_ARROW, KillTimer, LoadCursorW, SW_HIDE, SW_SHOWNORMAL,
+        SendMessageW, SetForegroundWindow, SetTimer, SetWindowLongPtrW, ShowWindow, WM_CHAR,
+        WM_CLOSE, WM_COMMAND, WM_CREATE, WM_DESTROY, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP,
+        WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_NCCREATE, WM_NCDESTROY,
+        WM_PAINT, WM_SETFOCUS, WM_SETICON, WM_SYSCHAR, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER,
+        WNDCLASSEXW, WINDOW_EX_STYLE, WS_CAPTION, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU,
     };
     use windows::core::PCWSTR;
 
@@ -1310,6 +1584,7 @@ mod platform {
     const VK_RIGHT: u32 = 0x27;
     const VK_DOWN: u32 = 0x28;
     const WM_MOUSELEAVE: u32 = 0x02A3;
+    const DISARM_TIMER_ID: usize = 1;
 
     pub struct SettingsWindow {
         hwnd: HWND,
@@ -1365,6 +1640,9 @@ mod platform {
         tab: SettingsTab,
         palettes_ui: PalettesUi,
         focus: usize,
+        history_selected: Option<usize>,
+        destructive: DestructiveConfirm,
+        clock_origin: std::time::Instant,
         has_focus: bool,
         hover: HitTarget,
         pressed: HitTarget,
@@ -1407,6 +1685,9 @@ mod platform {
                 tab: SettingsTab::General,
                 palettes_ui,
                 focus: FOCUS_RECORDER,
+                history_selected: None,
+                destructive: DestructiveConfirm::default(),
+                clock_origin: std::time::Instant::now(),
                 has_focus: false,
                 hover: HitTarget::None,
                 pressed: HitTarget::None,
@@ -1430,6 +1711,13 @@ mod platform {
                 }
             }
         }
+
+        fn now_ms(&self) -> u64 {
+            self.clock_origin
+                .elapsed()
+                .as_millis()
+                .min(u64::MAX as u128) as u64
+        }
     }
 
     struct Fonts {
@@ -1440,6 +1728,7 @@ mod platform {
         body_strong: HFONT,
         small: HFONT,
         small_strong: HFONT,
+        tiny: HFONT,
         control: HFONT,
     }
 
@@ -1486,6 +1775,7 @@ mod platform {
                 body_strong: make(13.0, 600),
                 small: make(12.0, 400),
                 small_strong: make(12.0, 600),
+                tiny: make(10.0, 600),
                 control: make(14.0, 600),
             }
         }
@@ -1501,6 +1791,7 @@ mod platform {
                 self.body_strong,
                 self.small,
                 self.small_strong,
+                self.tiny,
                 self.control,
             ] {
                 if !font.0.is_null() {
@@ -1563,9 +1854,50 @@ mod platform {
         ctx.hotkey_message = i18n::tr(lang, HOTKEY_HINT).to_string();
         ctx.hotkey_msg_error = false;
         sync_autostart_snapshot(ctx);
+        disarm_destructive(ctx);
+        let history_len = ctx.host().history.len();
+        ctx.history_selected = sync_history_selection(ctx.history_selected, history_len);
+        ctx.focus = sync_general_focus(ctx.focus, history_len);
         let store = ctx.host().palettes.clone();
         ctx.palettes_ui.sync(&store);
         ctx.repaint();
+    }
+
+    fn stop_disarm_timer(ctx: &SettingsContext) {
+        if !ctx.window_hwnd.0.is_null() {
+            unsafe {
+                let _ = KillTimer(ctx.window_hwnd, DISARM_TIMER_ID);
+            }
+        }
+    }
+
+    fn disarm_destructive(ctx: &mut SettingsContext) -> bool {
+        if ctx.destructive.armed() == DestructiveKind::None {
+            return false;
+        }
+        ctx.destructive.disarm();
+        stop_disarm_timer(ctx);
+        true
+    }
+
+    fn schedule_disarm_timer(ctx: &mut SettingsContext) {
+        stop_disarm_timer(ctx);
+        if !ctx.window_hwnd.0.is_null() {
+            unsafe {
+                let _ = SetTimer(
+                    ctx.window_hwnd,
+                    DISARM_TIMER_ID,
+                    CONFIRM_DISARM_MS as u32,
+                    None,
+                );
+            }
+        }
+    }
+
+    fn ensure_history_selection(ctx: &mut SettingsContext) {
+        let len = ctx.host().history.len();
+        ctx.history_selected = sync_history_selection(ctx.history_selected, len);
+        ctx.focus = sync_general_focus(ctx.focus, len);
     }
 
     fn start_recording(ctx: &mut SettingsContext) {
@@ -1816,7 +2148,9 @@ mod platform {
             let host = ctx.host();
             history::save(&host.history)
         };
+        ctx.history_selected = None;
         ctx.hover = HitTarget::None;
+        ensure_history_selection(ctx);
         let lang = ctx.lang;
         match save_result {
             Ok(()) => {
@@ -1847,6 +2181,51 @@ mod platform {
         }
     }
 
+    fn begin_or_confirm_clear(ctx: &mut SettingsContext) {
+        if ctx.host().history.is_empty() {
+            if disarm_destructive(ctx) {
+                ctx.repaint();
+            }
+            return;
+        }
+        let now = ctx.now_ms();
+        if ctx.destructive.click(DestructiveKind::ClearHistory, now) {
+            stop_disarm_timer(ctx);
+            clear_history(ctx);
+        } else {
+            ctx.destructive.tick(now);
+            if ctx.destructive.is_armed(DestructiveKind::ClearHistory) {
+                schedule_disarm_timer(ctx);
+            } else {
+                stop_disarm_timer(ctx);
+            }
+            ctx.repaint();
+        }
+    }
+
+    fn begin_or_confirm_delete(ctx: &mut SettingsContext) {
+        let store = ctx.host().palettes.clone();
+        if ctx.palettes_ui.selected_palette(&store).is_none() {
+            if disarm_destructive(ctx) {
+                ctx.repaint();
+            }
+            return;
+        }
+        let now = ctx.now_ms();
+        if ctx.destructive.click(DestructiveKind::DeletePalette, now) {
+            stop_disarm_timer(ctx);
+            palette_delete(ctx);
+        } else {
+            ctx.destructive.tick(now);
+            if ctx.destructive.is_armed(DestructiveKind::DeletePalette) {
+                schedule_disarm_timer(ctx);
+            } else {
+                stop_disarm_timer(ctx);
+            }
+            ctx.repaint();
+        }
+    }
+
     fn perform_action(ctx: &mut SettingsContext, action: ControlAction) {
         match action {
             ControlAction::StartRecording => start_recording(ctx),
@@ -1856,7 +2235,7 @@ mod platform {
                 apply_autostart(ctx, desired);
             }
             ControlAction::SetLanguage(choice) => apply_language(ctx, choice),
-            ControlAction::ClearHistory => clear_history(ctx),
+            ControlAction::ClearHistory => begin_or_confirm_clear(ctx),
             ControlAction::CopyHistory | ControlAction::None => {}
         }
     }
@@ -1867,15 +2246,40 @@ mod platform {
                 let action = control_action(target);
                 perform_action(ctx, action);
             }
-            HitTarget::HistoryTile(index) => copy_history_at(ctx, index),
+            HitTarget::HistoryTile(index) => {
+                let len = ctx.host().history.len();
+                ctx.history_selected = sync_history_selection(Some(index), len);
+                copy_history_at(ctx, index);
+            }
             HitTarget::None => {}
             _ => {}
         }
     }
 
-    fn activate_focus(ctx: &mut SettingsContext) {
+    fn activate_control_focus(ctx: &mut SettingsContext) {
         let action = control_action(HitTarget::Control(ctx.focus));
         perform_action(ctx, action);
+    }
+
+    fn activate_general_focus(ctx: &mut SettingsContext) {
+        let history_len = ctx.host().history.len();
+        ctx.focus = sync_general_focus(ctx.focus, history_len);
+        let keeps_armed = ctx.destructive.armed() == DestructiveKind::ClearHistory
+            && ctx.focus == FOCUS_CLEAR_HISTORY;
+        if !keeps_armed && disarm_destructive(ctx) {
+            ctx.repaint();
+        }
+        match ctx.focus {
+            FOCUS_TAB_GENERAL => switch_tab(ctx, SettingsTab::General),
+            FOCUS_TAB_PALETTES => switch_tab(ctx, SettingsTab::Palettes),
+            FOCUS_HISTORY_GRID => {
+                ctx.history_selected = sync_history_selection(ctx.history_selected, history_len);
+                if let Some(index) = ctx.history_selected {
+                    copy_history_at(ctx, index);
+                }
+            }
+            _ => activate_control_focus(ctx),
+        }
     }
 
     fn current_hit_target(ctx: &SettingsContext, x: i32, y: i32) -> HitTarget {
@@ -1898,12 +2302,17 @@ mod platform {
         if ctx.recording {
             cancel_recording(ctx, false);
         }
+        disarm_destructive(ctx);
         ctx.tab = tab;
         ctx.hover = HitTarget::None;
         ctx.pressed = HitTarget::None;
         if tab == SettingsTab::Palettes {
             let store = ctx.host().palettes.clone();
             ctx.palettes_ui.sync(&store);
+        } else {
+            let history_len = ctx.host().history.len();
+            ctx.focus = sync_general_focus(ctx.focus, history_len);
+            ctx.history_selected = sync_history_selection(ctx.history_selected, history_len);
         }
         ctx.repaint();
     }
@@ -2054,6 +2463,7 @@ mod platform {
 
     fn palette_select_chip(ctx: &mut SettingsContext, index: usize) {
         let store = ctx.host().palettes.clone();
+        disarm_destructive(ctx);
         if select_palette_at(&mut ctx.palettes_ui, &store, index) {
             ctx.palettes_ui.focus = PaletteFocus::PaletteList;
             ctx.repaint();
@@ -2063,6 +2473,7 @@ mod platform {
     fn palette_select_color(ctx: &mut SettingsContext, index: usize) {
         let store = ctx.host().palettes.clone();
         if toggle_color_at(&mut ctx.palettes_ui, &store, index) {
+            disarm_destructive(ctx);
             ctx.repaint();
         }
     }
@@ -2093,12 +2504,17 @@ mod platform {
     }
 
     fn activate_palette_focus(ctx: &mut SettingsContext) {
+        let keeps_armed = ctx.destructive.armed() == DestructiveKind::DeletePalette
+            && ctx.palettes_ui.focus == PaletteFocus::Delete;
+        if !keeps_armed && disarm_destructive(ctx) {
+            ctx.repaint();
+        }
         match ctx.palettes_ui.focus {
             PaletteFocus::TabGeneral => switch_tab(ctx, SettingsTab::General),
             PaletteFocus::TabPalettes => switch_tab(ctx, SettingsTab::Palettes),
             PaletteFocus::New => palette_new(ctx),
             PaletteFocus::Rename => palette_rename_start(ctx),
-            PaletteFocus::Delete => palette_delete(ctx),
+            PaletteFocus::Delete => begin_or_confirm_delete(ctx),
             PaletteFocus::SetActive => palette_set_active(ctx),
             PaletteFocus::PaletteList => {}
             PaletteFocus::ColorGrid => {
@@ -2126,7 +2542,7 @@ mod platform {
             HitTarget::ColorTile(index) => palette_select_color(ctx, index),
             HitTarget::PaletteNew => palette_new(ctx),
             HitTarget::PaletteRename => palette_rename_start(ctx),
-            HitTarget::PaletteDelete => palette_delete(ctx),
+            HitTarget::PaletteDelete => begin_or_confirm_delete(ctx),
             HitTarget::PaletteSetActive => palette_set_active(ctx),
             HitTarget::PaletteNameField => {}
             HitTarget::PaletteNameSave => palette_commit_name(ctx),
@@ -2147,6 +2563,7 @@ mod platform {
     }
 
     fn cycle_palette_focus(ctx: &mut SettingsContext, reverse: bool) {
+        disarm_destructive(ctx);
         let store = ctx.host().palettes.clone();
         let next = next_palette_focus(ctx.palettes_ui.focus, reverse, &store, &ctx.palettes_ui);
         if next != ctx.palettes_ui.focus {
@@ -2156,6 +2573,11 @@ mod platform {
     }
 
     fn handle_palette_key(ctx: &mut SettingsContext, vk: u32) {
+        if vk == VK_ESCAPE_RECORDER && ctx.destructive.armed() != DestructiveKind::None {
+            disarm_destructive(ctx);
+            ctx.repaint();
+            return;
+        }
         if ctx.palettes_ui.name_edit.is_some() {
             match vk {
                 VK_RETURN => palette_commit_name(ctx),
@@ -2171,6 +2593,9 @@ mod platform {
         if ctx.palettes_ui.focus == PaletteFocus::Hex {
             match vk {
                 VK_RETURN => {
+                    if disarm_destructive(ctx) {
+                        ctx.repaint();
+                    }
                     palette_add_or_update(ctx);
                     return;
                 }
@@ -2199,6 +2624,7 @@ mod platform {
             }
             VK_RETURN | VK_SPACE => activate_palette_focus(ctx),
             VK_LEFT | VK_UP | VK_RIGHT | VK_DOWN => {
+                disarm_destructive(ctx);
                 let arrow = match vk {
                     VK_LEFT => Arrow::Left,
                     VK_UP => Arrow::Up,
@@ -2278,6 +2704,11 @@ mod platform {
                 fill,
                 border,
             );
+        }
+
+        fn focus_halo(&mut self, rect: UiRect, radius: i32, color: Rgb) {
+            let halo = UiRect::new(rect.left - 2, rect.top - 2, rect.width + 4, rect.height + 4);
+            self.fill_round_rect(halo, radius + 2, color, None);
         }
 
         fn fill_ellipse(&mut self, rect: UiRect, fill: Rgb, border: Option<(Rgb, i32)>) {
@@ -2450,11 +2881,16 @@ mod platform {
         ];
         for (tab, rect, key) in tabs {
             let selected = ctx.tab == tab;
-            let focused = ctx.tab == SettingsTab::Palettes
-                && ctx.has_focus
-                && match tab {
-                    SettingsTab::General => ctx.palettes_ui.focus == PaletteFocus::TabGeneral,
-                    SettingsTab::Palettes => ctx.palettes_ui.focus == PaletteFocus::TabPalettes,
+            let focused = ctx.has_focus
+                && match ctx.tab {
+                    SettingsTab::General => match tab {
+                        SettingsTab::General => ctx.focus == FOCUS_TAB_GENERAL,
+                        SettingsTab::Palettes => ctx.focus == FOCUS_TAB_PALETTES,
+                    },
+                    SettingsTab::Palettes => match tab {
+                        SettingsTab::General => ctx.palettes_ui.focus == PaletteFocus::TabGeneral,
+                        SettingsTab::Palettes => ctx.palettes_ui.focus == PaletteFocus::TabPalettes,
+                    },
                 };
             let hovered = ctx.hover == HitTarget::Tab(tab);
             let pressed = ctx.pressed == HitTarget::Tab(tab);
@@ -2467,12 +2903,16 @@ mod platform {
             } else {
                 palette.control_bg
             };
-            let border = if selected || focused || hovered {
-                palette.accent
+            if focused && selected {
+                scene.focus_halo(rect, 9, palette.accent);
+            }
+            let (border, border_width) = if focused {
+                (focus_ring_inner(palette, selected), 2)
+            } else if selected || hovered {
+                (palette.accent, 1)
             } else {
-                palette.border
+                (palette.border, 1)
             };
-            let border_width = if focused { 2 } else { 1 };
             scene.fill_round_rect(rect, 9, fill, Some((border, border_width)));
             scene.text(
                 ctx.fonts.small_strong,
@@ -2499,14 +2939,38 @@ mod platform {
         hovered: bool,
         pressed: bool,
         primary: bool,
+        danger: bool,
     ) {
         let palette = &ctx.palette;
+        let focused = focused && enabled;
+        if focused && (primary || danger) {
+            scene.focus_halo(rect, 10, palette.accent);
+        }
         let (fill, border, border_width, text_color) = if !enabled {
-            (palette.control_bg, palette.border, 1, palette.muted_text)
+            (
+                palette.control_bg,
+                palette.disabled_border,
+                1,
+                palette.disabled_text,
+            )
+        } else if danger {
+            let fill = if pressed {
+                palette.pressed_bg
+            } else if hovered {
+                palette.hover_bg
+            } else {
+                palette.control_bg
+            };
+            (fill, palette.error, 2, palette.error)
         } else if primary {
+            let border = if focused {
+                palette.accent_text
+            } else {
+                palette.accent
+            };
             (
                 palette.accent,
-                palette.accent,
+                border,
                 if focused { 2 } else { 1 },
                 palette.accent_text,
             )
@@ -2518,12 +2982,14 @@ mod platform {
             } else {
                 palette.control_bg
             };
-            let border = if focused || hovered {
-                palette.accent
+            let (border, border_width) = if focused {
+                focus_ring_style(palette)
+            } else if hovered {
+                (palette.accent, 1)
             } else {
-                palette.border
+                (palette.border, 1)
             };
-            (fill, border, if focused { 2 } else { 1 }, palette.control_text)
+            (fill, border, border_width, palette.control_text)
         };
         scene.fill_round_rect(rect, 10, fill, Some((border, border_width)));
         scene.text(
@@ -2712,6 +3178,22 @@ mod platform {
         let focused = ctx.has_focus && ctx.focus == FOCUS_AUTOSTART;
         let hovered = ctx.hover == HitTarget::Control(FOCUS_AUTOSTART);
         let pressed = ctx.pressed == HitTarget::Control(FOCUS_AUTOSTART);
+        if focused || hovered || pressed {
+            let row = autostart_hit_rect();
+            let row_fill = if pressed {
+                palette.pressed_bg
+            } else if hovered && !focused {
+                palette.hover_bg
+            } else {
+                palette.accent_soft
+            };
+            let row_border = if focused {
+                Some(focus_ring_style(palette))
+            } else {
+                None
+            };
+            scene.fill_round_rect(row, 9, row_fill, row_border);
+        }
         let track = toggle_rect();
         let track_fill = if ctx.autostart_on {
             palette.accent
@@ -2730,7 +3212,7 @@ mod platform {
         let track_width = if focused { 2 } else { 1 };
         scene.fill_round_rect(
             track,
-            11,
+            12,
             track_fill,
             Some((track_border, track_width)),
         );
@@ -2739,7 +3221,7 @@ mod platform {
         } else {
             track.left + 3
         };
-        let knob = UiRect::new(knob_x, track.top + 3, 16, 16);
+        let knob = UiRect::new(knob_x, track.top + 4, 16, 16);
         let knob_fill = if ctx.autostart_on {
             palette.accent_text
         } else {
@@ -2788,12 +3270,16 @@ mod platform {
             } else {
                 palette.control_bg
             };
-            let border_color = if is_selected || focused || hovered {
-                palette.accent
+            if focused && is_selected {
+                scene.focus_halo(segment, 9, palette.accent);
+            }
+            let (border_color, border_width) = if focused {
+                (focus_ring_inner(palette, is_selected), 2)
+            } else if is_selected || hovered {
+                (palette.accent, 1)
             } else {
-                palette.border
+                (palette.border, 1)
             };
-            let border_width = if focused { 2 } else { 1 };
             scene.fill_round_rect(segment, 9, fill, Some((border_color, border_width)));
             scene.text(
                 ctx.fonts.small_strong,
@@ -2820,39 +3306,24 @@ mod platform {
             DT_LEFT | DT_VCENTER | DT_SINGLELINE,
         );
 
+        let entries = ctx.host().history.entries();
+        let has_history = !entries.is_empty();
+        let clear_armed = ctx.destructive.is_armed(DestructiveKind::ClearHistory);
         let clear = clear_history_rect();
-        let focused = ctx.has_focus && ctx.focus == FOCUS_CLEAR_HISTORY;
-        let hovered = ctx.hover == HitTarget::Control(FOCUS_CLEAR_HISTORY);
-        let pressed = ctx.pressed == HitTarget::Control(FOCUS_CLEAR_HISTORY);
-        let fill = if pressed {
-            palette.pressed_bg
-        } else if hovered {
-            palette.hover_bg
-        } else {
-            palette.control_bg
-        };
-        let border_color = if focused || hovered {
-            palette.accent
-        } else {
-            palette.border
-        };
-        let border_width = if focused { 2 } else { 1 };
-        scene.fill_round_rect(
+        paint_button(
+            ctx,
+            scene,
             clear,
-            13,
-            fill,
-            Some((border_color, border_width)),
-        );
-        scene.text(
-            ctx.fonts.small_strong,
-            i18n::tr(ctx.lang, HISTORY_CLEAR),
-            clear,
-            palette.control_text,
-            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            &clear_label(clear_armed, ctx.lang),
+            has_history,
+            ctx.has_focus && ctx.focus == FOCUS_CLEAR_HISTORY,
+            ctx.hover == HitTarget::Control(FOCUS_CLEAR_HISTORY),
+            ctx.pressed == HitTarget::Control(FOCUS_CLEAR_HISTORY),
+            false,
+            clear_armed,
         );
 
-        let entries = ctx.host().history.entries();
-        if entries.is_empty() {
+        if !has_history {
             let empty = history_grid_rect();
             scene.fill_round_rect(
                 empty,
@@ -2860,9 +3331,10 @@ mod platform {
                 palette.control_bg,
                 Some((palette.border, 1)),
             );
+            let hotkey = current_hotkey_text(ctx);
             scene.text(
                 ctx.fonts.body,
-                i18n::tr(ctx.lang, HISTORY_EMPTY),
+                &history_empty_text(ctx.lang, &hotkey),
                 empty,
                 palette.muted_text,
                 DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
@@ -2870,6 +3342,15 @@ mod platform {
             return;
         }
 
+        scene.text(
+            ctx.fonts.small,
+            i18n::tr(ctx.lang, i18n::HISTORY_COPY_HINT),
+            history_helper_rect(),
+            palette.muted_text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+
+        let history_focus = ctx.has_focus && ctx.focus == FOCUS_HISTORY_GRID;
         for (index, hex) in entries.iter().enumerate().take(HISTORY_LIMIT) {
             let Some(rgb) = crate::color::parse_hex(hex) else {
                 continue;
@@ -2877,6 +3358,7 @@ mod platform {
             let tile = history_tile_rect(index);
             let hovered = ctx.hover == HitTarget::HistoryTile(index);
             let pressed = ctx.pressed == HitTarget::HistoryTile(index);
+            let focused = history_focus && ctx.history_selected == Some(index);
             let fill = if pressed {
                 palette.pressed_bg
             } else if hovered {
@@ -2884,12 +3366,14 @@ mod platform {
             } else {
                 palette.control_bg
             };
-            let border_color = if hovered || pressed {
-                palette.accent
+            let (border_color, border_width) = if focused {
+                focus_ring_style(palette)
+            } else if hovered || pressed {
+                (palette.accent, 1)
             } else {
-                palette.border
+                (palette.border, 1)
             };
-            scene.fill_round_rect(tile, 7, fill, Some((border_color, 1)));
+            scene.fill_round_rect(tile, 7, fill, Some((border_color, border_width)));
 
             let swatch = history_tile_swatch_rect(index);
             scene.fill_round_rect(swatch, 4, rgb, Some((palette.border, 1)));
@@ -2921,6 +3405,7 @@ mod platform {
         let new_enabled = store.palettes.len() < MAX_PALETTES;
         let has_selection = selected_palette.is_some();
         let set_active_enabled = has_selection && !ui.selected_is_active(store);
+        let delete_armed = ctx.destructive.is_armed(DestructiveKind::DeletePalette);
         paint_button(
             ctx,
             scene,
@@ -2930,6 +3415,7 @@ mod platform {
             ctx.has_focus && ui.focus == PaletteFocus::New,
             ctx.hover == HitTarget::PaletteNew,
             ctx.pressed == HitTarget::PaletteNew,
+            false,
             false,
         );
         paint_button(
@@ -2942,17 +3428,19 @@ mod platform {
             ctx.hover == HitTarget::PaletteRename,
             ctx.pressed == HitTarget::PaletteRename,
             false,
+            false,
         );
         paint_button(
             ctx,
             scene,
             palette_delete_rect(),
-            i18n::tr(lang, i18n::PALETTES_DELETE),
+            &delete_label(delete_armed, lang),
             has_selection,
             ctx.has_focus && ui.focus == PaletteFocus::Delete,
             ctx.hover == HitTarget::PaletteDelete,
             ctx.pressed == HitTarget::PaletteDelete,
             false,
+            delete_armed,
         );
         paint_button(
             ctx,
@@ -2964,6 +3452,7 @@ mod platform {
             ctx.hover == HitTarget::PaletteSetActive,
             ctx.pressed == HitTarget::PaletteSetActive,
             true,
+            false,
         );
 
         if let Some(edit) = ui.name_edit.as_ref() {
@@ -3014,6 +3503,7 @@ mod platform {
                 ctx.hover == HitTarget::PaletteNameSave,
                 ctx.pressed == HitTarget::PaletteNameSave,
                 true,
+                false,
             );
             paint_button(
                 ctx,
@@ -3024,6 +3514,7 @@ mod platform {
                 false,
                 ctx.hover == HitTarget::PaletteNameCancel,
                 ctx.pressed == HitTarget::PaletteNameCancel,
+                false,
                 false,
             );
         } else {
@@ -3059,6 +3550,14 @@ mod platform {
             );
         }
 
+        scene.text(
+            ctx.fonts.small,
+            i18n::tr(lang, i18n::PALETTES_ACTIVE_HINT),
+            palettes_active_hint_rect(),
+            palette_theme.muted_text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+
         if store.palettes.is_empty() {
             let empty = palette_empty_rect();
             scene.fill_round_rect(
@@ -3093,12 +3592,15 @@ mod platform {
             } else {
                 palette_theme.control_bg
             };
-            let border = if selected || focused || hovered || active {
-                palette_theme.accent
+            let (border, border_width) = if focused {
+                focus_ring_style(palette_theme)
+            } else if selected {
+                (palette_theme.accent, 2)
+            } else if hovered || pressed {
+                (palette_theme.accent, 1)
             } else {
-                palette_theme.border
+                (palette_theme.border, 1)
             };
-            let border_width = if selected || focused { 2 } else { 1 };
             scene.fill_round_rect(chip, 8, fill, Some((border, border_width)));
             scene.text(
                 ctx.fonts.small_strong,
@@ -3107,18 +3609,29 @@ mod platform {
                 palette_theme.text,
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
-            scene.text(
-                ctx.fonts.small,
-                &palette.colors.len().to_string(),
-                palette_chip_count_rect(index),
-                palette_theme.muted_text,
-                DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
-            );
             if active {
-                scene.fill_ellipse(
-                    palette_chip_dot_rect(index),
-                    palette_theme.accent,
-                    Some((palette_theme.accent, 1)),
+                let pill = palette_chip_active_rect(index);
+                scene.fill_round_rect(pill, 7, palette_theme.accent, None);
+                let text_rect = UiRect::new(
+                    pill.left + 2,
+                    pill.top,
+                    pill.width - 4,
+                    pill.height,
+                );
+                scene.text(
+                    ctx.fonts.tiny,
+                    i18n::tr(lang, i18n::PALETTES_ACTIVE),
+                    text_rect,
+                    palette_theme.accent_text,
+                    DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+                );
+            } else {
+                scene.text(
+                    ctx.fonts.small,
+                    &palette.colors.len().to_string(),
+                    palette_chip_count_rect(index),
+                    palette_theme.muted_text,
+                    DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
                 );
             }
         }
@@ -3132,7 +3645,7 @@ mod platform {
         draw_card(scene, palette_theme, color_card_rect());
         let selected_palette = ui.selected_palette(store);
         let title = if let Some(palette) = selected_palette {
-            i18n::tr_fmt(lang, i18n::PALETTES_COLORS_TITLE_FORMAT, &palette.name)
+            palette_colors_title(lang, &palette.name, ui.selected_is_active(store))
         } else {
             i18n::tr(lang, i18n::PALETTES_COLORS_SECTION).to_string()
         };
@@ -3197,12 +3710,15 @@ mod platform {
                 } else {
                     palette_theme.control_bg
                 };
-                let border = if selected || focused || hovered {
-                    palette_theme.accent
+                let (border, border_width) = if focused {
+                    focus_ring_style(palette_theme)
+                } else if selected {
+                    (palette_theme.accent, 2)
+                } else if hovered {
+                    (palette_theme.accent, 1)
                 } else {
-                    palette_theme.border
+                    (palette_theme.border, 1)
                 };
-                let border_width = if selected || focused { 2 } else { 1 };
                 scene.fill_round_rect(tile, 7, fill, Some((border, border_width)));
                 scene.fill_round_rect(
                     color_tile_swatch_rect(index),
@@ -3242,7 +3758,11 @@ mod platform {
         } else {
             palette_theme.control_bg
         };
-        let hex_border = if has_palette && (hex_focused || hex_hovered) {
+        let hex_border = if !has_palette {
+            palette_theme.disabled_border
+        } else if hex_focused {
+            focus_ring_style(palette_theme).0
+        } else if hex_hovered {
             palette_theme.accent
         } else {
             palette_theme.border
@@ -3308,6 +3828,7 @@ mod platform {
             ctx.hover == HitTarget::ColorPrimary,
             ctx.pressed == HitTarget::ColorPrimary,
             true,
+            false,
         );
         paint_button(
             ctx,
@@ -3319,6 +3840,7 @@ mod platform {
             ctx.hover == HitTarget::ColorRemove,
             ctx.pressed == HitTarget::ColorRemove,
             false,
+            false,
         );
         paint_button(
             ctx,
@@ -3329,6 +3851,7 @@ mod platform {
             ctx.has_focus && ui.focus == PaletteFocus::MoveLeft,
             ctx.hover == HitTarget::ColorMoveLeft,
             ctx.pressed == HitTarget::ColorMoveLeft,
+            false,
             false,
         );
         paint_button(
@@ -3344,13 +3867,14 @@ mod platform {
             ctx.hover == HitTarget::ColorMoveRight,
             ctx.pressed == HitTarget::ColorMoveRight,
             false,
+            false,
         );
         scene.text(
             ctx.fonts.small,
             i18n::tr(lang, i18n::PALETTES_HEX_HINT),
             palette_hint_rect(),
             palette_theme.muted_text,
-            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            DT_LEFT | DT_WORDBREAK,
         );
     }
 
@@ -3507,6 +4031,7 @@ mod platform {
                 }
                 WM_KILLFOCUS => {
                     ctx.has_focus = false;
+                    disarm_destructive(ctx);
                     if ctx.recording {
                         cancel_recording(ctx, false);
                     } else {
@@ -3545,6 +4070,17 @@ mod platform {
                     let (x, y) = lparam_xy(lparam);
                     let target = current_hit_target(ctx, x, y);
                     let _ = unsafe { SetFocus(hwnd) };
+                    if ctx.tab == SettingsTab::Palettes {
+                        if ctx.destructive.armed() == DestructiveKind::DeletePalette
+                            && target != HitTarget::PaletteDelete
+                        {
+                            disarm_destructive(ctx);
+                        }
+                    } else if ctx.destructive.armed() == DestructiveKind::ClearHistory
+                        && target != HitTarget::Control(FOCUS_CLEAR_HISTORY)
+                    {
+                        disarm_destructive(ctx);
+                    }
                     if ctx.recording && target != HitTarget::Control(FOCUS_RECORDER) {
                         cancel_recording(ctx, false);
                     }
@@ -3562,6 +4098,32 @@ mod platform {
                         )
                     {
                         cancel_name_edit(&mut ctx.palettes_ui);
+                    }
+                    if ctx.tab == SettingsTab::General {
+                        match target {
+                            HitTarget::Control(index) => ctx.focus = index,
+                            HitTarget::HistoryTile(index) => {
+                                ctx.focus = FOCUS_HISTORY_GRID;
+                                let len = ctx.host().history.len();
+                                ctx.history_selected = sync_history_selection(Some(index), len);
+                            }
+                            _ => {}
+                        }
+                    } else {
+                        ctx.palettes_ui.focus = match target {
+                            HitTarget::PaletteNew => PaletteFocus::New,
+                            HitTarget::PaletteRename => PaletteFocus::Rename,
+                            HitTarget::PaletteDelete => PaletteFocus::Delete,
+                            HitTarget::PaletteSetActive => PaletteFocus::SetActive,
+                            HitTarget::PaletteChip(_) => PaletteFocus::PaletteList,
+                            HitTarget::ColorTile(_) => PaletteFocus::ColorGrid,
+                            HitTarget::HexField => PaletteFocus::Hex,
+                            HitTarget::ColorPrimary => PaletteFocus::Primary,
+                            HitTarget::ColorRemove => PaletteFocus::Remove,
+                            HitTarget::ColorMoveLeft => PaletteFocus::MoveLeft,
+                            HitTarget::ColorMoveRight => PaletteFocus::MoveRight,
+                            _ => ctx.palettes_ui.focus,
+                        };
                     }
                     ctx.pressed = target;
                     if target != HitTarget::None {
@@ -3600,42 +4162,78 @@ mod platform {
                         handle_palette_key(ctx, vk);
                         return LRESULT(0);
                     }
+                    let history_len = ctx.host().history.len();
                     match vk {
+                        VK_ESCAPE_RECORDER => {
+                            if disarm_destructive(ctx) {
+                                ctx.repaint();
+                            }
+                            return LRESULT(0);
+                        }
                         VK_TAB => {
+                            disarm_destructive(ctx);
                             let reverse = key_down(VK_SHIFT);
-                            ctx.focus = tab_focus(ctx.focus, reverse);
+                            ctx.focus = next_general_focus(ctx.focus, reverse, history_len);
+                            ctx.history_selected =
+                                sync_history_selection(ctx.history_selected, history_len);
                             ctx.repaint();
                             return LRESULT(0);
                         }
                         VK_RETURN | VK_SPACE => {
-                            activate_focus(ctx);
+                            activate_general_focus(ctx);
                             return LRESULT(0);
                         }
                         VK_LEFT | VK_UP | VK_RIGHT | VK_DOWN => {
+                            disarm_destructive(ctx);
                             let arrow = match vk {
                                 VK_LEFT => Arrow::Left,
                                 VK_UP => Arrow::Up,
                                 VK_RIGHT => Arrow::Right,
                                 _ => Arrow::Down,
                             };
-                            match arrow_action(ctx.focus, arrow) {
-                                NavAction::MoveFocus(focus) => {
+                            match general_arrow_action(
+                                ctx.focus,
+                                ctx.history_selected,
+                                arrow,
+                                history_len,
+                            ) {
+                                GeneralNav::MoveFocus(focus) => {
                                     ctx.focus = focus;
+                                    ctx.history_selected = sync_history_selection(
+                                        ctx.history_selected,
+                                        history_len,
+                                    );
                                     ctx.repaint();
                                 }
-                                NavAction::ChooseFormat { focus, format } => {
+                                GeneralNav::ChooseFormat { focus, format } => {
                                     ctx.focus = focus;
                                     apply_format(ctx, format);
                                 }
-                                NavAction::ChooseLanguage { focus, choice } => {
+                                GeneralNav::ChooseLanguage { focus, choice } => {
                                     ctx.focus = focus;
                                     apply_language(ctx, choice);
+                                }
+                                GeneralNav::MoveHistory(selection) => {
+                                    ctx.history_selected = selection;
+                                    ctx.repaint();
                                 }
                             }
                             return LRESULT(0);
                         }
                         _ => {}
                     }
+                }
+                WM_TIMER => {
+                    if wparam.0 == DISARM_TIMER_ID {
+                        let now = ctx.now_ms();
+                        if ctx.destructive.tick(now) {
+                            stop_disarm_timer(ctx);
+                            ctx.repaint();
+                        } else {
+                            schedule_disarm_timer(ctx);
+                        }
+                    }
+                    return LRESULT(0);
                 }
                 WM_SYSKEYDOWN => {
                     if ctx.recording {
@@ -3672,6 +4270,7 @@ mod platform {
                 }
                 WM_CLOSE => {
                     ctx.recording = false;
+                    disarm_destructive(ctx);
                     ctx.hover = HitTarget::None;
                     ctx.pressed = HitTarget::None;
                     unsafe {
@@ -4649,5 +5248,357 @@ mod tests {
             persist_palette_candidate(candidate_store.clone(), |_| Ok(())).unwrap();
         assert_eq!(committed, candidate_store);
         assert_eq!(committed.palettes.len(), 4);
+    }
+
+    #[test]
+    fn general_focus_order_covers_tabs_controls_and_history_and_skips_disabled_clear() {
+        assert_eq!(
+            next_general_focus(FOCUS_TAB_GENERAL, false, 0),
+            FOCUS_TAB_PALETTES
+        );
+        assert_eq!(
+            next_general_focus(FOCUS_LANG_SPANISH, false, 0),
+            FOCUS_TAB_GENERAL,
+            "empty history skips the history grid and Clear"
+        );
+        assert_eq!(
+            next_general_focus(FOCUS_LANG_SPANISH, false, 3),
+            FOCUS_HISTORY_GRID
+        );
+        assert_eq!(
+            next_general_focus(FOCUS_HISTORY_GRID, false, 3),
+            FOCUS_CLEAR_HISTORY
+        );
+        assert_eq!(
+            next_general_focus(FOCUS_CLEAR_HISTORY, false, 3),
+            FOCUS_TAB_GENERAL
+        );
+        assert_eq!(
+            next_general_focus(FOCUS_TAB_GENERAL, true, 0),
+            FOCUS_LANG_SPANISH
+        );
+        assert_eq!(
+            sync_general_focus(FOCUS_CLEAR_HISTORY, 0),
+            FOCUS_TAB_GENERAL
+        );
+        assert_eq!(sync_general_focus(FOCUS_CLEAR_HISTORY, 1), FOCUS_CLEAR_HISTORY);
+
+        let mut seen = Vec::new();
+        let mut current = FOCUS_TAB_GENERAL;
+        for _ in 0..GENERAL_FOCUS_ORDER.len() {
+            seen.push(current);
+            current = next_general_focus(current, false, 4);
+        }
+        assert_eq!(current, FOCUS_TAB_GENERAL, "tab order wraps cleanly");
+        seen.sort_unstable();
+        assert_eq!(seen, (0..GENERAL_FOCUS_ORDER.len()).collect::<Vec<_>>());
+
+        assert!(!general_focus_enabled(FOCUS_CLEAR_HISTORY, 0));
+        assert!(general_focus_enabled(FOCUS_CLEAR_HISTORY, 1));
+        assert!(!general_focus_enabled(FOCUS_HISTORY_GRID, 0));
+        assert!(general_focus_enabled(FOCUS_HISTORY_GRID, 1));
+        assert!(general_focus_enabled(FOCUS_TAB_GENERAL, 0));
+        assert!(general_focus_enabled(FOCUS_TAB_PALETTES, 0));
+    }
+
+    #[test]
+    fn general_arrows_navigate_groups_and_history_tiles() {
+        assert_eq!(
+            general_arrow_action(FOCUS_RECORDER, None, Arrow::Right, 0),
+            GeneralNav::MoveFocus(FOCUS_FORMAT_HEX)
+        );
+        assert_eq!(
+            general_arrow_action(FOCUS_FORMAT_HEX, None, Arrow::Right, 0),
+            GeneralNav::ChooseFormat {
+                focus: FOCUS_FORMAT_RGB,
+                format: ColorFormat::Rgb
+            }
+        );
+        assert_eq!(
+            general_arrow_action(FOCUS_LANG_SYSTEM, None, Arrow::Left, 0),
+            GeneralNav::ChooseLanguage {
+                focus: FOCUS_LANG_SPANISH,
+                choice: LanguageChoice::Spanish
+            }
+        );
+        assert_eq!(
+            general_arrow_action(FOCUS_HISTORY_GRID, Some(0), Arrow::Down, 12),
+            GeneralNav::MoveHistory(Some(HISTORY_COLUMNS))
+        );
+        assert_eq!(history_arrow(None, Arrow::Right, 5), Some(0));
+        assert_eq!(history_arrow(None, Arrow::Left, 5), Some(4));
+        assert_eq!(history_arrow(Some(4), Arrow::Right, 5), Some(4));
+        assert_eq!(history_arrow(Some(0), Arrow::Left, 5), Some(0));
+        assert_eq!(history_arrow(Some(0), Arrow::Down, 12), Some(5));
+        assert_eq!(history_arrow(Some(7), Arrow::Down, 12), Some(11));
+        assert_eq!(history_arrow(Some(9), Arrow::Up, 12), Some(4));
+        assert_eq!(history_arrow(None, Arrow::Right, 0), None);
+        assert_eq!(sync_history_selection(None, 0), None);
+        assert_eq!(sync_history_selection(Some(9), 3), Some(2));
+        assert_eq!(sync_history_selection(None, 3), Some(0));
+    }
+
+    #[test]
+    fn destructive_confirmation_arms_confirms_disarms_and_expires() {
+        let mut state = DestructiveConfirm::default();
+        assert_eq!(state.armed(), DestructiveKind::None);
+        assert!(!state.click(DestructiveKind::ClearHistory, 1_000));
+        assert!(state.is_armed(DestructiveKind::ClearHistory));
+        assert!(state.click(DestructiveKind::ClearHistory, 4_999));
+        assert_eq!(state.armed(), DestructiveKind::None);
+
+        assert!(!state.click(DestructiveKind::DeletePalette, 10_000));
+        assert!(state.is_armed(DestructiveKind::DeletePalette));
+        assert!(
+            !state.click(DestructiveKind::DeletePalette, 14_000),
+            "exactly 4 seconds later the click disarms instead of deleting"
+        );
+        assert_eq!(state.armed(), DestructiveKind::None);
+
+        assert!(!state.click(DestructiveKind::ClearHistory, 20_000));
+        assert!(!state.tick(23_999));
+        assert!(state.is_armed(DestructiveKind::ClearHistory));
+        assert!(state.tick(24_000));
+        assert_eq!(state.armed(), DestructiveKind::None);
+
+        assert!(!state.click(DestructiveKind::ClearHistory, 30_000));
+        assert!(
+            !state.click(DestructiveKind::DeletePalette, 30_100),
+            "clicking another control disarms without arming or deleting"
+        );
+        assert_eq!(state.armed(), DestructiveKind::None);
+        assert!(!state.click(DestructiveKind::DeletePalette, 30_200));
+        assert!(state.is_armed(DestructiveKind::DeletePalette));
+        state.disarm();
+        assert_eq!(state.armed(), DestructiveKind::None);
+    }
+
+    #[test]
+    fn destructive_labels_and_microcopy_are_localized() {
+        assert_eq!(clear_label(false, Lang::En), "Clear");
+        assert_eq!(clear_label(true, Lang::En), "Confirm clear?");
+        assert_eq!(clear_label(false, Lang::Es), "Borrar");
+        assert_eq!(clear_label(true, Lang::Es), "¿Confirmar borrado?");
+        assert_eq!(delete_label(false, Lang::En), "Delete");
+        assert_eq!(delete_label(true, Lang::En), "Confirm delete?");
+        assert_eq!(delete_label(false, Lang::Es), "Eliminar");
+        assert_eq!(delete_label(true, Lang::Es), "¿Confirmar eliminación?");
+        assert_eq!(
+            history_empty_text(Lang::En, "Ctrl+Alt+C"),
+            "No colours yet — press Ctrl+Alt+C to pick one."
+        );
+        assert_eq!(
+            history_empty_text(Lang::Es, "Ctrl+Alt+C"),
+            "Aún no hay colores: pulsa Ctrl+Alt+C para elegir uno."
+        );
+        assert_eq!(
+            history_empty_text(Lang::En, "Alt+Shift+X"),
+            "No colours yet — press Alt+Shift+X to pick one."
+        );
+        assert_eq!(
+            palette_colors_title(Lang::En, "Material", true),
+            "Colours — Material (active)"
+        );
+        assert_eq!(
+            palette_colors_title(Lang::En, "Tailwind", false),
+            "Colours — Tailwind"
+        );
+        assert_eq!(
+            palette_colors_title(Lang::Es, "Material", true),
+            "Colores — Material (activa)"
+        );
+    }
+
+    #[test]
+    fn disabled_destructive_controls_are_not_hit_testable_or_focusable() {
+        let clear = clear_history_rect();
+        assert_eq!(
+            hit_test(clear.left + 4, clear.top + 4, 0),
+            HitTarget::None,
+            "Clear is disabled when history is empty"
+        );
+        assert_eq!(
+            hit_test(clear.left + 4, clear.top + 4, 1),
+            HitTarget::Control(FOCUS_CLEAR_HISTORY)
+        );
+        let empty = PaletteStore {
+            palettes: Vec::new(),
+            active: None,
+        };
+        let ui = PalettesUi::new(&empty);
+        assert!(!palette_focus_enabled(PaletteFocus::Delete, &empty, &ui));
+        assert_eq!(
+            palettes_hit_test(
+                palette_delete_rect().left + 4,
+                palette_delete_rect().top + 4,
+                &empty,
+                &ui
+            ),
+            HitTarget::None
+        );
+        let store = PaletteStore::defaults();
+        let ui = PalettesUi::new(&store);
+        assert!(ui.selected_is_active(&store));
+        assert!(!palette_focus_enabled(PaletteFocus::SetActive, &store, &ui));
+        assert_eq!(
+            palettes_hit_test(
+                palette_set_active_rect().left + 4,
+                palette_set_active_rect().top + 4,
+                &store,
+                &ui
+            ),
+            HitTarget::None,
+            "Set active is disabled for the already-active palette"
+        );
+    }
+
+    #[test]
+    fn every_interactive_rect_is_at_least_24px_and_inside_the_client() {
+        let client = UiRect::new(0, 0, CLIENT_W, CLIENT_H);
+        let mut rects = vec![
+            ("tab general", tab_general_rect()),
+            ("tab palettes", tab_palettes_rect()),
+            ("recorder", recorder_rect()),
+            ("autostart row", autostart_hit_rect()),
+            ("autostart toggle", toggle_rect()),
+            ("clear history", clear_history_rect()),
+            ("palette new", palette_new_rect()),
+            ("palette rename", palette_rename_rect()),
+            ("palette delete", palette_delete_rect()),
+            ("palette set active", palette_set_active_rect()),
+            ("palette name field", palette_name_field_rect()),
+            ("palette name save", palette_name_save_rect()),
+            ("palette name cancel", palette_name_cancel_rect()),
+            ("hex field", hex_field_rect()),
+            ("color primary", color_primary_rect()),
+            ("color remove", color_remove_rect()),
+            ("color move left", color_move_left_rect()),
+            ("color move right", color_move_right_rect()),
+        ];
+        for index in 0..3 {
+            rects.push(("format row", format_row_rect(index)));
+            rects.push(("language segment", language_segment_rect(index)));
+        }
+        for index in 0..HISTORY_LIMIT {
+            rects.push(("history tile", history_tile_rect(index)));
+        }
+        for index in 0..MAX_PALETTES {
+            rects.push(("palette chip", palette_chip_rect(index)));
+        }
+        for index in 0..MAX_COLORS {
+            rects.push(("color tile", color_tile_rect(index)));
+        }
+        for (label, rect) in rects {
+            assert!(
+                rect.width >= 24 && rect.height >= 24,
+                "{label} is {}x{}, below the 24x24 target",
+                rect.width,
+                rect.height
+            );
+            assert_inside(rect, client, label);
+        }
+        assert!(clear_history_rect().width >= 140, "fits the confirm label");
+        assert!(palette_delete_rect().width >= 140, "fits the confirm label");
+        assert!(palette_delete_rect().right() <= palette_set_active_rect().left);
+        assert!(palette_chip_active_rect(0).right() <= palette_chip_rect(0).right());
+        assert!(palette_chip_active_rect(0).bottom() <= palette_chip_rect(0).bottom());
+        assert!(history_title_rect().right() <= clear_history_rect().left);
+        assert!(history_helper_rect().right() <= clear_history_rect().left);
+    }
+
+    #[test]
+    fn focus_ring_style_is_two_pixel_accent_and_visible_on_accent_fills() {
+        use crate::look::{Theme, contrast_ratio, resolve_settings_palette};
+
+        for (theme, dark) in [
+            (Theme::Light, false),
+            (Theme::Dark, true),
+            (Theme::Black, true),
+        ] {
+            let palette = resolve_settings_palette(theme, dark, None);
+            let (ring, width) = focus_ring_style(&palette);
+            assert_eq!(ring, palette.accent);
+            assert_eq!(width, 2);
+            assert!(contrast_ratio(ring, palette.card_bg) >= 3.0);
+            assert_eq!(
+                control_border(true, false, false, true, &palette),
+                focus_ring_style(&palette)
+            );
+            assert_eq!(
+                control_border(false, false, false, false, &palette),
+                (palette.disabled_border, 1)
+            );
+            assert_eq!(focus_ring_inner(&palette, false), palette.accent);
+            assert_eq!(focus_ring_inner(&palette, true), palette.accent_text);
+            assert!(contrast_ratio(palette.accent_text, palette.accent) >= 4.5);
+        }
+    }
+
+    #[test]
+    fn palette_tab_order_and_hit_test_cover_every_interactive_control() {
+        let expected = [
+            PaletteFocus::TabGeneral,
+            PaletteFocus::TabPalettes,
+            PaletteFocus::New,
+            PaletteFocus::Rename,
+            PaletteFocus::Delete,
+            PaletteFocus::SetActive,
+            PaletteFocus::PaletteList,
+            PaletteFocus::ColorGrid,
+            PaletteFocus::Hex,
+            PaletteFocus::Primary,
+            PaletteFocus::Remove,
+            PaletteFocus::MoveLeft,
+            PaletteFocus::MoveRight,
+        ];
+        assert_eq!(PALETTE_FOCUS_ORDER.to_vec(), expected);
+        let general = tab_general_rect();
+        let palettes = tab_palettes_rect();
+        assert_eq!(
+            hit_test(general.left + 1, general.top + 1, 0),
+            HitTarget::Tab(SettingsTab::General)
+        );
+        assert_eq!(
+            hit_test(palettes.left + 1, palettes.top + 1, 0),
+            HitTarget::Tab(SettingsTab::Palettes)
+        );
+
+        let store = PaletteStore::defaults();
+        let mut ui = PalettesUi::new(&store);
+        ui.focus = PaletteFocus::TabGeneral;
+        let mut seen = Vec::new();
+        loop {
+            seen.push(ui.focus);
+            let next = next_palette_focus(ui.focus, false, &store, &ui);
+            if next == seen[0] {
+                break;
+            }
+            ui.focus = next;
+        }
+        assert_eq!(seen.len(), 9, "default active palette skips disabled controls");
+
+        assert!(select_color_at(&mut ui, &store, 2));
+        ui.focus = PaletteFocus::TabGeneral;
+        let mut seen = Vec::new();
+        loop {
+            seen.push(ui.focus);
+            let next = next_palette_focus(ui.focus, false, &store, &ui);
+            if next == seen[0] {
+                break;
+            }
+            ui.focus = next;
+        }
+        assert_eq!(
+            seen.len(),
+            12,
+            "selected colour enables Remove, Move left and Move right for keyboard use"
+        );
+        for focus in [
+            PaletteFocus::Remove,
+            PaletteFocus::MoveLeft,
+            PaletteFocus::MoveRight,
+        ] {
+            assert!(seen.contains(&focus), "missing {focus:?} from tab order");
+        }
     }
 }

@@ -47,7 +47,10 @@ pub const LANGUAGE_SPANISH: &str = "language.spanish";
 
 pub const HISTORY_SECTION: &str = "history.section";
 pub const HISTORY_CLEAR: &str = "history.clear";
+pub const HISTORY_CLEAR_CONFIRM: &str = "history.clear_confirm";
 pub const HISTORY_EMPTY: &str = "history.empty";
+pub const HISTORY_EMPTY_ACTION_FORMAT: &str = "history.empty_action_format";
+pub const HISTORY_COPY_HINT: &str = "history.copy_hint";
 pub const HISTORY_CLEARED: &str = "history.cleared";
 pub const HISTORY_SAVE_FAILED: &str = "history.save_failed";
 
@@ -65,6 +68,7 @@ pub const OVERLAY_HINT: &str = "overlay.hint";
 pub const OVERLAY_COPIED: &str = "overlay.copied";
 pub const OVERLAY_COPY_FAILED: &str = "overlay.copy_failed";
 pub const OVERLAY_PALETTE_NAME_FORMAT: &str = "overlay.palette.name_format";
+pub const OVERLAY_PALETTE_COLOR_FORMAT: &str = "overlay.palette.color_format";
 pub const OVERLAY_PALETTE_SWITCH_HINT: &str = "overlay.palette.switch_hint";
 pub const OVERLAY_SAVE_HINT_FORMAT: &str = "overlay.save_hint_format";
 pub const OVERLAY_SAVE_ADDED_FORMAT: &str = "overlay.save_added_format";
@@ -77,6 +81,7 @@ pub const PALETTES_EMPTY: &str = "palettes.empty";
 pub const PALETTES_NEW: &str = "palettes.new";
 pub const PALETTES_RENAME: &str = "palettes.rename";
 pub const PALETTES_DELETE: &str = "palettes.delete";
+pub const PALETTES_DELETE_CONFIRM: &str = "palettes.delete_confirm";
 pub const PALETTES_SET_ACTIVE: &str = "palettes.set_active";
 pub const PALETTES_ACTIVE: &str = "palettes.active";
 pub const PALETTES_SAVE: &str = "palettes.save";
@@ -86,6 +91,8 @@ pub const PALETTES_INFO_ACTIVE_FORMAT: &str = "palettes.info_active_format";
 pub const PALETTES_NO_SELECTION: &str = "palettes.no_selection";
 pub const PALETTES_COLORS_SECTION: &str = "palettes.colors_section";
 pub const PALETTES_COLORS_TITLE_FORMAT: &str = "palettes.colors_title_format";
+pub const PALETTES_COLORS_TITLE_ACTIVE_FORMAT: &str = "palettes.colors_title_active_format";
+pub const PALETTES_ACTIVE_HINT: &str = "palettes.active_hint";
 pub const PALETTES_COLORS_EMPTY: &str = "palettes.colors_empty";
 pub const PALETTES_ADD_COLOR: &str = "palettes.add_color";
 pub const PALETTES_APPLY_COLOR: &str = "palettes.apply_color";
@@ -143,6 +150,9 @@ const EN_TABLE: &[(&str, &str)] = &[
     (LANGUAGE_SPANISH, "Español"),
     (HISTORY_SECTION, "History"),
     (HISTORY_CLEAR, "Clear"),
+    (HISTORY_CLEAR_CONFIRM, "Confirm clear?"),
+    (HISTORY_EMPTY_ACTION_FORMAT, "No colours yet — press {} to pick one."),
+    (HISTORY_COPY_HINT, "Click a colour to copy it."),
     (HISTORY_EMPTY, "No colours yet"),
     (HISTORY_CLEARED, "History cleared"),
     (HISTORY_SAVE_FAILED, "Could not save history: {}"),
@@ -158,17 +168,20 @@ const EN_TABLE: &[(&str, &str)] = &[
     (OVERLAY_COPIED, "Copied"),
     (OVERLAY_COPY_FAILED, "Copy failed"),
     (OVERLAY_PALETTE_NAME_FORMAT, "Palette: {}"),
-    (OVERLAY_PALETTE_SWITCH_HINT, "←/→ · wheel"),
+    (OVERLAY_PALETTE_COLOR_FORMAT, "Palette: {} · {}"),
+    (OVERLAY_PALETTE_SWITCH_HINT, "Switch palette: ←/→ or wheel"),
     (OVERLAY_SAVE_HINT_FORMAT, "S: save to {}"),
     (OVERLAY_SAVE_ADDED_FORMAT, "Saved to {}"),
     (OVERLAY_SAVE_ALREADY_FORMAT, "Already in {}"),
     (OVERLAY_SAVE_FAILED, "Could not save to palette"),
     (SETTINGS_TAB_GENERAL, "General"),
     (SETTINGS_TAB_PALETTES, "Palettes"),
-    (PALETTES_EMPTY, "No palettes yet — create one."),
+    (PALETTES_EMPTY, "No palettes yet — create one with + New."),
+    (PALETTES_ACTIVE_HINT, "The active palette is the one shown in the pick overlay."),
     (PALETTES_NEW, "+ New"),
     (PALETTES_RENAME, "Rename"),
     (PALETTES_DELETE, "Delete"),
+    (PALETTES_DELETE_CONFIRM, "Confirm delete?"),
     (PALETTES_SET_ACTIVE, "Set active"),
     (PALETTES_ACTIVE, "Active"),
     (PALETTES_SAVE, "Save"),
@@ -177,14 +190,15 @@ const EN_TABLE: &[(&str, &str)] = &[
     (PALETTES_INFO_ACTIVE_FORMAT, "{} · active · {} colours"),
     (PALETTES_NO_SELECTION, "Select a palette to edit its colours."),
     (PALETTES_COLORS_SECTION, "Colours"),
-    (PALETTES_COLORS_TITLE_FORMAT, "Colours · {}"),
-    (PALETTES_COLORS_EMPTY, "No colours yet — add a HEX colour below."),
+    (PALETTES_COLORS_TITLE_FORMAT, "Colours — {}"),
+    (PALETTES_COLORS_TITLE_ACTIVE_FORMAT, "Colours — {} (active)"),
+    (PALETTES_COLORS_EMPTY, "No colours yet — type a HEX value below."),
     (PALETTES_ADD_COLOR, "Add colour"),
     (PALETTES_APPLY_COLOR, "Apply"),
     (PALETTES_REMOVE_COLOR, "Remove"),
     (PALETTES_MOVE_LEFT, "Move left"),
     (PALETTES_MOVE_RIGHT, "Move right"),
-    (PALETTES_HEX_HINT, "Select a tile to edit it; click it again to add a new colour."),
+    (PALETTES_HEX_HINT, "Select a colour to edit, remove or move it. Type a HEX value and press Add colour."),
     (PALETTES_NAME_PLACEHOLDER, "Palette name"),
     (PALETTES_HEX_PLACEHOLDER, "#rrggbb"),
     (PALETTES_NEW_NAME_FORMAT, "Palette {}"),
@@ -236,6 +250,9 @@ const ES_TABLE: &[(&str, &str)] = &[
     (LANGUAGE_SPANISH, "Español"),
     (HISTORY_SECTION, "Historial"),
     (HISTORY_CLEAR, "Borrar"),
+    (HISTORY_CLEAR_CONFIRM, "¿Confirmar borrado?"),
+    (HISTORY_EMPTY_ACTION_FORMAT, "Aún no hay colores: pulsa {} para elegir uno."),
+    (HISTORY_COPY_HINT, "Haz clic en un color para copiarlo."),
     (HISTORY_EMPTY, "Aún no hay colores"),
     (HISTORY_CLEARED, "Historial borrado"),
     (HISTORY_SAVE_FAILED, "No se pudo guardar el historial: {}"),
@@ -250,17 +267,20 @@ const ES_TABLE: &[(&str, &str)] = &[
     (OVERLAY_COPIED, "Copiado"),
     (OVERLAY_COPY_FAILED, "Error al copiar"),
     (OVERLAY_PALETTE_NAME_FORMAT, "Paleta: {}"),
-    (OVERLAY_PALETTE_SWITCH_HINT, "←/→ · rueda"),
+    (OVERLAY_PALETTE_COLOR_FORMAT, "Paleta: {} · {}"),
+    (OVERLAY_PALETTE_SWITCH_HINT, "Cambiar paleta: ←/→ o rueda"),
     (OVERLAY_SAVE_HINT_FORMAT, "S: guardar en {}"),
     (OVERLAY_SAVE_ADDED_FORMAT, "Guardado en {}"),
     (OVERLAY_SAVE_ALREADY_FORMAT, "Ya está en {}"),
     (OVERLAY_SAVE_FAILED, "No se pudo guardar en la paleta"),
     (SETTINGS_TAB_GENERAL, "General"),
     (SETTINGS_TAB_PALETTES, "Paletas"),
-    (PALETTES_EMPTY, "Aún no hay paletas: crea una."),
+    (PALETTES_EMPTY, "Aún no hay paletas: crea una con + Nueva."),
+    (PALETTES_ACTIVE_HINT, "La paleta activa es la que se muestra en el selector."),
     (PALETTES_NEW, "+ Nueva"),
     (PALETTES_RENAME, "Renombrar"),
     (PALETTES_DELETE, "Eliminar"),
+    (PALETTES_DELETE_CONFIRM, "¿Confirmar eliminación?"),
     (PALETTES_SET_ACTIVE, "Activar"),
     (PALETTES_ACTIVE, "Activa"),
     (PALETTES_SAVE, "Guardar"),
@@ -269,14 +289,15 @@ const ES_TABLE: &[(&str, &str)] = &[
     (PALETTES_INFO_ACTIVE_FORMAT, "{} · activa · {} colores"),
     (PALETTES_NO_SELECTION, "Selecciona una paleta para editar sus colores."),
     (PALETTES_COLORS_SECTION, "Colores"),
-    (PALETTES_COLORS_TITLE_FORMAT, "Colores · {}"),
-    (PALETTES_COLORS_EMPTY, "Aún no hay colores: añade un color HEX abajo."),
+    (PALETTES_COLORS_TITLE_FORMAT, "Colores — {}"),
+    (PALETTES_COLORS_TITLE_ACTIVE_FORMAT, "Colores — {} (activa)"),
+    (PALETTES_COLORS_EMPTY, "Aún no hay colores: escribe un valor HEX abajo."),
     (PALETTES_ADD_COLOR, "Añadir color"),
     (PALETTES_APPLY_COLOR, "Aplicar"),
     (PALETTES_REMOVE_COLOR, "Quitar"),
     (PALETTES_MOVE_LEFT, "Mover izq."),
     (PALETTES_MOVE_RIGHT, "Mover der."),
-    (PALETTES_HEX_HINT, "Selecciona una celda para editarla; pulsa otra vez para añadir un color."),
+    (PALETTES_HEX_HINT, "Selecciona un color para editarlo, quitarlo o moverlo. Escribe un valor HEX y pulsa Añadir color."),
     (PALETTES_NAME_PLACEHOLDER, "Nombre de paleta"),
     (PALETTES_HEX_PLACEHOLDER, "#rrggbb"),
     (PALETTES_NEW_NAME_FORMAT, "Paleta {}"),
@@ -522,8 +543,8 @@ mod tests {
             tr_fmt(Lang::Es, OVERLAY_PALETTE_NAME_FORMAT, "Material"),
             "Paleta: Material"
         );
-        assert_eq!(tr(Lang::En, OVERLAY_PALETTE_SWITCH_HINT), "←/→ · wheel");
-        assert_eq!(tr(Lang::Es, OVERLAY_PALETTE_SWITCH_HINT), "←/→ · rueda");
+        assert_eq!(tr(Lang::En, OVERLAY_PALETTE_SWITCH_HINT), "Switch palette: ←/→ or wheel");
+        assert_eq!(tr(Lang::Es, OVERLAY_PALETTE_SWITCH_HINT), "Cambiar paleta: ←/→ o rueda");
         assert_eq!(
             tr_fmt(Lang::En, OVERLAY_SAVE_HINT_FORMAT, "Material"),
             "S: save to Material"
@@ -576,8 +597,8 @@ mod tests {
         assert_eq!(tr(Lang::Es, SETTINGS_TAB_GENERAL), "General");
         assert_eq!(tr(Lang::En, SETTINGS_TAB_PALETTES), "Palettes");
         assert_eq!(tr(Lang::Es, SETTINGS_TAB_PALETTES), "Paletas");
-        assert_eq!(tr(Lang::En, PALETTES_EMPTY), "No palettes yet — create one.");
-        assert_eq!(tr(Lang::Es, PALETTES_EMPTY), "Aún no hay paletas: crea una.");
+        assert_eq!(tr(Lang::En, PALETTES_EMPTY), "No palettes yet — create one with + New.");
+        assert_eq!(tr(Lang::Es, PALETTES_EMPTY), "Aún no hay paletas: crea una con + Nueva.");
         assert_eq!(tr(Lang::En, PALETTES_NEW), "+ New");
         assert_eq!(tr(Lang::Es, PALETTES_NEW), "+ Nueva");
         assert_eq!(tr(Lang::En, PALETTES_RENAME), "Rename");
@@ -590,8 +611,8 @@ mod tests {
         assert_eq!(tr(Lang::Es, PALETTES_ADD_COLOR), "Añadir color");
         assert_eq!(tr(Lang::En, PALETTES_APPLY_COLOR), "Apply");
         assert_eq!(tr(Lang::Es, PALETTES_APPLY_COLOR), "Aplicar");
-        assert_eq!(tr(Lang::En, PALETTES_COLORS_EMPTY), "No colours yet — add a HEX colour below.");
-        assert_eq!(tr(Lang::Es, PALETTES_COLORS_EMPTY), "Aún no hay colores: añade un color HEX abajo.");
+        assert_eq!(tr(Lang::En, PALETTES_COLORS_EMPTY), "No colours yet — type a HEX value below.");
+        assert_eq!(tr(Lang::Es, PALETTES_COLORS_EMPTY), "Aún no hay colores: escribe un valor HEX abajo.");
         assert_eq!(tr(Lang::En, PALETTES_STATUS_CREATED), "Palette created");
         assert_eq!(tr(Lang::Es, PALETTES_STATUS_CREATED), "Paleta creada");
         assert_eq!(tr(Lang::En, PALETTES_STATUS_DELETED), "Palette deleted");
@@ -680,6 +701,77 @@ mod tests {
         }
         assert_eq!(lookup(Lang::Es, PALETTES_ERROR_INVALID_COLOR), Some("Escribe un color HEX válido como #1a2b3c."));
         assert_eq!(tr(Lang::Es, "palettes.missing"), "palettes.missing");
+    }
+
+    #[test]
+    fn ux_microcopy_and_confirmations_are_localized_with_fallback() {
+        assert_eq!(tr(Lang::En, HISTORY_CLEAR_CONFIRM), "Confirm clear?");
+        assert_eq!(tr(Lang::Es, HISTORY_CLEAR_CONFIRM), "¿Confirmar borrado?");
+        assert_eq!(tr(Lang::En, PALETTES_DELETE_CONFIRM), "Confirm delete?");
+        assert_eq!(tr(Lang::Es, PALETTES_DELETE_CONFIRM), "¿Confirmar eliminación?");
+        assert_eq!(
+            tr_fmt(Lang::En, HISTORY_EMPTY_ACTION_FORMAT, "Ctrl+Alt+C"),
+            "No colours yet — press Ctrl+Alt+C to pick one."
+        );
+        assert_eq!(
+            tr_fmt(Lang::Es, HISTORY_EMPTY_ACTION_FORMAT, "Ctrl+Alt+C"),
+            "Aún no hay colores: pulsa Ctrl+Alt+C para elegir uno."
+        );
+        assert_eq!(tr(Lang::En, HISTORY_COPY_HINT), "Click a colour to copy it.");
+        assert_eq!(tr(Lang::Es, HISTORY_COPY_HINT), "Haz clic en un color para copiarlo.");
+        assert_eq!(
+            tr(Lang::En, PALETTES_HEX_HINT),
+            "Select a colour to edit, remove or move it. Type a HEX value and press Add colour."
+        );
+        assert_eq!(
+            tr(Lang::Es, PALETTES_HEX_HINT),
+            "Selecciona un color para editarlo, quitarlo o moverlo. Escribe un valor HEX y pulsa Añadir color."
+        );
+        assert_eq!(
+            tr(Lang::En, PALETTES_ACTIVE_HINT),
+            "The active palette is the one shown in the pick overlay."
+        );
+        assert_eq!(
+            tr(Lang::Es, PALETTES_ACTIVE_HINT),
+            "La paleta activa es la que se muestra en el selector."
+        );
+        assert_eq!(
+            tr_fmt(Lang::En, PALETTES_COLORS_TITLE_FORMAT, "Tailwind"),
+            "Colours — Tailwind"
+        );
+        assert_eq!(
+            tr_fmt(Lang::Es, PALETTES_COLORS_TITLE_FORMAT, "Tailwind"),
+            "Colores — Tailwind"
+        );
+        assert_eq!(
+            tr_fmt(Lang::En, PALETTES_COLORS_TITLE_ACTIVE_FORMAT, "Material"),
+            "Colours — Material (active)"
+        );
+        assert_eq!(
+            tr_fmt(Lang::Es, PALETTES_COLORS_TITLE_ACTIVE_FORMAT, "Material"),
+            "Colores — Material (activa)"
+        );
+        assert_eq!(
+            tr_fmt2(Lang::En, OVERLAY_PALETTE_COLOR_FORMAT, "Material", "#4caf50"),
+            "Palette: Material · #4caf50"
+        );
+        assert_eq!(
+            tr_fmt2(Lang::Es, OVERLAY_PALETTE_COLOR_FORMAT, "Material", "#4caf50"),
+            "Paleta: Material · #4caf50"
+        );
+        for key in [
+            HISTORY_CLEAR_CONFIRM,
+            HISTORY_EMPTY_ACTION_FORMAT,
+            HISTORY_COPY_HINT,
+            PALETTES_DELETE_CONFIRM,
+            PALETTES_ACTIVE_HINT,
+            PALETTES_COLORS_TITLE_ACTIVE_FORMAT,
+            OVERLAY_PALETTE_COLOR_FORMAT,
+        ] {
+            assert!(lookup(Lang::En, key).is_some(), "missing EN for {key}");
+            assert!(lookup(Lang::Es, key).is_some(), "missing ES for {key}");
+        }
+        assert_eq!(tr(Lang::Es, "ux.missing"), "ux.missing");
     }
 
     #[test]

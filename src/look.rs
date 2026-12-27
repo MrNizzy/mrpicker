@@ -323,6 +323,35 @@ pub struct SettingsPalette {
     pub accent_soft: Rgb,
     pub accent_text: Rgb,
     pub error: Rgb,
+    /// Subtle boundary for disabled controls (exempt from 3:1).
+    pub disabled_border: Rgb,
+    /// Muted label colour for disabled controls (exempt from 4.5:1).
+    pub disabled_text: Rgb,
+}
+
+/// WCAG 2.x relative luminance for an sRGB color in `0..=1`.
+pub fn relative_luminance(color: Rgb) -> f64 {
+    let linear = |channel: u8| {
+        let value = f64::from(channel) / 255.0;
+        if value <= 0.03928 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
+}
+
+/// WCAG contrast ratio between two colors in `1..=21`.
+pub fn contrast_ratio(a: Rgb, b: Rgb) -> f64 {
+    let first = relative_luminance(a);
+    let second = relative_luminance(b);
+    let (lighter, darker) = if first >= second {
+        (first, second)
+    } else {
+        (second, first)
+    };
+    (lighter + 0.05) / (darker + 0.05)
 }
 
 pub fn parse_hex_color(raw: &str) -> Option<Rgb> {
@@ -377,12 +406,14 @@ pub fn resolve_settings_palette(
                 control_text: Rgb::new(245, 245, 247),
                 hover_bg: Rgb::new(30, 31, 37),
                 pressed_bg: Rgb::new(38, 40, 48),
-                border: Rgb::new(47, 48, 57),
+                border: Rgb::new(104, 107, 120),
                 card_border: Rgb::new(32, 32, 38),
                 accent: Rgb::new(76, 194, 255),
                 accent_soft: Rgb::new(0, 0, 0),
                 accent_text: Rgb::new(0, 0, 0),
                 error: Rgb::new(255, 153, 164),
+                disabled_border: Rgb::new(32, 32, 38),
+                disabled_text: Rgb::new(0, 0, 0),
             },
             0.20,
         )
@@ -392,17 +423,19 @@ pub fn resolve_settings_palette(
                 window_bg: Rgb::new(20, 21, 25),
                 card_bg: Rgb::new(29, 31, 37),
                 text: Rgb::new(240, 242, 247),
-                muted_text: Rgb::new(155, 161, 176),
+                muted_text: Rgb::new(166, 171, 184),
                 control_bg: Rgb::new(39, 42, 50),
                 control_text: Rgb::new(240, 242, 247),
                 hover_bg: Rgb::new(47, 51, 61),
                 pressed_bg: Rgb::new(55, 60, 72),
-                border: Rgb::new(62, 67, 79),
+                border: Rgb::new(110, 116, 132),
                 card_border: Rgb::new(47, 50, 59),
                 accent: Rgb::new(76, 194, 255),
                 accent_soft: Rgb::new(0, 0, 0),
                 accent_text: Rgb::new(0, 0, 0),
                 error: Rgb::new(255, 130, 140),
+                disabled_border: Rgb::new(47, 50, 59),
+                disabled_text: Rgb::new(0, 0, 0),
             },
             0.16,
         )
@@ -417,16 +450,19 @@ pub fn resolve_settings_palette(
                 control_text: Rgb::new(24, 26, 32),
                 hover_bg: Rgb::new(238, 241, 247),
                 pressed_bg: Rgb::new(227, 232, 242),
-                border: Rgb::new(214, 218, 227),
+                border: Rgb::new(122, 128, 144),
                 card_border: Rgb::new(228, 230, 236),
                 accent: Rgb::new(0, 103, 192),
                 accent_soft: Rgb::new(0, 0, 0),
                 accent_text: Rgb::new(255, 255, 255),
                 error: Rgb::new(196, 43, 28),
+                disabled_border: Rgb::new(228, 230, 236),
+                disabled_text: Rgb::new(0, 0, 0),
             },
             0.14,
         )
     };
+    palette.disabled_text = blend_color(palette.control_bg, palette.muted_text, 0.55);
     let accent = accent
         .and_then(parse_hex_color)
         .unwrap_or(palette.accent);
@@ -953,6 +989,95 @@ hg_blur = 1
         assert_eq!(blend_color(a, b, 0.5), Rgb::new(128, 50, 150));
         assert_eq!(blend_color(a, b, -1.0), a);
         assert_eq!(blend_color(a, b, 2.0), b);
+    }
+
+    #[test]
+    fn wcag_relative_luminance_and_contrast_ratio_match_known_values() {
+        assert!((relative_luminance(Rgb::new(0, 0, 0)) - 0.0).abs() < 1e-9);
+        assert!((relative_luminance(Rgb::new(255, 255, 255)) - 1.0).abs() < 1e-9);
+        assert!((contrast_ratio(Rgb::new(0, 0, 0), Rgb::new(255, 255, 255)) - 21.0).abs() < 1e-6);
+        assert!((contrast_ratio(Rgb::new(255, 255, 255), Rgb::new(0, 0, 0)) - 21.0).abs() < 1e-6);
+        assert!((contrast_ratio(Rgb::new(10, 20, 30), Rgb::new(10, 20, 30)) - 1.0).abs() < 1e-9);
+        assert!(contrast_ratio(Rgb::new(0, 0, 0), Rgb::new(118, 118, 118)) >= 4.5);
+    }
+
+    #[test]
+    fn settings_palette_meets_wcag_non_text_and_text_contrast() {
+        for (theme, dark) in [
+            (Theme::Light, false),
+            (Theme::Dark, true),
+            (Theme::Black, true),
+        ] {
+            let p = resolve_settings_palette(theme, dark, None);
+            for (background, label) in [
+                (p.card_bg, "card_bg"),
+                (p.window_bg, "window_bg"),
+                (p.control_bg, "control_bg"),
+            ] {
+                assert!(
+                    contrast_ratio(p.border, background) >= 3.0,
+                    "{theme:?}: border vs {label} = {:.2}",
+                    contrast_ratio(p.border, background)
+                );
+            }
+            for (background, label) in [
+                (p.card_bg, "card_bg"),
+                (p.control_bg, "control_bg"),
+                (p.hover_bg, "hover_bg"),
+                (p.pressed_bg, "pressed_bg"),
+                (p.accent_soft, "accent_soft"),
+            ] {
+                assert!(
+                    contrast_ratio(p.text, background) >= 4.5,
+                    "{theme:?}: text vs {label} = {:.2}",
+                    contrast_ratio(p.text, background)
+                );
+            }
+            for (background, label) in [
+                (p.card_bg, "card_bg"),
+                (p.control_bg, "control_bg"),
+                (p.hover_bg, "hover_bg"),
+                (p.pressed_bg, "pressed_bg"),
+            ] {
+                assert!(
+                    contrast_ratio(p.muted_text, background) >= 4.5,
+                    "{theme:?}: muted_text vs {label} = {:.2}",
+                    contrast_ratio(p.muted_text, background)
+                );
+            }
+            assert!(
+                contrast_ratio(p.error, p.card_bg) >= 4.5,
+                "{theme:?}: error vs card_bg"
+            );
+            assert!(
+                contrast_ratio(p.error, p.control_bg) >= 4.5,
+                "{theme:?}: error vs control_bg"
+            );
+            assert!(
+                contrast_ratio(p.accent, p.card_bg) >= 3.0,
+                "{theme:?}: accent vs card_bg"
+            );
+            assert!(
+                contrast_ratio(p.accent_text, p.accent) >= 4.5,
+                "{theme:?}: accent_text vs accent = {:.2}",
+                contrast_ratio(p.accent_text, p.accent)
+            );
+            assert_ne!(p.card_border, p.card_bg, "{theme:?}: decorative border visible");
+            assert!(
+                contrast_ratio(p.card_border, p.card_bg) < 3.0,
+                "{theme:?}: decorative card border stays subtle"
+            );
+            assert_ne!(p.disabled_border, p.border);
+            assert_ne!(p.disabled_text, p.muted_text);
+            assert!(
+                contrast_ratio(p.disabled_border, p.control_bg) < 3.0,
+                "{theme:?}: disabled border is exempt from 3:1"
+            );
+            assert!(
+                contrast_ratio(p.disabled_border, p.control_bg) > 1.05,
+                "{theme:?}: disabled border stays visible"
+            );
+        }
     }
 
     #[test]

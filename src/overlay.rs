@@ -57,15 +57,16 @@ pub const BAR_TILE_RADIUS: i32 = 6;
 pub const BAR_MAX_TILES: usize = 16;
 pub const BAR_CARD_MIN_W: i32 = 220;
 pub const BAR_PAD_X: i32 = 18;
-pub const BAR_PAD_TOP: i32 = 10;
+pub const BAR_PAD_TOP: i32 = 8;
 pub const BAR_NAME_HEIGHT: i32 = 16;
-pub const BAR_GRID_TOP: i32 = BAR_PAD_TOP + BAR_NAME_HEIGHT + 8;
+pub const BAR_HINT_TOP: i32 = BAR_PAD_TOP + BAR_NAME_HEIGHT;
+pub const BAR_HINT_HEIGHT: i32 = 14;
+pub const BAR_GRID_TOP: i32 = BAR_HINT_TOP + BAR_HINT_HEIGHT + 6;
 pub const BAR_PAD_BOTTOM: i32 = 10;
 pub const BAR_CARD_H: i32 = BAR_GRID_TOP + BAR_TILE_PX + BAR_PAD_BOTTOM;
 pub const BAR_CARD_RADIUS: i32 = 14;
 pub const BAR_SHADOW_MARGIN: i32 = 10;
 pub const BAR_DOCK_GAP: i32 = 24;
-pub const BAR_SWITCH_HINT_W: i32 = 84;
 
 const _: () = {
     assert!(GRID_LEFT >= 0 && GRID_TOP >= 0);
@@ -433,13 +434,12 @@ pub fn palette_bar_tile_rect(color_count: usize, index: usize) -> Option<Rect> {
 }
 
 /// Card-local palette name label rectangle.
-pub fn palette_bar_name_rect(color_count: usize, can_cycle: bool) -> Option<Rect> {
+pub fn palette_bar_name_rect(color_count: usize, _can_cycle: bool) -> Option<Rect> {
     let card_w = palette_bar_card_width(color_count)?;
-    let right = card_w - BAR_PAD_X - if can_cycle { BAR_SWITCH_HINT_W } else { 0 };
     Some(Rect {
         left: BAR_PAD_X,
         top: BAR_PAD_TOP,
-        width: (right - BAR_PAD_X).max(0),
+        width: (card_w - BAR_PAD_X * 2).max(0),
         height: BAR_NAME_HEIGHT,
     })
 }
@@ -448,10 +448,10 @@ pub fn palette_bar_name_rect(color_count: usize, can_cycle: bool) -> Option<Rect
 pub fn palette_bar_switch_rect(color_count: usize) -> Option<Rect> {
     let card_w = palette_bar_card_width(color_count)?;
     Some(Rect {
-        left: (card_w - BAR_PAD_X - BAR_SWITCH_HINT_W).max(0),
-        top: BAR_PAD_TOP,
-        width: BAR_SWITCH_HINT_W,
-        height: BAR_NAME_HEIGHT,
+        left: BAR_PAD_X,
+        top: BAR_HINT_TOP,
+        width: (card_w - BAR_PAD_X * 2).max(0),
+        height: BAR_HINT_HEIGHT,
     })
 }
 
@@ -540,6 +540,114 @@ pub fn palette_bar_hit_test(
     match palette_bar_card_screen_rect(bar_position, color_count) {
         Some(card) if card.contains(point.0, point.1) => PaletteBarHit::Empty,
         _ => PaletteBarHit::Outside,
+    }
+}
+
+/// Hover/pressed state of the palette-bar swatches. Hover is cleared when the
+/// pointer leaves a swatch, on click and when the palette switches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PaletteBarHover {
+    pub hovered: Option<usize>,
+    pub pressed: Option<usize>,
+}
+
+impl PaletteBarHover {
+    pub fn update_hover(
+        &mut self,
+        point: (i32, i32),
+        bar_position: (i32, i32),
+        color_count: usize,
+    ) -> bool {
+        let next = palette_bar_swatch_at(point, bar_position, color_count);
+        let changed = next != self.hovered;
+        self.hovered = next;
+        changed
+    }
+
+    pub fn clear_hover(&mut self) -> bool {
+        let changed = self.hovered.is_some();
+        self.hovered = None;
+        changed
+    }
+
+    pub fn on_click_swatch(&mut self, index: usize) -> bool {
+        let changed = self.hovered.is_some() || self.pressed != Some(index);
+        self.hovered = None;
+        self.pressed = Some(index);
+        changed
+    }
+
+    pub fn reset(&mut self) -> bool {
+        let changed = *self != Self::default();
+        *self = Self::default();
+        changed
+    }
+}
+
+/// Hovered swatch colour formatted as `#rrggbb`.
+pub fn palette_bar_hover_hex(
+    view: &ActivePaletteView,
+    hovered: Option<usize>,
+) -> Option<String> {
+    hovered
+        .and_then(|index| view.colors.get(index))
+        .map(|color| color.to_hex())
+}
+
+/// Header text for the palette bar: palette name, plus the hovered swatch HEX.
+pub fn palette_bar_label_text(
+    lang: Lang,
+    palette_name: &str,
+    hover_hex: Option<&str>,
+) -> String {
+    match hover_hex {
+        Some(hex) => crate::i18n::tr_fmt2(
+            lang,
+            crate::i18n::OVERLAY_PALETTE_COLOR_FORMAT,
+            palette_name,
+            hex,
+        ),
+        None => crate::i18n::tr_fmt(
+            lang,
+            crate::i18n::OVERLAY_PALETTE_NAME_FORMAT,
+            palette_name,
+        ),
+    }
+}
+
+/// Combined hover label for a view + hover state.
+pub fn palette_bar_hover_label(
+    view: &ActivePaletteView,
+    hover: &PaletteBarHover,
+    lang: Lang,
+) -> String {
+    let hover_hex = palette_bar_hover_hex(view, hover.hovered);
+    palette_bar_label_text(lang, &view.name, hover_hex.as_deref())
+}
+
+/// Visual feedback for a palette-bar swatch while hovered or pressed.
+pub fn palette_bar_swatch_fill(color: Rgb, hovered: bool, pressed: bool) -> Rgb {
+    if pressed {
+        mix_color(color, Rgb::new(255, 255, 255), 0.25)
+    } else if hovered {
+        mix_color(color, Rgb::new(255, 255, 255), 0.12)
+    } else {
+        color
+    }
+}
+
+/// Accent outline drawn around a hovered or pressed swatch.
+pub fn palette_bar_swatch_ring(
+    accent: Rgb,
+    is_hovered: bool,
+    is_pressed: bool,
+) -> Option<(Rgb, i32)> {
+    if is_pressed {
+        Some((accent, 3))
+    } else if is_hovered {
+        Some((accent, 2))
+    } else {
+        None
     }
 }
 
@@ -1167,8 +1275,8 @@ mod platform {
     use crate::color::Rgb;
     use crate::format::{ColorFormat, format_color, format_overlay_value};
     use crate::i18n::{
-        Lang, OVERLAY_COPIED, OVERLAY_COPY_FAILED, OVERLAY_HINT, OVERLAY_PALETTE_NAME_FORMAT,
-        OVERLAY_PALETTE_SWITCH_HINT, OVERLAY_SAVE_ADDED_FORMAT, OVERLAY_SAVE_ALREADY_FORMAT,
+        Lang, OVERLAY_COPIED, OVERLAY_COPY_FAILED, OVERLAY_HINT, OVERLAY_PALETTE_SWITCH_HINT,
+        OVERLAY_SAVE_ADDED_FORMAT, OVERLAY_SAVE_ALREADY_FORMAT,
         OVERLAY_SAVE_FAILED, OVERLAY_SAVE_HINT_FORMAT, tr, tr_fmt,
     };
     use crate::palettes::PaletteStore;
@@ -1181,7 +1289,7 @@ mod platform {
     use windows::Win32::Graphics::Gdi::{
         AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION,
         CreateCompatibleDC, CreateDIBSection, CreateFontW, DIB_RGB_COLORS, DRAW_TEXT_FORMAT,
-        DT_CENTER, DT_END_ELLIPSIS, DT_LEFT, DT_RIGHT, DT_SINGLELINE, DT_VCENTER, DeleteDC,
+        DT_CENTER, DT_END_ELLIPSIS, DT_LEFT, DT_SINGLELINE, DT_VCENTER, DeleteDC,
         DeleteObject, DrawTextW, GdiFlush, GetDC, HDC, HFONT, HGDIOBJ, ReleaseDC, SelectObject,
         SetBkMode, SetTextColor, TRANSPARENT,
     };
@@ -1741,6 +1849,9 @@ mod platform {
 
     struct PaletteBarSurface {
         surface: LayeredSurface,
+        base: Vec<u8>,
+        palette: OverlayPalette,
+        lang: Lang,
         surface_size: (i32, i32),
         name_font: HFONT,
         hint_font: HFONT,
@@ -1751,47 +1862,75 @@ mod platform {
             palette: OverlayPalette,
             lang: Lang,
             view: &ActivePaletteView,
+            hover: &PaletteBarHover,
         ) -> Result<Self, OverlayError> {
             let count = view.colors.len().min(BAR_MAX_TILES);
             let (surface_w, surface_h) =
                 palette_bar_surface_size(count).ok_or(OverlayError::InvalidBounds)?;
-            let mut surface = LayeredSurface::create(surface_w, surface_h)?;
+            let surface = LayeredSurface::create(surface_w, surface_h)?;
             let base = super::build_palette_bar_base(surface_w, surface_h, count, palette);
-            surface.pixels().copy_from_slice(&base);
-            let name_font = create_ui_font(-13, 600);
+            let name_font = create_ui_font(-12, 600);
             let hint_font = create_ui_font(-12, 400);
+            let mut bar = Self {
+                surface,
+                base,
+                palette,
+                lang,
+                surface_size: (surface_w, surface_h),
+                name_font,
+                hint_font,
+            };
+            bar.render(view, hover);
+            Ok(bar)
+        }
+
+        fn render(&mut self, view: &ActivePaletteView, hover: &PaletteBarHover) {
+            let count = view.colors.len().min(BAR_MAX_TILES);
+            let (surface_w, surface_h) = self.surface_size;
             let stride = surface_w as usize * 4;
             let card_offset = (BAR_SHADOW_MARGIN, BAR_SHADOW_MARGIN);
+            let palette = self.palette;
+            self.surface.pixels().copy_from_slice(&self.base);
             {
-                let pixels = surface.pixels();
+                let pixels = self.surface.pixels();
                 for (index, &tile_color) in view.colors.iter().enumerate().take(count) {
                     let Some(tile) = palette_bar_tile_rect(count, index) else {
                         break;
                     };
                     let rect = tile.offset(card_offset.0, card_offset.1);
+                    let is_hovered = hover.hovered == Some(index);
+                    let is_pressed = hover.pressed == Some(index);
+                    let fill = super::palette_bar_swatch_fill(tile_color, is_hovered, is_pressed);
                     super::draw_rounded_rect_bgra(
                         pixels,
                         stride,
                         rect,
                         BAR_TILE_RADIUS,
-                        tile_color,
+                        fill,
                         1.0,
                     );
+                    let base_border = mix_color(
+                        crate::look::contrast_text(tile_color),
+                        palette.card_bg,
+                        0.55,
+                    );
+                    let (ring_color, ring_width) = super::palette_bar_swatch_ring(
+                        palette.accent,
+                        is_hovered,
+                        is_pressed,
+                    )
+                    .unwrap_or((base_border, 1));
                     super::draw_rounded_frame_bgra(
                         pixels,
                         stride,
                         rect,
                         BAR_TILE_RADIUS,
-                        1,
-                        mix_color(
-                            crate::look::contrast_text(tile_color),
-                            palette.card_bg,
-                            0.55,
-                        ),
+                        ring_width,
+                        ring_color,
                     );
                 }
             }
-            let hdc = surface.hdc;
+            let hdc = self.surface.hdc;
             let mut text_rects = Vec::with_capacity(2);
             if let Some(name) = palette_bar_name_rect(count, view.can_cycle) {
                 let rect = (
@@ -1800,10 +1939,10 @@ mod platform {
                     card_offset.0 + name.right(),
                     card_offset.1 + name.bottom(),
                 );
-                let text = tr_fmt(lang, OVERLAY_PALETTE_NAME_FORMAT, &view.name);
+                let text = super::palette_bar_hover_label(view, hover, self.lang);
                 draw_text(
                     hdc,
-                    name_font,
+                    self.name_font,
                     &text,
                     rect,
                     palette.text,
@@ -1820,18 +1959,18 @@ mod platform {
                 );
                 draw_text(
                     hdc,
-                    hint_font,
-                    tr(lang, OVERLAY_PALETTE_SWITCH_HINT),
+                    self.hint_font,
+                    tr(self.lang, OVERLAY_PALETTE_SWITCH_HINT),
                     rect,
-                    palette.muted_text,
-                    DT_RIGHT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+                    palette.text,
+                    DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
                 );
                 text_rects.push(rect);
             }
             unsafe {
                 let _ = GdiFlush();
             }
-            let pixels = surface.pixels();
+            let pixels = self.surface.pixels();
             for (left, top, right, bottom) in text_rects {
                 let x0 = left.max(0) as usize;
                 let y0 = top.max(0) as usize;
@@ -1847,12 +1986,6 @@ mod platform {
                     }
                 }
             }
-            Ok(Self {
-                surface,
-                surface_size: (surface_w, surface_h),
-                name_font,
-                hint_font,
-            })
         }
 
         fn present(&self, hwnd: HWND, position: (i32, i32)) -> Result<(), OverlayError> {
@@ -1886,6 +2019,8 @@ mod platform {
         bar_hwnd: HWND,
         bar_surface: Option<PaletteBarSurface>,
         bar_rendered: Option<ActivePaletteView>,
+        bar_hover: PaletteBarHover,
+        bar_rendered_hover: PaletteBarHover,
         bar_position: (i32, i32),
         bar_visible: bool,
         bar_monitor: Rect,
@@ -1994,6 +2129,18 @@ mod platform {
             self.last_render = Instant::now();
         }
 
+        fn update_bar_hover(&mut self, point: (i32, i32)) -> bool {
+            let Some(view) = active_palette_view(&self.palettes) else {
+                return self.bar_hover.clear_hover();
+            };
+            let count = view.colors.len().min(BAR_MAX_TILES);
+            if count == 0 {
+                return self.bar_hover.clear_hover();
+            }
+            self.bar_hover
+                .update_hover(point, self.bar_position, count)
+        }
+
         fn update_bar(&mut self) {
             let view = active_palette_view(&self.palettes);
             let visible = view
@@ -2011,36 +2158,58 @@ mod platform {
                 }
                 self.bar_surface = None;
                 self.bar_rendered = None;
+                self.bar_hover = PaletteBarHover::default();
+                self.bar_rendered_hover = PaletteBarHover::default();
                 return;
             }
             let view = view.expect("visible bar has an active view");
-            if self.bar_visible && self.bar_rendered.as_ref() == Some(&view) {
-                return;
-            }
             let count = view.colors.len().min(BAR_MAX_TILES);
             let Some(position) = palette_bar_surface_position(self.bar_monitor, count) else {
                 return;
             };
             let palette = self.loupe_surface.palette;
             let lang = self.loupe_surface.lang;
-            match PaletteBarSurface::new(palette, lang, &view) {
-                Ok(surface) => {
-                    if !self.bar_hwnd.0.is_null() {
-                        if let Err(error) = surface.present(self.bar_hwnd, position) {
-                            eprintln!("mrpicker: palette bar present failed: {error}");
-                        }
-                        if !self.bar_visible {
-                            unsafe {
-                                let _ = ShowWindow(self.bar_hwnd, SW_SHOWNOACTIVATE);
+            let view_changed = self.bar_rendered.as_ref() != Some(&view);
+            if view_changed {
+                self.bar_hover.reset();
+            }
+            let hover = self.bar_hover;
+            if view_changed || self.bar_surface.is_none() {
+                match PaletteBarSurface::new(palette, lang, &view, &hover) {
+                    Ok(surface) => {
+                        if !self.bar_hwnd.0.is_null() {
+                            if let Err(error) = surface.present(self.bar_hwnd, position) {
+                                eprintln!("mrpicker: palette bar present failed: {error}");
                             }
-                            self.bar_visible = true;
+                            if !self.bar_visible {
+                                unsafe {
+                                    let _ = ShowWindow(self.bar_hwnd, SW_SHOWNOACTIVATE);
+                                }
+                                self.bar_visible = true;
+                            }
                         }
+                        self.bar_position = position;
+                        self.bar_surface = Some(surface);
+                        self.bar_rendered = Some(view);
+                        self.bar_rendered_hover = hover;
                     }
-                    self.bar_position = position;
-                    self.bar_surface = Some(surface);
-                    self.bar_rendered = Some(view);
+                    Err(error) => eprintln!("mrpicker: palette bar failed: {error}"),
                 }
-                Err(error) => eprintln!("mrpicker: palette bar failed: {error}"),
+                return;
+            }
+            if self.bar_rendered_hover == hover {
+                return;
+            }
+            let hwnd = self.bar_hwnd;
+            let bar_position = self.bar_position;
+            if let Some(surface) = self.bar_surface.as_mut() {
+                surface.render(&view, &hover);
+                if !hwnd.0.is_null()
+                    && let Err(error) = surface.present(hwnd, bar_position)
+                {
+                    eprintln!("mrpicker: palette bar present failed: {error}");
+                }
+                self.bar_rendered_hover = hover;
             }
         }
 
@@ -2118,15 +2287,25 @@ mod platform {
                 if count > 0 {
                     match palette_bar_hit_test(point, self.bar_position, count) {
                         PaletteBarHit::Swatch(index) => {
+                            self.bar_hover.on_click_swatch(index);
+                            self.update_bar();
                             if let Some(&color) = view.colors.get(index) {
                                 self.copy_swatch(color);
                             }
                             return;
                         }
-                        PaletteBarHit::Empty => return,
+                        PaletteBarHit::Empty => {
+                            if self.bar_hover.clear_hover() {
+                                self.update_bar();
+                            }
+                            return;
+                        }
                         PaletteBarHit::Outside => {}
                     }
                 }
+            }
+            if self.bar_hover.reset() {
+                self.update_bar();
             }
             let loupe_rect = Rect {
                 left: self.loupe_position.0,
@@ -2167,6 +2346,7 @@ mod platform {
             if !changed {
                 return;
             }
+            self.bar_hover.reset();
             self.update_bar();
             self.redraw(true);
         }
@@ -2199,6 +2379,8 @@ mod platform {
             ACTIVE_OVERLAY.store(0, Ordering::SeqCst);
             self.bar_surface = None;
             self.bar_rendered = None;
+            self.bar_hover = PaletteBarHover::default();
+            self.bar_rendered_hover = PaletteBarHover::default();
             if !self.bar_hwnd.0.is_null() {
                 unsafe {
                     let _ = DestroyWindow(self.bar_hwnd);
@@ -2251,8 +2433,12 @@ mod platform {
                         return LRESULT(0);
                     }
                     let point = unpack_point(PENDING_MOVE.load(Ordering::SeqCst));
+                    let bar_changed = runtime.update_bar_hover(point);
                     runtime.pending_cursor = point;
                     runtime.tick();
+                    if bar_changed {
+                        runtime.update_bar();
+                    }
                     return LRESULT(0);
                 }
                 WM_APP_OVERLAY_PICK => {
@@ -2572,6 +2758,8 @@ mod platform {
             bar_hwnd: HWND::default(),
             bar_surface: None,
             bar_rendered: None,
+            bar_hover: PaletteBarHover::default(),
+            bar_rendered_hover: PaletteBarHover::default(),
             bar_position: initial_bar_position,
             bar_visible: false,
             bar_monitor,
@@ -3406,5 +3594,98 @@ mod tests {
         assert_eq!(&pixels[(2 * stride + 12)..(2 * stride + 16)], &[3, 2, 1, 255]);
         fill_bgra_rect(&mut pixels, stride, -5, -5, 2, 2, Rgb::new(9, 9, 9));
         assert_eq!(&pixels[0..4], &[0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn palette_bar_hover_tracks_swatches_clears_outside_and_shows_hex() {
+        use crate::i18n::Lang;
+        use crate::palettes::PaletteStore;
+
+        let store = PaletteStore::defaults();
+        let view = active_palette_view(&store).expect("default active palette");
+        let monitor = Rect::new(0, 0, 1920, 1080).unwrap();
+        let count = view.colors.len();
+        let position = palette_bar_surface_position(monitor, count).expect("bar position");
+        let tile = palette_bar_swatch_screen_rect(position, count, 8).expect("tile 8");
+        let point = (tile.left + tile.width / 2, tile.top + tile.height / 2);
+
+        let mut hover = PaletteBarHover::default();
+        assert!(hover.update_hover(point, position, count));
+        assert_eq!(hover.hovered, Some(8));
+        assert!(!hover.update_hover(point, position, count), "unchanged hover");
+        assert_eq!(
+            palette_bar_hover_hex(&view, hover.hovered).as_deref(),
+            Some("#4caf50")
+        );
+        assert_eq!(
+            palette_bar_hover_label(&view, &hover, Lang::En),
+            "Palette: Material · #4caf50"
+        );
+        assert_eq!(
+            palette_bar_hover_label(&view, &hover, Lang::Es),
+            "Paleta: Material · #4caf50"
+        );
+
+        let outside = (position.0 - 12, position.1 - 12);
+        assert!(hover.update_hover(outside, position, count));
+        assert_eq!(hover.hovered, None);
+        assert_eq!(palette_bar_hover_hex(&view, hover.hovered), None);
+        assert_eq!(
+            palette_bar_hover_label(&view, &hover, Lang::En),
+            "Palette: Material"
+        );
+        assert!(!hover.update_hover(outside, position, count));
+
+        assert!(hover.update_hover(point, position, count));
+        assert!(hover.on_click_swatch(8));
+        assert_eq!(hover.hovered, None, "click clears hover");
+        assert_eq!(hover.pressed, Some(8));
+        assert!(hover.reset());
+        assert_eq!(hover, PaletteBarHover::default());
+        assert!(!hover.clear_hover());
+        assert_eq!(palette_bar_hover_hex(&view, Some(99)), None);
+    }
+
+    #[test]
+    fn palette_bar_hover_and_pressed_swatch_feedback_is_distinct() {
+        let color = Rgb::new(0x4c, 0xaf, 0x50);
+        let accent = Rgb::new(76, 194, 255);
+        assert_eq!(palette_bar_swatch_fill(color, false, false), color);
+        let hovered = palette_bar_swatch_fill(color, true, false);
+        let pressed = palette_bar_swatch_fill(color, false, true);
+        assert_ne!(hovered, color);
+        assert_ne!(pressed, hovered);
+        assert_eq!(palette_bar_swatch_ring(accent, false, false), None);
+        assert_eq!(
+            palette_bar_swatch_ring(accent, true, false),
+            Some((accent, 2))
+        );
+        assert_eq!(
+            palette_bar_swatch_ring(accent, false, true),
+            Some((accent, 3))
+        );
+    }
+
+    #[test]
+    fn palette_bar_geometry_keeps_title_hint_and_targets_readable() {
+        for count in 1..=BAR_MAX_TILES {
+            let card_w = palette_bar_card_width(count).unwrap();
+            let name = palette_bar_name_rect(count, true).unwrap();
+            let switch = palette_bar_switch_rect(count).unwrap();
+            assert!(name.left >= BAR_PAD_X);
+            assert!(name.right() <= card_w - BAR_PAD_X);
+            assert_eq!(name.top, BAR_PAD_TOP);
+            assert!(switch.left >= BAR_PAD_X);
+            assert!(switch.right() <= card_w - BAR_PAD_X);
+            assert!(switch.top >= name.bottom());
+            assert!(switch.bottom() < BAR_GRID_TOP);
+            assert!(switch.height >= 12, "switch hint stays legible");
+            for index in 0..count {
+                let tile = palette_bar_tile_rect(count, index).unwrap();
+                assert!(tile.width >= 24 && tile.height >= 24);
+                assert_eq!(tile.top, BAR_GRID_TOP);
+                assert!(tile.bottom() < BAR_CARD_H);
+            }
+        }
     }
 }
