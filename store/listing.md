@@ -97,7 +97,7 @@ Adds `mrpicker`, a community screen color picker add-on: press Ctrl+Alt+C, a dim
 
 - Source: https://github.com/MrNizzy/mrpicker (MIT), separate public repo, no code added to rustyfiles beyond the `addons.json` entry
 - Release built by the repository's CI on tag `v0.1.0`: https://github.com/MrNizzy/mrpicker/releases/tag/v0.1.0
-- CI run that built the zip: <paste the https://github.com/MrNizzy/mrpicker/actions/runs/... link of the v0.1.0 release run>
+- CI run that built the zip: https://github.com/MrNizzy/mrpicker/actions/runs/52122127522
 - Zips: `mrpicker-0.1.0-x64.zip` and `mrpicker-0.1.0-arm64.zip`, with `mrpicker.exe` and `LICENSE.txt` at the root, pinned by lowercase SHA-256 and byte size in the entry
 
 Outside its folder and how `--uninstall` undoes it:
