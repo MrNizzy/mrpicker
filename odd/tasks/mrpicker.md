@@ -166,7 +166,7 @@ L21 (user): "usa las skills de ux y mejora la interfaz de la app"
 | T10a | Palettes v2 model: Default palette, versioned migration, cap 64, target invariant, delete-last guard + tests | S16, S10 | gentle-ai-worker | fd308f6 |
 | T10b | Pick flow: auto-save picks to target palette, confirmation text, remove S, history/palette save error handling | S16, S14, S10 | gentle-ai-worker | 2ae8f65 |
 | T10c | Overlay bar: default bottom / jump top on bottom-band dwell with sticky guard, loupe avoidance, Saving to label, +N overflow, digits 1-9/0 quick copy | S16, S3, S7, S10 | gentle-ai-worker | d67e6cc |
-| T10d | Quick Palette panel: Ctrl+Alt+P hotkey/config/tray, 8x8 grid, arrows/Enter/digits/wheel/Tab, stay-open multi-copy + history, tests | S16, S9, S10 | gentle-ai-worker | pending |
+| T10d | Quick Palette panel: Ctrl+Alt+P hotkey/config/tray, 8x8 grid, arrows/Enter/digits/wheel/Tab, stay-open multi-copy + history, tests | S16, S9, S10 | gentle-ai-worker | 854ac7e |
 | T10e | Settings: palette selection = target (remove Set active), copy on Enter/double-click, paged 8x4 grid, hints, i18n/tests | S16, S9, S15, S10 | gentle-ai-worker | pending |
 | T10f | Release 0.2.0: docs/screenshots, tag, VT scans, upstream addons.json update PR | S16, S1, S6 | deferred | pending |
 
@@ -185,3 +185,5 @@ L26 (evidence): T10b review approved (lineage review-864bd6cfb323f019 after one 
 L27 (evidence): T10c overlay bar docking (bottom default, 15% band dwell ~270 ms, sticky over bar, monitor rcWork under cursor, loupe reservation), Saving-to target label + hovered hex, +N overflow chip for >16 colours, digits 1-9/0 quick copy via swatch copy path, pressed state cleared; 238 tests pass, clippy clean.
 
 L28 (evidence): T10c review approved after one bounded correction (restored baseline palette switch hint wording, commit 336117f); docking dwell/sticky state machine, work-area bar placement, loupe reservation, +N overflow and digits quick copy covered; 238 tests green, clippy clean.
+
+L29 (evidence): T10d Quick Palette panel: configurable palette_hotkey (default Ctrl+Alt+P, empty disabled), second hotkey registration + tray conflict warning, tray Quick palette item, non-activating layered 8x8 panel with top/bottom docking, digits/arrows/Enter/Tab/wheel/Esc input, stay-open multi-copy with clipboard+history, EN/ES strings, overlay docking timer cleanup and shared helpers. 262 tests pass, clippy clean.
