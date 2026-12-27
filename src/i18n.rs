@@ -121,6 +121,7 @@ pub const PALETTES_ERROR_TOO_MANY_COLORS: &str = "palettes.error.too_many_colors
 pub const PALETTES_ERROR_INVALID_COLOR: &str = "palettes.error.invalid_color";
 pub const PALETTES_ERROR_DUPLICATE_COLOR: &str = "palettes.error.duplicate_color";
 pub const PALETTES_ERROR_OUT_OF_RANGE: &str = "palettes.error.out_of_range";
+pub const PALETTES_ERROR_LAST_PALETTE: &str = "palettes.error.last_palette";
 
 const EN_TABLE: &[(&str, &str)] = &[
     (TRAY_PICK, "Pick color"),
@@ -216,10 +217,11 @@ const EN_TABLE: &[(&str, &str)] = &[
     (PALETTES_ERROR_NAME_EMPTY, "Enter a palette name."),
     (PALETTES_ERROR_NAME_TOO_LONG, "Palette name is too long (max 32 characters)."),
     (PALETTES_ERROR_TOO_MANY_PALETTES, "You can have at most 20 palettes."),
-    (PALETTES_ERROR_TOO_MANY_COLORS, "This palette already has 16 colours."),
+    (PALETTES_ERROR_TOO_MANY_COLORS, "This palette already has 64 colours."),
     (PALETTES_ERROR_INVALID_COLOR, "Enter a valid HEX colour like #1a2b3c."),
     (PALETTES_ERROR_DUPLICATE_COLOR, "That colour is already in this palette."),
     (PALETTES_ERROR_OUT_OF_RANGE, "That item no longer exists."),
+    (PALETTES_ERROR_LAST_PALETTE, "At least one palette must remain."),
 ];
 
 const ES_TABLE: &[(&str, &str)] = &[
@@ -315,10 +317,11 @@ const ES_TABLE: &[(&str, &str)] = &[
     (PALETTES_ERROR_NAME_EMPTY, "Escribe un nombre de paleta."),
     (PALETTES_ERROR_NAME_TOO_LONG, "El nombre de paleta es demasiado largo (máx. 32 caracteres)."),
     (PALETTES_ERROR_TOO_MANY_PALETTES, "Puedes tener como máximo 20 paletas."),
-    (PALETTES_ERROR_TOO_MANY_COLORS, "Esta paleta ya tiene 16 colores."),
+    (PALETTES_ERROR_TOO_MANY_COLORS, "Esta paleta ya tiene 64 colores."),
     (PALETTES_ERROR_INVALID_COLOR, "Escribe un color HEX válido como #1a2b3c."),
     (PALETTES_ERROR_DUPLICATE_COLOR, "Ese color ya está en esta paleta."),
     (PALETTES_ERROR_OUT_OF_RANGE, "Ese elemento ya no existe."),
+    (PALETTES_ERROR_LAST_PALETTE, "Debe quedar al menos una paleta."),
 ];
 
 pub fn lookup(lang: Lang, key: &str) -> Option<&'static str> {
@@ -695,10 +698,15 @@ mod tests {
             PALETTES_ERROR_INVALID_COLOR,
             PALETTES_ERROR_DUPLICATE_COLOR,
             PALETTES_ERROR_OUT_OF_RANGE,
+            PALETTES_ERROR_LAST_PALETTE,
         ] {
             assert!(lookup(Lang::En, key).is_some(), "missing EN for {key}");
             assert!(lookup(Lang::Es, key).is_some(), "missing ES for {key}");
         }
+        assert_eq!(tr(Lang::En, PALETTES_ERROR_TOO_MANY_COLORS), "This palette already has 64 colours.");
+        assert_eq!(tr(Lang::Es, PALETTES_ERROR_TOO_MANY_COLORS), "Esta paleta ya tiene 64 colores.");
+        assert_eq!(tr(Lang::En, PALETTES_ERROR_LAST_PALETTE), "At least one palette must remain.");
+        assert_eq!(tr(Lang::Es, PALETTES_ERROR_LAST_PALETTE), "Debe quedar al menos una paleta.");
         assert_eq!(lookup(Lang::Es, PALETTES_ERROR_INVALID_COLOR), Some("Escribe un color HEX válido como #1a2b3c."));
         assert_eq!(tr(Lang::Es, "palettes.missing"), "palettes.missing");
     }

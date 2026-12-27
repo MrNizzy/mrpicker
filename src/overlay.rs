@@ -3393,7 +3393,7 @@ mod tests {
             saves.set(saves.get() + 1);
             Ok(())
         }));
-        assert_eq!(store.active.as_deref(), Some("p3"));
+        assert_eq!(store.active.as_deref(), Some("p4"));
 
         let mut single = PaletteStore {
             palettes: vec![Palette {
@@ -3433,8 +3433,15 @@ mod tests {
     fn active_palette_view_omits_strip_without_palette_or_colors() {
         use crate::palettes::{Palette, PaletteStore};
 
-        let store = PaletteStore::defaults();
+        let mut store = PaletteStore::defaults();
         let view = active_palette_view(&store).expect("defaults have active palette");
+        assert_eq!(view.name, "Default");
+        assert!(view.colors.is_empty());
+        assert!(!view.has_strip());
+        assert!(view.can_cycle);
+
+        store.set_active("p2").unwrap();
+        let view = active_palette_view(&store).expect("Material active");
         assert_eq!(view.name, "Material");
         assert_eq!(view.colors.len(), 12);
         assert!(view.has_strip());
@@ -3504,7 +3511,7 @@ mod tests {
 
     #[test]
     fn save_picked_color_adds_dedupes_and_rolls_back_on_failure() {
-        use crate::palettes::{Palette, PaletteStore};
+        use crate::palettes::{MAX_COLORS, Palette, PaletteStore};
 
         let mut store = PaletteStore::defaults();
         assert_eq!(store.active.as_deref(), Some("p1"));
@@ -3554,8 +3561,8 @@ mod tests {
         );
         assert!(!called);
 
-        let colors: Vec<String> = (0..16)
-            .map(|index| format!("#{index:02x}0000"))
+        let colors: Vec<String> = (0..MAX_COLORS)
+            .map(|index| format!("#{index:06x}"))
             .collect();
         let mut full = PaletteStore {
             palettes: vec![Palette {
@@ -3601,7 +3608,8 @@ mod tests {
         use crate::i18n::Lang;
         use crate::palettes::PaletteStore;
 
-        let store = PaletteStore::defaults();
+        let mut store = PaletteStore::defaults();
+        store.set_active("p2").unwrap();
         let view = active_palette_view(&store).expect("default active palette");
         let monitor = Rect::new(0, 0, 1920, 1080).unwrap();
         let count = view.colors.len();

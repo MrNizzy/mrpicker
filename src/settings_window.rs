@@ -6,7 +6,7 @@ use crate::format::{ColorFormat, format_samples};
 use crate::history::HISTORY_LIMIT;
 use crate::i18n::{self, Lang, LanguageChoice};
 use crate::look::SettingsPalette;
-use crate::palettes::{MAX_COLORS, MAX_NAME_LEN, MAX_PALETTES, PaletteError, PaletteStore};
+use crate::palettes::{MAX_NAME_LEN, MAX_PALETTES, PaletteError, PaletteStore};
 
 pub const CLIENT_W: i32 = 560;
 pub const CLIENT_H: i32 = 700;
@@ -46,6 +46,7 @@ pub const PALETTE_COLUMNS: usize = 4;
 pub const PALETTE_ROWS: usize = 5;
 pub const COLOR_COLUMNS: usize = 8;
 pub const COLOR_ROWS: usize = 2;
+pub const VISIBLE_COLOR_SLOTS: usize = COLOR_COLUMNS * COLOR_ROWS;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UiRect {
@@ -1019,7 +1020,7 @@ pub fn palettes_hit_test(
         }
     }
     if palette.is_some() {
-        for index in 0..colors_len.min(MAX_COLORS) {
+        for index in 0..colors_len.min(VISIBLE_COLOR_SLOTS) {
             if color_tile_rect(index).contains(x, y) {
                 return HitTarget::ColorTile(index);
             }
@@ -1059,6 +1060,7 @@ pub fn palette_error_text(lang: Lang, error: PaletteError) -> &'static str {
         PaletteError::InvalidColor => i18n::PALETTES_ERROR_INVALID_COLOR,
         PaletteError::DuplicateColor => i18n::PALETTES_ERROR_DUPLICATE_COLOR,
         PaletteError::OutOfRange => i18n::PALETTES_ERROR_OUT_OF_RANGE,
+        PaletteError::LastPalette => i18n::PALETTES_ERROR_LAST_PALETTE,
     };
     i18n::tr(lang, key)
 }
@@ -3695,7 +3697,12 @@ mod platform {
                 DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
         } else if let Some(palette) = selected_palette {
-            for (index, hex) in palette.colors.iter().enumerate().take(MAX_COLORS) {
+            for (index, hex) in palette
+                .colors
+                .iter()
+                .enumerate()
+                .take(VISIBLE_COLOR_SLOTS)
+            {
                 let Some(rgb) = crate::color::parse_hex(hex) else {
                     continue;
                 };
@@ -4423,6 +4430,7 @@ mod platform {
 mod tests {
     use super::*;
     use crate::i18n::{Lang, LanguageChoice};
+    use crate::palettes::MAX_COLORS;
 
     fn assert_inside(inner: UiRect, outer: UiRect, label: &str) {
         assert!(inner.width > 0 && inner.height > 0, "{label}: positive size");
@@ -4834,7 +4842,7 @@ mod tests {
         assert!(color_primary_rect().right() <= color_remove_rect().left);
         assert!(color_remove_rect().right() <= color_move_left_rect().left);
         assert!(color_move_left_rect().right() <= color_move_right_rect().left);
-        for index in 0..MAX_COLORS {
+        for index in 0..VISIBLE_COLOR_SLOTS {
             let tile = color_tile_rect(index);
             assert_inside(tile, color_grid_rect(), "color tile");
             assert_inside(color_tile_swatch_rect(index), tile, "tile swatch");
@@ -4845,7 +4853,7 @@ mod tests {
             if index % COLOR_COLUMNS != COLOR_COLUMNS - 1 {
                 assert!(tile.right() + 2 <= color_tile_rect(index + 1).left);
             }
-            if index + COLOR_COLUMNS < MAX_COLORS {
+            if index + COLOR_COLUMNS < VISIBLE_COLOR_SLOTS {
                 assert!(
                     tile.bottom() + 2 <= color_tile_rect(index + COLOR_COLUMNS).top
                 );
@@ -4943,7 +4951,8 @@ mod tests {
 
     #[test]
     fn palette_focus_cycle_skips_disabled_and_arrows_navigate() {
-        let store = PaletteStore::defaults();
+        let mut store = PaletteStore::defaults();
+        store.set_active("p2").unwrap();
         let mut ui = PalettesUi::new(&store);
         ui.focus = PaletteFocus::PaletteList;
         assert_eq!(next_palette_focus(PaletteFocus::PaletteList, false, &store, &ui), PaletteFocus::ColorGrid);
@@ -4966,10 +4975,11 @@ mod tests {
         assert_eq!(palette_arrow(&mut ui, &store, Arrow::Left), PaletteNav::SelectionChanged);
         assert_eq!(ui.selected_palette.as_deref(), Some("p1"));
         assert_eq!(palette_arrow(&mut ui, &store, Arrow::Down), PaletteNav::SelectionChanged);
-        assert_eq!(ui.selected_palette.as_deref(), Some("p3"));
+        assert_eq!(ui.selected_palette.as_deref(), Some("p4"));
         assert_eq!(palette_arrow(&mut ui, &store, Arrow::Up), PaletteNav::SelectionChanged);
         assert_eq!(ui.selected_palette.as_deref(), Some("p1"));
 
+        assert!(select_palette_at(&mut ui, &store, 1));
         ui.focus = PaletteFocus::ColorGrid;
         ui.selected_color = None;
         ui.hex_text.clear();
@@ -5038,7 +5048,7 @@ mod tests {
 
         assert!(start_rename_palette_edit(&mut ui, &store));
         assert_eq!(ui.name_edit.as_ref().unwrap().kind, NameEditKind::Rename);
-        assert_eq!(ui.name_edit.as_ref().unwrap().buffer.as_str(), "Material");
+        assert_eq!(ui.name_edit.as_ref().unwrap().buffer.as_str(), "Default");
         cancel_name_edit(&mut ui);
         assert!(hex_push(&mut ui, 'A'));
         assert_eq!(ui.hex_text.as_str(), "A");
@@ -5050,29 +5060,29 @@ mod tests {
     fn palette_ui_create_rename_delete_and_active_transitions() {
         let mut store = PaletteStore::defaults();
         let mut ui = PalettesUi::new(&store);
-        assert_eq!(palette_new_name_suggestion(&store, Lang::En), "Palette 4");
-        assert_eq!(palette_new_name_suggestion(&store, Lang::Es), "Paleta 4");
+        assert_eq!(palette_new_name_suggestion(&store, Lang::En), "Palette 5");
+        assert_eq!(palette_new_name_suggestion(&store, Lang::Es), "Paleta 5");
 
-        assert!(select_palette_at(&mut ui, &store, 0));
+        assert!(select_palette_at(&mut ui, &store, 1));
         assert!(start_rename_palette_edit(&mut ui, &store));
         let before = store.clone();
         assert_eq!(ui_rename_palette(&mut store, &mut ui, "   "), Err(PaletteError::NameEmpty));
         assert_eq!(store, before);
         assert!(ui.name_edit.is_some(), "failed rename keeps the edit open");
         assert_eq!(ui_rename_palette(&mut store, &mut ui, "  Work  "), Ok(()));
-        assert_eq!(store.palette_by_id("p1").unwrap().name, "Work");
-        assert_eq!(store.palette_by_id("p1").unwrap().colors.len(), 12);
+        assert_eq!(store.palette_by_id("p2").unwrap().name, "Work");
+        assert_eq!(store.palette_by_id("p2").unwrap().colors.len(), 12);
         assert!(ui.name_edit.is_none());
 
-        assert_eq!(ui_create_palette(&mut store, &mut ui, "Custom"), Ok("p4".to_string()));
-        assert_eq!(ui.selected_palette.as_deref(), Some("p4"));
+        assert_eq!(ui_create_palette(&mut store, &mut ui, "Custom"), Ok("p5".to_string()));
+        assert_eq!(ui.selected_palette.as_deref(), Some("p5"));
         assert_eq!(ui.selected_color, None);
         assert_eq!(ui.hex_text.as_str(), "");
         assert_eq!(ui.focus, PaletteFocus::PaletteList);
         assert_eq!(store.active.as_deref(), Some("p1"));
         assert!(ui.name_edit.is_none());
 
-        select_palette_at(&mut ui, &store, 1);
+        assert!(select_palette_at(&mut ui, &store, 2));
         assert!(select_color_at(&mut ui, &store, 2));
         assert_eq!(ui_delete_selected_palette(&mut store, &mut ui), Ok(()));
         assert_eq!(store.active.as_deref(), Some("p1"));
@@ -5082,37 +5092,43 @@ mod tests {
 
         assert!(select_palette_at(&mut ui, &store, 0));
         assert_eq!(ui_delete_selected_palette(&mut store, &mut ui), Ok(()));
-        assert_eq!(store.active.as_deref(), Some("p3"));
-        assert_eq!(ui.selected_palette.as_deref(), Some("p3"));
+        assert_eq!(store.active.as_deref(), Some("p2"));
+        assert_eq!(ui.selected_palette.as_deref(), Some("p2"));
 
+        assert!(select_palette_at(&mut ui, &store, 1));
         assert_eq!(ui_set_selected_active(&mut store, &ui), Ok(()));
-        assert_eq!(store.active.as_deref(), Some("p3"));
+        assert_eq!(store.active.as_deref(), Some("p4"));
         assert!(ui.selected_is_active(&store));
 
-        while !store.palettes.is_empty() {
-            assert_eq!(ui_delete_selected_palette(&mut store, &mut ui), Ok(()));
-        }
-        assert_eq!(store.active, None);
-        assert_eq!(ui.selected_palette, None);
-        assert_eq!(ui.focus, PaletteFocus::New);
-        assert_eq!(ui_delete_selected_palette(&mut store, &mut ui), Err(PaletteError::NotFound));
+        assert_eq!(ui_delete_selected_palette(&mut store, &mut ui), Ok(()));
+        assert_eq!(store.active.as_deref(), Some("p5"));
+        assert_eq!(ui.selected_palette.as_deref(), Some("p5"));
+        assert_eq!(ui_delete_selected_palette(&mut store, &mut ui), Ok(()));
+        assert_eq!(store.active.as_deref(), Some("p2"));
+        assert_eq!(ui.selected_palette.as_deref(), Some("p2"));
+        assert_eq!(store.palettes.len(), 1);
+        let snapshot = store.clone();
+        assert_eq!(ui_delete_selected_palette(&mut store, &mut ui), Err(PaletteError::LastPalette));
+        assert_eq!(store, snapshot);
+        assert_eq!(ui.selected_palette.as_deref(), Some("p2"));
 
-        assert_eq!(ui_create_palette(&mut store, &mut ui, "First"), Ok("p1".to_string()));
-        assert_eq!(store.active.as_deref(), Some("p1"));
-        assert_eq!(ui.selected_palette.as_deref(), Some("p1"));
+        assert_eq!(ui_create_palette(&mut store, &mut ui, "First"), Ok("p3".to_string()));
+        assert_eq!(store.active.as_deref(), Some("p2"));
+        assert_eq!(ui.selected_palette.as_deref(), Some("p3"));
         assert_eq!(ui.focus, PaletteFocus::PaletteList);
     }
 
     #[test]
     fn palette_ui_color_add_update_remove_move_transitions() {
         let mut store = PaletteStore::defaults();
+        store.set_active("p2").unwrap();
         let mut ui = PalettesUi::new(&store);
-        assert!(select_palette_at(&mut ui, &store, 0));
+        assert!(select_palette_at(&mut ui, &store, 1));
         ui.selected_color = None;
         ui.hex_text.clear();
 
         assert_eq!(ui_add_color(&mut store, &mut ui, "#ABCDEF"), Ok(12));
-        assert_eq!(store.palette_by_id("p1").unwrap().colors[12], "#abcdef");
+        assert_eq!(store.palette_by_id("p2").unwrap().colors[12], "#abcdef");
         assert_eq!(ui.selected_color, Some(12));
         assert_eq!(ui.hex_text.as_str(), "#abcdef");
         let snapshot = store.clone();
@@ -5128,7 +5144,7 @@ mod tests {
         assert_eq!(ui.hex_text.as_str(), "#f44336");
 
         assert_eq!(ui_update_color(&mut store, &mut ui, "#111111"), Ok(0));
-        assert_eq!(store.palette_by_id("p1").unwrap().colors[0], "#111111");
+        assert_eq!(store.palette_by_id("p2").unwrap().colors[0], "#111111");
         assert_eq!(ui.hex_text.as_str(), "#111111");
         let snapshot = store.clone();
         assert_eq!(
@@ -5151,7 +5167,7 @@ mod tests {
         assert_eq!(ui.hex_text.as_str(), "#333333");
 
         assert_eq!(ui_remove_color(&mut store, &mut ui), Ok(13));
-        assert_eq!(store.palette_by_id("p1").unwrap().colors.len(), 13);
+        assert_eq!(store.palette_by_id("p2").unwrap().colors.len(), 13);
         assert_eq!(ui.selected_color, Some(12));
         assert_eq!(ui.hex_text.as_str(), "#abcdef");
 
@@ -5179,10 +5195,11 @@ mod tests {
         assert_eq!(small_ui.hex_text.as_str(), "");
         assert_eq!(ui_remove_color(&mut small, &mut small_ui), Err(PaletteError::OutOfRange));
 
-        let mut full = custom_store(&[
-            "#000000", "#010101", "#020202", "#030303", "#040404", "#050505", "#060606", "#070707",
-            "#080808", "#090909", "#0a0a0a", "#0b0b0b", "#0c0c0c", "#0d0d0d", "#0e0e0e", "#0f0f0f",
-        ]);
+        let full_colors: Vec<String> = (0..MAX_COLORS)
+            .map(|index| format!("#{index:06x}"))
+            .collect();
+        let full_refs: Vec<&str> = full_colors.iter().map(String::as_str).collect();
+        let mut full = custom_store(&full_refs);
         let mut full_ui = PalettesUi::new(&full);
         assert_eq!(ui_add_color(&mut full, &mut full_ui, "#ffffff"), Err(PaletteError::TooManyColors));
     }
@@ -5218,6 +5235,7 @@ mod tests {
             PaletteError::InvalidColor,
             PaletteError::DuplicateColor,
             PaletteError::OutOfRange,
+            PaletteError::LastPalette,
         ] {
             for lang in [Lang::En, Lang::Es] {
                 let text = palette_error_text(lang, error.clone());
@@ -5225,6 +5243,14 @@ mod tests {
                 assert_ne!(text, error.to_string());
             }
         }
+        assert_eq!(
+            palette_error_text(Lang::En, PaletteError::LastPalette),
+            "At least one palette must remain."
+        );
+        assert_eq!(
+            palette_error_text(Lang::Es, PaletteError::LastPalette),
+            "Debe quedar al menos una paleta."
+        );
     }
 
     #[test]
@@ -5234,11 +5260,11 @@ mod tests {
         let mut candidate_store = original_store.clone();
         let mut candidate_ui = original_ui.clone();
         ui_create_palette(&mut candidate_store, &mut candidate_ui, "Work").unwrap();
-        assert_eq!(candidate_store.palettes.len(), 4);
-        assert_eq!(candidate_ui.selected_palette.as_deref(), Some("p4"));
+        assert_eq!(candidate_store.palettes.len(), 5);
+        assert_eq!(candidate_ui.selected_palette.as_deref(), Some("p5"));
 
         let result = persist_palette_candidate(candidate_store.clone(), |store| {
-            assert_eq!(store.palettes.len(), 4);
+            assert_eq!(store.palettes.len(), 5);
             Err(std::io::Error::new(
                 std::io::ErrorKind::PermissionDenied,
                 "disk full",
@@ -5251,7 +5277,7 @@ mod tests {
         let committed =
             persist_palette_candidate(candidate_store.clone(), |_| Ok(())).unwrap();
         assert_eq!(committed, candidate_store);
-        assert_eq!(committed.palettes.len(), 4);
+        assert_eq!(committed.palettes.len(), 5);
     }
 
     #[test]
@@ -5489,7 +5515,7 @@ mod tests {
         for index in 0..MAX_PALETTES {
             rects.push(("palette chip", palette_chip_rect(index)));
         }
-        for index in 0..MAX_COLORS {
+        for index in 0..VISIBLE_COLOR_SLOTS {
             rects.push(("color tile", color_tile_rect(index)));
         }
         for (label, rect) in rects {
@@ -5579,8 +5605,9 @@ mod tests {
             }
             ui.focus = next;
         }
-        assert_eq!(seen.len(), 9, "default active palette skips disabled controls");
+        assert_eq!(seen.len(), 8, "empty default skips ColorGrid, Remove and Move controls");
 
+        assert!(select_palette_at(&mut ui, &store, 1));
         assert!(select_color_at(&mut ui, &store, 2));
         ui.focus = PaletteFocus::TabGeneral;
         let mut seen = Vec::new();
@@ -5594,7 +5621,7 @@ mod tests {
         }
         assert_eq!(
             seen.len(),
-            12,
+            13,
             "selected colour enables Remove, Move left and Move right for keyboard use"
         );
         for focus in [
