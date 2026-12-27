@@ -69,6 +69,8 @@ pub const OVERLAY_COPIED: &str = "overlay.copied";
 pub const OVERLAY_COPY_FAILED: &str = "overlay.copy_failed";
 pub const OVERLAY_PALETTE_NAME_FORMAT: &str = "overlay.palette.name_format";
 pub const OVERLAY_PALETTE_COLOR_FORMAT: &str = "overlay.palette.color_format";
+pub const OVERLAY_PALETTE_TARGET_FORMAT: &str = "overlay.palette.target_format";
+pub const OVERLAY_PALETTE_TARGET_COLOR_FORMAT: &str = "overlay.palette.target_color_format";
 pub const OVERLAY_PALETTE_SWITCH_HINT: &str = "overlay.palette.switch_hint";
 pub const OVERLAY_COPIED_VALUE_FORMAT: &str = "overlay.copied_value_format";
 pub const OVERLAY_SAVE_ADDED_FORMAT: &str = "overlay.save_added_format";
@@ -171,7 +173,9 @@ const EN_TABLE: &[(&str, &str)] = &[
     (OVERLAY_COPY_FAILED, "Copy failed"),
     (OVERLAY_PALETTE_NAME_FORMAT, "Palette: {}"),
     (OVERLAY_PALETTE_COLOR_FORMAT, "Palette: {} · {}"),
-    (OVERLAY_PALETTE_SWITCH_HINT, "Switch palette: ←/→ or wheel"),
+    (OVERLAY_PALETTE_TARGET_FORMAT, "Saving to: {}"),
+    (OVERLAY_PALETTE_TARGET_COLOR_FORMAT, "Saving to: {} · {}"),
+    (OVERLAY_PALETTE_SWITCH_HINT, "←/→ or wheel: switch palette"),
     (OVERLAY_COPIED_VALUE_FORMAT, "Copied {}"),
     (OVERLAY_SAVE_ADDED_FORMAT, "Saved to {}"),
     (OVERLAY_SAVE_ALREADY_FORMAT, "Already in {}"),
@@ -272,7 +276,9 @@ const ES_TABLE: &[(&str, &str)] = &[
     (OVERLAY_COPY_FAILED, "Error al copiar"),
     (OVERLAY_PALETTE_NAME_FORMAT, "Paleta: {}"),
     (OVERLAY_PALETTE_COLOR_FORMAT, "Paleta: {} · {}"),
-    (OVERLAY_PALETTE_SWITCH_HINT, "Cambiar paleta: ←/→ o rueda"),
+    (OVERLAY_PALETTE_TARGET_FORMAT, "Guardando en: {}"),
+    (OVERLAY_PALETTE_TARGET_COLOR_FORMAT, "Guardando en: {} · {}"),
+    (OVERLAY_PALETTE_SWITCH_HINT, "←/→ o rueda: cambiar paleta"),
     (OVERLAY_COPIED_VALUE_FORMAT, "Copiado {}"),
     (OVERLAY_SAVE_ADDED_FORMAT, "Guardado en {}"),
     (OVERLAY_SAVE_ALREADY_FORMAT, "Ya está en {}"),
@@ -549,8 +555,24 @@ mod tests {
             tr_fmt(Lang::Es, OVERLAY_PALETTE_NAME_FORMAT, "Material"),
             "Paleta: Material"
         );
-        assert_eq!(tr(Lang::En, OVERLAY_PALETTE_SWITCH_HINT), "Switch palette: ←/→ or wheel");
-        assert_eq!(tr(Lang::Es, OVERLAY_PALETTE_SWITCH_HINT), "Cambiar paleta: ←/→ o rueda");
+        assert_eq!(tr(Lang::En, OVERLAY_PALETTE_SWITCH_HINT), "←/→ or wheel: switch palette");
+        assert_eq!(tr(Lang::Es, OVERLAY_PALETTE_SWITCH_HINT), "←/→ o rueda: cambiar paleta");
+        assert_eq!(
+            tr_fmt(Lang::En, OVERLAY_PALETTE_TARGET_FORMAT, "Material"),
+            "Saving to: Material"
+        );
+        assert_eq!(
+            tr_fmt(Lang::Es, OVERLAY_PALETTE_TARGET_FORMAT, "Material"),
+            "Guardando en: Material"
+        );
+        assert_eq!(
+            tr_fmt2(Lang::En, OVERLAY_PALETTE_TARGET_COLOR_FORMAT, "Material", "#4caf50"),
+            "Saving to: Material · #4caf50"
+        );
+        assert_eq!(
+            tr_fmt2(Lang::Es, OVERLAY_PALETTE_TARGET_COLOR_FORMAT, "Material", "#4caf50"),
+            "Guardando en: Material · #4caf50"
+        );
         assert_eq!(
             tr_fmt(Lang::En, OVERLAY_COPIED_VALUE_FORMAT, "#ff6a1a"),
             "Copied #ff6a1a"
@@ -595,6 +617,8 @@ mod tests {
         assert!(lookup(Lang::Es, "overlay.save_hint_format").is_none());
         for key in [
             OVERLAY_PALETTE_NAME_FORMAT,
+            OVERLAY_PALETTE_TARGET_FORMAT,
+            OVERLAY_PALETTE_TARGET_COLOR_FORMAT,
             OVERLAY_PALETTE_SWITCH_HINT,
             OVERLAY_COPIED_VALUE_FORMAT,
             OVERLAY_SAVE_ADDED_FORMAT,
