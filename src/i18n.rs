@@ -65,6 +65,50 @@ pub const OVERLAY_HINT: &str = "overlay.hint";
 pub const OVERLAY_COPIED: &str = "overlay.copied";
 pub const OVERLAY_COPY_FAILED: &str = "overlay.copy_failed";
 
+pub const SETTINGS_TAB_GENERAL: &str = "settings.tab.general";
+pub const SETTINGS_TAB_PALETTES: &str = "settings.tab.palettes";
+pub const PALETTES_EMPTY: &str = "palettes.empty";
+pub const PALETTES_NEW: &str = "palettes.new";
+pub const PALETTES_RENAME: &str = "palettes.rename";
+pub const PALETTES_DELETE: &str = "palettes.delete";
+pub const PALETTES_SET_ACTIVE: &str = "palettes.set_active";
+pub const PALETTES_ACTIVE: &str = "palettes.active";
+pub const PALETTES_SAVE: &str = "palettes.save";
+pub const PALETTES_CANCEL: &str = "palettes.cancel";
+pub const PALETTES_INFO_FORMAT: &str = "palettes.info_format";
+pub const PALETTES_INFO_ACTIVE_FORMAT: &str = "palettes.info_active_format";
+pub const PALETTES_NO_SELECTION: &str = "palettes.no_selection";
+pub const PALETTES_COLORS_SECTION: &str = "palettes.colors_section";
+pub const PALETTES_COLORS_TITLE_FORMAT: &str = "palettes.colors_title_format";
+pub const PALETTES_COLORS_EMPTY: &str = "palettes.colors_empty";
+pub const PALETTES_ADD_COLOR: &str = "palettes.add_color";
+pub const PALETTES_APPLY_COLOR: &str = "palettes.apply_color";
+pub const PALETTES_REMOVE_COLOR: &str = "palettes.remove_color";
+pub const PALETTES_MOVE_LEFT: &str = "palettes.move_left";
+pub const PALETTES_MOVE_RIGHT: &str = "palettes.move_right";
+pub const PALETTES_HEX_HINT: &str = "palettes.hex_hint";
+pub const PALETTES_NAME_PLACEHOLDER: &str = "palettes.name_placeholder";
+pub const PALETTES_HEX_PLACEHOLDER: &str = "palettes.hex_placeholder";
+pub const PALETTES_NEW_NAME_FORMAT: &str = "palettes.new_name_format";
+pub const PALETTES_STATUS_SAVED: &str = "palettes.status.saved";
+pub const PALETTES_STATUS_CREATED: &str = "palettes.status.created";
+pub const PALETTES_STATUS_DELETED: &str = "palettes.status.deleted";
+pub const PALETTES_STATUS_RENAMED: &str = "palettes.status.renamed";
+pub const PALETTES_STATUS_ACTIVE: &str = "palettes.status.active";
+pub const PALETTES_STATUS_COLOR_ADDED: &str = "palettes.status.color_added";
+pub const PALETTES_STATUS_COLOR_UPDATED: &str = "palettes.status.color_updated";
+pub const PALETTES_STATUS_COLOR_REMOVED: &str = "palettes.status.color_removed";
+pub const PALETTES_STATUS_COLOR_MOVED: &str = "palettes.status.color_moved";
+pub const PALETTES_SAVE_FAILED: &str = "palettes.save_failed";
+pub const PALETTES_ERROR_NOT_FOUND: &str = "palettes.error.not_found";
+pub const PALETTES_ERROR_NAME_EMPTY: &str = "palettes.error.name_empty";
+pub const PALETTES_ERROR_NAME_TOO_LONG: &str = "palettes.error.name_too_long";
+pub const PALETTES_ERROR_TOO_MANY_PALETTES: &str = "palettes.error.too_many_palettes";
+pub const PALETTES_ERROR_TOO_MANY_COLORS: &str = "palettes.error.too_many_colors";
+pub const PALETTES_ERROR_INVALID_COLOR: &str = "palettes.error.invalid_color";
+pub const PALETTES_ERROR_DUPLICATE_COLOR: &str = "palettes.error.duplicate_color";
+pub const PALETTES_ERROR_OUT_OF_RANGE: &str = "palettes.error.out_of_range";
+
 const EN_TABLE: &[(&str, &str)] = &[
     (TRAY_PICK, "Pick color"),
     (TRAY_SETTINGS, "Settings"),
@@ -107,6 +151,49 @@ const EN_TABLE: &[(&str, &str)] = &[
     (OVERLAY_HINT, "Click to copy · Esc to cancel"),
     (OVERLAY_COPIED, "Copied"),
     (OVERLAY_COPY_FAILED, "Copy failed"),
+    (SETTINGS_TAB_GENERAL, "General"),
+    (SETTINGS_TAB_PALETTES, "Palettes"),
+    (PALETTES_EMPTY, "No palettes yet — create one."),
+    (PALETTES_NEW, "+ New"),
+    (PALETTES_RENAME, "Rename"),
+    (PALETTES_DELETE, "Delete"),
+    (PALETTES_SET_ACTIVE, "Set active"),
+    (PALETTES_ACTIVE, "Active"),
+    (PALETTES_SAVE, "Save"),
+    (PALETTES_CANCEL, "Cancel"),
+    (PALETTES_INFO_FORMAT, "{} · {} colours"),
+    (PALETTES_INFO_ACTIVE_FORMAT, "{} · active · {} colours"),
+    (PALETTES_NO_SELECTION, "Select a palette to edit its colours."),
+    (PALETTES_COLORS_SECTION, "Colours"),
+    (PALETTES_COLORS_TITLE_FORMAT, "Colours · {}"),
+    (PALETTES_COLORS_EMPTY, "No colours yet — add a HEX colour below."),
+    (PALETTES_ADD_COLOR, "Add colour"),
+    (PALETTES_APPLY_COLOR, "Apply"),
+    (PALETTES_REMOVE_COLOR, "Remove"),
+    (PALETTES_MOVE_LEFT, "Move left"),
+    (PALETTES_MOVE_RIGHT, "Move right"),
+    (PALETTES_HEX_HINT, "Select a tile to edit it; click it again to add a new colour."),
+    (PALETTES_NAME_PLACEHOLDER, "Palette name"),
+    (PALETTES_HEX_PLACEHOLDER, "#rrggbb"),
+    (PALETTES_NEW_NAME_FORMAT, "Palette {}"),
+    (PALETTES_STATUS_SAVED, "Saved"),
+    (PALETTES_STATUS_CREATED, "Palette created"),
+    (PALETTES_STATUS_DELETED, "Palette deleted"),
+    (PALETTES_STATUS_RENAMED, "Palette renamed"),
+    (PALETTES_STATUS_ACTIVE, "Palette activated"),
+    (PALETTES_STATUS_COLOR_ADDED, "Colour added"),
+    (PALETTES_STATUS_COLOR_UPDATED, "Colour updated"),
+    (PALETTES_STATUS_COLOR_REMOVED, "Colour removed"),
+    (PALETTES_STATUS_COLOR_MOVED, "Colour moved"),
+    (PALETTES_SAVE_FAILED, "Could not save palettes: {}"),
+    (PALETTES_ERROR_NOT_FOUND, "Palette not found."),
+    (PALETTES_ERROR_NAME_EMPTY, "Enter a palette name."),
+    (PALETTES_ERROR_NAME_TOO_LONG, "Palette name is too long (max 32 characters)."),
+    (PALETTES_ERROR_TOO_MANY_PALETTES, "You can have at most 20 palettes."),
+    (PALETTES_ERROR_TOO_MANY_COLORS, "This palette already has 16 colours."),
+    (PALETTES_ERROR_INVALID_COLOR, "Enter a valid HEX colour like #1a2b3c."),
+    (PALETTES_ERROR_DUPLICATE_COLOR, "That colour is already in this palette."),
+    (PALETTES_ERROR_OUT_OF_RANGE, "That item no longer exists."),
 ];
 
 const ES_TABLE: &[(&str, &str)] = &[
@@ -150,6 +237,49 @@ const ES_TABLE: &[(&str, &str)] = &[
     (OVERLAY_HINT, "Clic para copiar · Esc para cancelar"),
     (OVERLAY_COPIED, "Copiado"),
     (OVERLAY_COPY_FAILED, "Error al copiar"),
+    (SETTINGS_TAB_GENERAL, "General"),
+    (SETTINGS_TAB_PALETTES, "Paletas"),
+    (PALETTES_EMPTY, "Aún no hay paletas: crea una."),
+    (PALETTES_NEW, "+ Nueva"),
+    (PALETTES_RENAME, "Renombrar"),
+    (PALETTES_DELETE, "Eliminar"),
+    (PALETTES_SET_ACTIVE, "Activar"),
+    (PALETTES_ACTIVE, "Activa"),
+    (PALETTES_SAVE, "Guardar"),
+    (PALETTES_CANCEL, "Cancelar"),
+    (PALETTES_INFO_FORMAT, "{} · {} colores"),
+    (PALETTES_INFO_ACTIVE_FORMAT, "{} · activa · {} colores"),
+    (PALETTES_NO_SELECTION, "Selecciona una paleta para editar sus colores."),
+    (PALETTES_COLORS_SECTION, "Colores"),
+    (PALETTES_COLORS_TITLE_FORMAT, "Colores · {}"),
+    (PALETTES_COLORS_EMPTY, "Aún no hay colores: añade un color HEX abajo."),
+    (PALETTES_ADD_COLOR, "Añadir color"),
+    (PALETTES_APPLY_COLOR, "Aplicar"),
+    (PALETTES_REMOVE_COLOR, "Quitar"),
+    (PALETTES_MOVE_LEFT, "Mover izq."),
+    (PALETTES_MOVE_RIGHT, "Mover der."),
+    (PALETTES_HEX_HINT, "Selecciona una celda para editarla; pulsa otra vez para añadir un color."),
+    (PALETTES_NAME_PLACEHOLDER, "Nombre de paleta"),
+    (PALETTES_HEX_PLACEHOLDER, "#rrggbb"),
+    (PALETTES_NEW_NAME_FORMAT, "Paleta {}"),
+    (PALETTES_STATUS_SAVED, "Guardado"),
+    (PALETTES_STATUS_CREATED, "Paleta creada"),
+    (PALETTES_STATUS_DELETED, "Paleta eliminada"),
+    (PALETTES_STATUS_RENAMED, "Paleta renombrada"),
+    (PALETTES_STATUS_ACTIVE, "Paleta activada"),
+    (PALETTES_STATUS_COLOR_ADDED, "Color añadido"),
+    (PALETTES_STATUS_COLOR_UPDATED, "Color actualizado"),
+    (PALETTES_STATUS_COLOR_REMOVED, "Color quitado"),
+    (PALETTES_STATUS_COLOR_MOVED, "Color movido"),
+    (PALETTES_SAVE_FAILED, "No se pudieron guardar las paletas: {}"),
+    (PALETTES_ERROR_NOT_FOUND, "No se encontró la paleta."),
+    (PALETTES_ERROR_NAME_EMPTY, "Escribe un nombre de paleta."),
+    (PALETTES_ERROR_NAME_TOO_LONG, "El nombre de paleta es demasiado largo (máx. 32 caracteres)."),
+    (PALETTES_ERROR_TOO_MANY_PALETTES, "Puedes tener como máximo 20 paletas."),
+    (PALETTES_ERROR_TOO_MANY_COLORS, "Esta paleta ya tiene 16 colores."),
+    (PALETTES_ERROR_INVALID_COLOR, "Escribe un color HEX válido como #1a2b3c."),
+    (PALETTES_ERROR_DUPLICATE_COLOR, "Ese color ya está en esta paleta."),
+    (PALETTES_ERROR_OUT_OF_RANGE, "Ese elemento ya no existe."),
 ];
 
 pub fn lookup(lang: Lang, key: &str) -> Option<&'static str> {
@@ -172,6 +302,11 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
 /// Substitutes the first `{}` placeholder in a translated string.
 pub fn tr_fmt(lang: Lang, key: &'static str, argument: &str) -> String {
     tr(lang, key).replacen("{}", argument, 1)
+}
+
+/// Substitutes the first two `{}` placeholders in a translated string in order.
+pub fn tr_fmt2(lang: Lang, key: &'static str, first: &str, second: &str) -> String {
+    tr(lang, key).replacen("{}", first, 1).replacen("{}", second, 1)
 }
 
 pub fn parse_language(code: &str) -> Option<Lang> {
@@ -357,6 +492,118 @@ mod tests {
             assert!(lookup(Lang::Es, key).is_some());
         }
         assert_eq!(tr(Lang::Es, "settings.missing"), "settings.missing");
+    }
+
+    #[test]
+    fn palette_ui_strings_are_localized_and_fallback_works() {
+        assert_eq!(tr(Lang::En, SETTINGS_TAB_GENERAL), "General");
+        assert_eq!(tr(Lang::Es, SETTINGS_TAB_GENERAL), "General");
+        assert_eq!(tr(Lang::En, SETTINGS_TAB_PALETTES), "Palettes");
+        assert_eq!(tr(Lang::Es, SETTINGS_TAB_PALETTES), "Paletas");
+        assert_eq!(tr(Lang::En, PALETTES_EMPTY), "No palettes yet — create one.");
+        assert_eq!(tr(Lang::Es, PALETTES_EMPTY), "Aún no hay paletas: crea una.");
+        assert_eq!(tr(Lang::En, PALETTES_NEW), "+ New");
+        assert_eq!(tr(Lang::Es, PALETTES_NEW), "+ Nueva");
+        assert_eq!(tr(Lang::En, PALETTES_RENAME), "Rename");
+        assert_eq!(tr(Lang::Es, PALETTES_RENAME), "Renombrar");
+        assert_eq!(tr(Lang::En, PALETTES_DELETE), "Delete");
+        assert_eq!(tr(Lang::Es, PALETTES_DELETE), "Eliminar");
+        assert_eq!(tr(Lang::En, PALETTES_SET_ACTIVE), "Set active");
+        assert_eq!(tr(Lang::Es, PALETTES_SET_ACTIVE), "Activar");
+        assert_eq!(tr(Lang::En, PALETTES_ADD_COLOR), "Add colour");
+        assert_eq!(tr(Lang::Es, PALETTES_ADD_COLOR), "Añadir color");
+        assert_eq!(tr(Lang::En, PALETTES_APPLY_COLOR), "Apply");
+        assert_eq!(tr(Lang::Es, PALETTES_APPLY_COLOR), "Aplicar");
+        assert_eq!(tr(Lang::En, PALETTES_COLORS_EMPTY), "No colours yet — add a HEX colour below.");
+        assert_eq!(tr(Lang::Es, PALETTES_COLORS_EMPTY), "Aún no hay colores: añade un color HEX abajo.");
+        assert_eq!(tr(Lang::En, PALETTES_STATUS_CREATED), "Palette created");
+        assert_eq!(tr(Lang::Es, PALETTES_STATUS_CREATED), "Paleta creada");
+        assert_eq!(tr(Lang::En, PALETTES_STATUS_DELETED), "Palette deleted");
+        assert_eq!(tr(Lang::Es, PALETTES_STATUS_DELETED), "Paleta eliminada");
+        assert_eq!(tr(Lang::En, PALETTES_STATUS_RENAMED), "Palette renamed");
+        assert_eq!(tr(Lang::Es, PALETTES_STATUS_RENAMED), "Paleta renombrada");
+        assert_eq!(tr(Lang::En, PALETTES_STATUS_COLOR_ADDED), "Colour added");
+        assert_eq!(tr(Lang::Es, PALETTES_STATUS_COLOR_ADDED), "Color añadido");
+        assert_eq!(tr(Lang::En, PALETTES_STATUS_COLOR_UPDATED), "Colour updated");
+        assert_eq!(tr(Lang::Es, PALETTES_STATUS_COLOR_UPDATED), "Color actualizado");
+        assert_eq!(tr(Lang::En, PALETTES_STATUS_COLOR_REMOVED), "Colour removed");
+        assert_eq!(tr(Lang::Es, PALETTES_STATUS_COLOR_REMOVED), "Color quitado");
+        assert_eq!(tr(Lang::En, PALETTES_STATUS_COLOR_MOVED), "Colour moved");
+        assert_eq!(tr(Lang::Es, PALETTES_STATUS_COLOR_MOVED), "Color movido");
+        assert_eq!(
+            tr_fmt2(Lang::En, PALETTES_INFO_FORMAT, "Web", "12"),
+            "Web · 12 colours"
+        );
+        assert_eq!(
+            tr_fmt2(Lang::Es, PALETTES_INFO_FORMAT, "Web", "12"),
+            "Web · 12 colores"
+        );
+        assert_eq!(
+            tr_fmt(Lang::En, PALETTES_NEW_NAME_FORMAT, "4"),
+            "Palette 4"
+        );
+        assert_eq!(
+            tr_fmt(Lang::Es, PALETTES_NEW_NAME_FORMAT, "4"),
+            "Paleta 4"
+        );
+        assert_eq!(
+            tr_fmt(Lang::En, PALETTES_SAVE_FAILED, "disk full"),
+            "Could not save palettes: disk full"
+        );
+        assert_eq!(
+            tr_fmt(Lang::Es, PALETTES_SAVE_FAILED, "disk full"),
+            "No se pudieron guardar las paletas: disk full"
+        );
+        for key in [
+            SETTINGS_TAB_GENERAL,
+            SETTINGS_TAB_PALETTES,
+            PALETTES_EMPTY,
+            PALETTES_NEW,
+            PALETTES_RENAME,
+            PALETTES_DELETE,
+            PALETTES_SET_ACTIVE,
+            PALETTES_ACTIVE,
+            PALETTES_SAVE,
+            PALETTES_CANCEL,
+            PALETTES_INFO_FORMAT,
+            PALETTES_INFO_ACTIVE_FORMAT,
+            PALETTES_NO_SELECTION,
+            PALETTES_COLORS_SECTION,
+            PALETTES_COLORS_TITLE_FORMAT,
+            PALETTES_COLORS_EMPTY,
+            PALETTES_ADD_COLOR,
+            PALETTES_APPLY_COLOR,
+            PALETTES_REMOVE_COLOR,
+            PALETTES_MOVE_LEFT,
+            PALETTES_MOVE_RIGHT,
+            PALETTES_HEX_HINT,
+            PALETTES_NAME_PLACEHOLDER,
+            PALETTES_HEX_PLACEHOLDER,
+            PALETTES_NEW_NAME_FORMAT,
+            PALETTES_STATUS_SAVED,
+            PALETTES_STATUS_CREATED,
+            PALETTES_STATUS_DELETED,
+            PALETTES_STATUS_RENAMED,
+            PALETTES_STATUS_ACTIVE,
+            PALETTES_STATUS_COLOR_ADDED,
+            PALETTES_STATUS_COLOR_UPDATED,
+            PALETTES_STATUS_COLOR_REMOVED,
+            PALETTES_STATUS_COLOR_MOVED,
+            PALETTES_SAVE_FAILED,
+            PALETTES_ERROR_NOT_FOUND,
+            PALETTES_ERROR_NAME_EMPTY,
+            PALETTES_ERROR_NAME_TOO_LONG,
+            PALETTES_ERROR_TOO_MANY_PALETTES,
+            PALETTES_ERROR_TOO_MANY_COLORS,
+            PALETTES_ERROR_INVALID_COLOR,
+            PALETTES_ERROR_DUPLICATE_COLOR,
+            PALETTES_ERROR_OUT_OF_RANGE,
+        ] {
+            assert!(lookup(Lang::En, key).is_some(), "missing EN for {key}");
+            assert!(lookup(Lang::Es, key).is_some(), "missing ES for {key}");
+        }
+        assert_eq!(lookup(Lang::Es, PALETTES_ERROR_INVALID_COLOR), Some("Escribe un color HEX válido como #1a2b3c."));
+        assert_eq!(tr(Lang::Es, "palettes.missing"), "palettes.missing");
     }
 
     #[test]

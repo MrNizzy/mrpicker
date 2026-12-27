@@ -43,6 +43,7 @@ mod platform {
     use crate::instance::{RemoteAction, current_packed_version, decode_remote_command, resolve_remote};
     use crate::look::ResolvedLook;
     use crate::overlay;
+    use crate::palettes::PaletteStore;
     use crate::settings_window::SettingsWindow;
     use crate::tray::{TrayClick, TrayCommand, TrayIcon};
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
@@ -62,6 +63,7 @@ mod platform {
         pub look: ResolvedLook,
         pub lang: Lang,
         pub history: History,
+        pub palettes: PaletteStore,
         pub settings: Option<SettingsWindow>,
     }
 
@@ -74,6 +76,7 @@ mod platform {
                 look,
                 lang,
                 history: crate::history::load(),
+                palettes: crate::palettes::load_from_env(),
                 settings: None,
             }
         }

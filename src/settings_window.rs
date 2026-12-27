@@ -5,6 +5,7 @@ use crate::color::Rgb;
 use crate::format::{ColorFormat, format_samples};
 use crate::history::HISTORY_LIMIT;
 use crate::i18n::{self, Lang, LanguageChoice};
+use crate::palettes::{MAX_COLORS, MAX_NAME_LEN, MAX_PALETTES, PaletteError, PaletteStore};
 
 pub const CLIENT_W: i32 = 560;
 pub const CLIENT_H: i32 = 700;
@@ -22,6 +23,11 @@ pub const CONTROL_COUNT: usize = 9;
 
 pub const HISTORY_COLUMNS: usize = 5;
 pub const HISTORY_ROWS: usize = 4;
+
+pub const PALETTE_COLUMNS: usize = 4;
+pub const PALETTE_ROWS: usize = 5;
+pub const COLOR_COLUMNS: usize = 8;
+pub const COLOR_ROWS: usize = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UiRect {
@@ -63,11 +69,19 @@ pub fn header_icon_rect() -> UiRect {
 }
 
 pub fn header_title_rect() -> UiRect {
-    UiRect::new(84, 12, 440, 30)
+    UiRect::new(84, 12, 252, 30)
 }
 
 pub fn header_subtitle_rect() -> UiRect {
-    UiRect::new(84, 42, 440, 18)
+    UiRect::new(84, 42, 252, 18)
+}
+
+pub fn tab_general_rect() -> UiRect {
+    UiRect::new(352, 14, 86, 32)
+}
+
+pub fn tab_palettes_rect() -> UiRect {
+    UiRect::new(444, 14, 86, 32)
 }
 
 pub fn header_accent_rect() -> UiRect {
@@ -205,12 +219,840 @@ pub fn status_line_rect() -> UiRect {
     UiRect::new(28, 660, 504, 18)
 }
 
+pub fn palettes_card_rect() -> UiRect {
+    UiRect::new(28, 84, 504, 258)
+}
+
+pub fn palettes_title_rect() -> UiRect {
+    UiRect::new(44, 94, 240, 16)
+}
+
+pub fn palette_new_rect() -> UiRect {
+    UiRect::new(44, 116, 76, 28)
+}
+
+pub fn palette_rename_rect() -> UiRect {
+    UiRect::new(126, 116, 88, 28)
+}
+
+pub fn palette_delete_rect() -> UiRect {
+    UiRect::new(220, 116, 78, 28)
+}
+
+pub fn palette_set_active_rect() -> UiRect {
+    UiRect::new(390, 116, 126, 28)
+}
+
+pub fn palette_name_field_rect() -> UiRect {
+    UiRect::new(44, 150, 336, 30)
+}
+
+pub fn palette_name_save_rect() -> UiRect {
+    UiRect::new(388, 150, 62, 30)
+}
+
+pub fn palette_name_cancel_rect() -> UiRect {
+    UiRect::new(458, 150, 58, 30)
+}
+
+pub fn palette_info_rect() -> UiRect {
+    UiRect::new(44, 150, 472, 30)
+}
+
+pub fn palette_list_rect() -> UiRect {
+    UiRect::new(44, 188, 472, 146)
+}
+
+pub fn palette_empty_rect() -> UiRect {
+    palette_list_rect()
+}
+
+pub fn palette_chip_rect(index: usize) -> UiRect {
+    let column = (index % PALETTE_COLUMNS) as i32;
+    let row = (index / PALETTE_COLUMNS) as i32;
+    UiRect::new(44 + column * 120, 188 + row * 30, 112, 26)
+}
+
+pub fn palette_chip_label_rect(index: usize) -> UiRect {
+    let chip = palette_chip_rect(index);
+    UiRect::new(chip.left + 8, chip.top, 60, chip.height)
+}
+
+pub fn palette_chip_count_rect(index: usize) -> UiRect {
+    let chip = palette_chip_rect(index);
+    UiRect::new(chip.left + 70, chip.top, 20, chip.height)
+}
+
+pub fn palette_chip_dot_rect(index: usize) -> UiRect {
+    let chip = palette_chip_rect(index);
+    UiRect::new(chip.left + 96, chip.top + 9, 8, 8)
+}
+
+pub fn color_card_rect() -> UiRect {
+    UiRect::new(28, 352, 504, 250)
+}
+
+pub fn color_title_rect() -> UiRect {
+    UiRect::new(44, 364, 472, 16)
+}
+
+pub fn color_grid_rect() -> UiRect {
+    UiRect::new(44, 392, 472, 112)
+}
+
+pub fn color_empty_rect() -> UiRect {
+    color_grid_rect()
+}
+
+pub fn color_tile_rect(index: usize) -> UiRect {
+    let column = (index % COLOR_COLUMNS) as i32;
+    let row = (index / COLOR_COLUMNS) as i32;
+    UiRect::new(44 + column * 59, 392 + row * 60, 55, 52)
+}
+
+pub fn color_tile_swatch_rect(index: usize) -> UiRect {
+    let tile = color_tile_rect(index);
+    UiRect::new(tile.left + 5, tile.top + 5, 45, 24)
+}
+
+pub fn color_tile_label_rect(index: usize) -> UiRect {
+    let tile = color_tile_rect(index);
+    UiRect::new(tile.left + 2, tile.top + 31, 51, 18)
+}
+
+pub fn hex_field_rect() -> UiRect {
+    UiRect::new(44, 524, 140, 32)
+}
+
+pub fn color_primary_rect() -> UiRect {
+    UiRect::new(190, 524, 106, 32)
+}
+
+pub fn color_remove_rect() -> UiRect {
+    UiRect::new(302, 524, 64, 32)
+}
+
+pub fn color_move_left_rect() -> UiRect {
+    UiRect::new(372, 524, 68, 32)
+}
+
+pub fn color_move_right_rect() -> UiRect {
+    UiRect::new(446, 524, 68, 32)
+}
+
+pub fn palette_hint_rect() -> UiRect {
+    UiRect::new(44, 568, 472, 18)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SettingsTab {
+    #[default]
+    General,
+    Palettes,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PaletteFocus {
+    TabGeneral,
+    TabPalettes,
+    New,
+    Rename,
+    Delete,
+    SetActive,
+    PaletteList,
+    ColorGrid,
+    Hex,
+    Primary,
+    Remove,
+    MoveLeft,
+    MoveRight,
+}
+
+const PALETTE_FOCUS_ORDER: [PaletteFocus; 13] = [
+    PaletteFocus::TabGeneral,
+    PaletteFocus::TabPalettes,
+    PaletteFocus::New,
+    PaletteFocus::Rename,
+    PaletteFocus::Delete,
+    PaletteFocus::SetActive,
+    PaletteFocus::PaletteList,
+    PaletteFocus::ColorGrid,
+    PaletteFocus::Hex,
+    PaletteFocus::Primary,
+    PaletteFocus::Remove,
+    PaletteFocus::MoveLeft,
+    PaletteFocus::MoveRight,
+];
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TextBuffer {
+    text: String,
+}
+
+pub const MAX_HEX_CHARS: usize = 7;
+
+pub fn name_char_allowed(ch: char) -> bool {
+    !ch.is_control()
+}
+
+pub fn hex_char_allowed(ch: char) -> bool {
+    ch == '#' || ch.is_ascii_hexdigit()
+}
+
+impl TextBuffer {
+    pub fn new(text: &str) -> Self {
+        Self {
+            text: text.to_string(),
+        }
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.text
+    }
+
+    pub fn set(&mut self, text: &str) {
+        self.text = text.to_string();
+    }
+
+    pub fn clear(&mut self) {
+        self.text.clear();
+    }
+
+    pub fn char_count(&self) -> usize {
+        self.text.chars().count()
+    }
+
+    pub fn push(&mut self, ch: char, max_chars: usize, allowed: fn(char) -> bool) -> bool {
+        if self.text.chars().count() >= max_chars || !allowed(ch) {
+            return false;
+        }
+        self.text.push(ch);
+        true
+    }
+
+    pub fn backspace(&mut self) -> bool {
+        self.text.pop().is_some()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NameEditKind {
+    New,
+    Rename,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NameEdit {
+    pub kind: NameEditKind,
+    pub buffer: TextBuffer,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PalettesUi {
+    pub selected_palette: Option<String>,
+    pub selected_color: Option<usize>,
+    pub focus: PaletteFocus,
+    pub name_edit: Option<NameEdit>,
+    pub hex_text: TextBuffer,
+}
+
+impl PalettesUi {
+    pub fn new(store: &PaletteStore) -> Self {
+        let selected_palette = store
+            .active_palette()
+            .map(|palette| palette.id.clone())
+            .or_else(|| store.palettes.first().map(|palette| palette.id.clone()));
+        let focus = if store.palettes.is_empty() {
+            PaletteFocus::New
+        } else {
+            PaletteFocus::PaletteList
+        };
+        Self {
+            selected_palette,
+            selected_color: None,
+            focus,
+            name_edit: None,
+            hex_text: TextBuffer::default(),
+        }
+    }
+
+    pub fn sync(&mut self, store: &PaletteStore) {
+        let selected_valid = self
+            .selected_palette
+            .as_deref()
+            .and_then(|id| store.palette_by_id(id))
+            .is_some();
+        if !selected_valid {
+            self.selected_palette = store
+                .active_palette()
+                .map(|palette| palette.id.clone())
+                .or_else(|| store.palettes.first().map(|palette| palette.id.clone()));
+            self.selected_color = None;
+            self.hex_text.clear();
+            self.name_edit = None;
+        }
+        let color_len = self
+            .selected_palette(store)
+            .map(|palette| palette.colors.len())
+            .unwrap_or(0);
+        match self.selected_color {
+            Some(index) if index >= color_len => {
+                self.selected_color = None;
+                self.hex_text.clear();
+            }
+            Some(_) => {}
+            None => {}
+        }
+        if !palette_focus_enabled(self.focus, store, self) {
+            self.focus = if store.palettes.is_empty() {
+                PaletteFocus::New
+            } else {
+                PaletteFocus::PaletteList
+            };
+        }
+    }
+
+    pub fn selected_palette<'a>(&self, store: &'a PaletteStore) -> Option<&'a crate::palettes::Palette> {
+        self.selected_palette
+            .as_deref()
+            .and_then(|id| store.palette_by_id(id))
+    }
+
+    pub fn selected_is_active(&self, store: &PaletteStore) -> bool {
+        match (self.selected_palette.as_deref(), store.active.as_deref()) {
+            (Some(selected), Some(active)) => selected == active,
+            _ => false,
+        }
+    }
+}
+
+pub fn tab_hit_test(x: i32, y: i32) -> Option<SettingsTab> {
+    if tab_general_rect().contains(x, y) {
+        Some(SettingsTab::General)
+    } else if tab_palettes_rect().contains(x, y) {
+        Some(SettingsTab::Palettes)
+    } else {
+        None
+    }
+}
+
+pub fn select_palette_at(ui: &mut PalettesUi, store: &PaletteStore, index: usize) -> bool {
+    let Some(palette) = store.palettes.get(index) else {
+        return false;
+    };
+    if ui.selected_palette.as_deref() != Some(palette.id.as_str()) {
+        ui.selected_palette = Some(palette.id.clone());
+        ui.selected_color = None;
+        ui.hex_text.clear();
+    }
+    ui.name_edit = None;
+    true
+}
+
+pub fn select_color_at(ui: &mut PalettesUi, store: &PaletteStore, index: usize) -> bool {
+    let Some(palette) = ui.selected_palette(store) else {
+        return false;
+    };
+    let Some(hex) = palette.colors.get(index) else {
+        return false;
+    };
+    ui.selected_color = Some(index);
+    ui.hex_text.set(hex);
+    true
+}
+
+pub fn toggle_color_at(ui: &mut PalettesUi, store: &PaletteStore, index: usize) -> bool {
+    if ui.selected_color == Some(index) {
+        ui.selected_color = None;
+        ui.hex_text.clear();
+        true
+    } else {
+        select_color_at(ui, store, index)
+    }
+}
+
+pub fn start_new_palette_edit(ui: &mut PalettesUi, suggested_name: &str) {
+    ui.name_edit = Some(NameEdit {
+        kind: NameEditKind::New,
+        buffer: TextBuffer::new(suggested_name),
+    });
+}
+
+pub fn start_rename_palette_edit(ui: &mut PalettesUi, store: &PaletteStore) -> bool {
+    let Some(palette) = ui.selected_palette(store) else {
+        return false;
+    };
+    let name = palette.name.clone();
+    ui.name_edit = Some(NameEdit {
+        kind: NameEditKind::Rename,
+        buffer: TextBuffer::new(&name),
+    });
+    true
+}
+
+pub fn cancel_name_edit(ui: &mut PalettesUi) {
+    ui.name_edit = None;
+}
+
+pub fn name_edit_push(ui: &mut PalettesUi, ch: char) -> bool {
+    let Some(edit) = ui.name_edit.as_mut() else {
+        return false;
+    };
+    edit.buffer.push(ch, MAX_NAME_LEN, name_char_allowed)
+}
+
+pub fn name_edit_backspace(ui: &mut PalettesUi) -> bool {
+    let Some(edit) = ui.name_edit.as_mut() else {
+        return false;
+    };
+    edit.buffer.backspace()
+}
+
+pub fn hex_push(ui: &mut PalettesUi, ch: char) -> bool {
+    ui.hex_text.push(ch, MAX_HEX_CHARS, hex_char_allowed)
+}
+
+pub fn hex_backspace(ui: &mut PalettesUi) -> bool {
+    ui.hex_text.backspace()
+}
+
+fn selected_palette_id(ui: &PalettesUi, store: &PaletteStore) -> Result<String, PaletteError> {
+    let id = ui.selected_palette.clone().ok_or(PaletteError::NotFound)?;
+    if store.palette_by_id(&id).is_none() {
+        return Err(PaletteError::NotFound);
+    }
+    Ok(id)
+}
+
+pub fn ui_create_palette(
+    store: &mut PaletteStore,
+    ui: &mut PalettesUi,
+    name: &str,
+) -> Result<String, PaletteError> {
+    let id = store.create(name)?;
+    ui.selected_palette = Some(id.clone());
+    ui.selected_color = None;
+    ui.hex_text.clear();
+    ui.name_edit = None;
+    ui.focus = PaletteFocus::PaletteList;
+    Ok(id)
+}
+
+pub fn ui_rename_palette(
+    store: &mut PaletteStore,
+    ui: &mut PalettesUi,
+    name: &str,
+) -> Result<(), PaletteError> {
+    let id = selected_palette_id(ui, store)?;
+    store.rename(&id, name)?;
+    ui.name_edit = None;
+    Ok(())
+}
+
+pub fn ui_delete_selected_palette(
+    store: &mut PaletteStore,
+    ui: &mut PalettesUi,
+) -> Result<(), PaletteError> {
+    let id = selected_palette_id(ui, store)?;
+    store.delete(&id)?;
+    ui.name_edit = None;
+    ui.selected_color = None;
+    ui.hex_text.clear();
+    ui.selected_palette = store
+        .active
+        .clone()
+        .filter(|active| store.palette_by_id(active).is_some())
+        .or_else(|| store.palettes.first().map(|palette| palette.id.clone()));
+    if store.palettes.is_empty() {
+        ui.focus = PaletteFocus::New;
+    } else if !palette_focus_enabled(ui.focus, store, ui) {
+        ui.focus = PaletteFocus::PaletteList;
+    }
+    Ok(())
+}
+
+pub fn palette_new_name_suggestion(store: &PaletteStore, lang: Lang) -> String {
+    let next = store.palettes.len().saturating_add(1).to_string();
+    let candidate = i18n::tr_fmt(lang, i18n::PALETTES_NEW_NAME_FORMAT, &next);
+    candidate.chars().take(MAX_NAME_LEN).collect()
+}
+
+/// Persists a candidate palette store and returns it only when the write
+/// succeeds. Callers keep their existing snapshot on error.
+pub fn persist_palette_candidate(
+    candidate: PaletteStore,
+    save: impl FnOnce(&PaletteStore) -> std::io::Result<()>,
+) -> std::io::Result<PaletteStore> {
+    save(&candidate)?;
+    Ok(candidate)
+}
+
+pub fn ui_set_selected_active(
+    store: &mut PaletteStore,
+    ui: &PalettesUi,
+) -> Result<(), PaletteError> {
+    let id = selected_palette_id(ui, store)?;
+    store.set_active(&id)
+}
+
+pub fn ui_add_color(
+    store: &mut PaletteStore,
+    ui: &mut PalettesUi,
+    raw: &str,
+) -> Result<usize, PaletteError> {
+    let id = selected_palette_id(ui, store)?;
+    if !store.add_color(&id, raw)? {
+        return Err(PaletteError::DuplicateColor);
+    }
+    let palette = store.palette_by_id(&id).ok_or(PaletteError::NotFound)?;
+    let index = palette.colors.len().saturating_sub(1);
+    let hex = palette.colors[index].clone();
+    ui.selected_color = Some(index);
+    ui.hex_text.set(&hex);
+    Ok(index)
+}
+
+pub fn ui_update_color(
+    store: &mut PaletteStore,
+    ui: &mut PalettesUi,
+    raw: &str,
+) -> Result<usize, PaletteError> {
+    let id = selected_palette_id(ui, store)?;
+    let Some(index) = ui.selected_color else {
+        return Err(PaletteError::OutOfRange);
+    };
+    store.update_color(&id, index, raw)?;
+    let hex = store
+        .palette_by_id(&id)
+        .and_then(|palette| palette.colors.get(index))
+        .cloned()
+        .ok_or(PaletteError::OutOfRange)?;
+    ui.hex_text.set(&hex);
+    Ok(index)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColorPrimaryOutcome {
+    Added(usize),
+    Updated(usize),
+}
+
+pub fn ui_primary_color(
+    store: &mut PaletteStore,
+    ui: &mut PalettesUi,
+    raw: &str,
+) -> Result<ColorPrimaryOutcome, PaletteError> {
+    if ui.selected_color.is_some() {
+        ui_update_color(store, ui, raw).map(ColorPrimaryOutcome::Updated)
+    } else {
+        ui_add_color(store, ui, raw).map(ColorPrimaryOutcome::Added)
+    }
+}
+
+pub fn ui_remove_color(
+    store: &mut PaletteStore,
+    ui: &mut PalettesUi,
+) -> Result<usize, PaletteError> {
+    let id = selected_palette_id(ui, store)?;
+    let Some(index) = ui.selected_color else {
+        return Err(PaletteError::OutOfRange);
+    };
+    store.remove_color(&id, index)?;
+    let colors_len = store
+        .palette_by_id(&id)
+        .map(|palette| palette.colors.len())
+        .unwrap_or(0);
+    if colors_len == 0 {
+        ui.selected_color = None;
+        ui.hex_text.clear();
+    } else {
+        let next = index.min(colors_len - 1);
+        ui.selected_color = Some(next);
+        let hex = store
+            .palette_by_id(&id)
+            .and_then(|palette| palette.colors.get(next))
+            .cloned()
+            .unwrap_or_default();
+        ui.hex_text.set(&hex);
+    }
+    Ok(index)
+}
+
+pub fn ui_move_color(
+    store: &mut PaletteStore,
+    ui: &mut PalettesUi,
+    delta: i8,
+) -> Result<usize, PaletteError> {
+    let id = selected_palette_id(ui, store)?;
+    let Some(from) = ui.selected_color else {
+        return Err(PaletteError::OutOfRange);
+    };
+    let len = store
+        .palette_by_id(&id)
+        .map(|palette| palette.colors.len())
+        .ok_or(PaletteError::NotFound)?;
+    let target = from as isize + isize::from(delta);
+    if target < 0 || target >= len as isize {
+        return Err(PaletteError::OutOfRange);
+    }
+    let to = target as usize;
+    store.move_color(&id, from, to)?;
+    ui.selected_color = Some(to);
+    let hex = store
+        .palette_by_id(&id)
+        .and_then(|palette| palette.colors.get(to))
+        .cloned()
+        .ok_or(PaletteError::OutOfRange)?;
+    ui.hex_text.set(&hex);
+    Ok(to)
+}
+
+pub fn palette_focus_enabled(
+    focus: PaletteFocus,
+    store: &PaletteStore,
+    ui: &PalettesUi,
+) -> bool {
+    let palette = ui.selected_palette(store);
+    let color_len = palette.map(|palette| palette.colors.len()).unwrap_or(0);
+    match focus {
+        PaletteFocus::TabGeneral | PaletteFocus::TabPalettes => true,
+        PaletteFocus::New => store.palettes.len() < MAX_PALETTES,
+        PaletteFocus::Rename | PaletteFocus::Delete => palette.is_some(),
+        PaletteFocus::SetActive => palette.is_some() && !ui.selected_is_active(store),
+        PaletteFocus::PaletteList => !store.palettes.is_empty(),
+        PaletteFocus::ColorGrid => color_len > 0,
+        PaletteFocus::Hex | PaletteFocus::Primary => palette.is_some(),
+        PaletteFocus::Remove => {
+            matches!(ui.selected_color, Some(index) if index < color_len)
+        }
+        PaletteFocus::MoveLeft => {
+            matches!(ui.selected_color, Some(index) if index > 0 && index < color_len)
+        }
+        PaletteFocus::MoveRight => {
+            matches!(ui.selected_color, Some(index) if index + 1 < color_len)
+        }
+    }
+}
+
+pub fn next_palette_focus(
+    current: PaletteFocus,
+    reverse: bool,
+    store: &PaletteStore,
+    ui: &PalettesUi,
+) -> PaletteFocus {
+    let Some(current_index) = PALETTE_FOCUS_ORDER.iter().position(|f| *f == current) else {
+        return current;
+    };
+    let len = PALETTE_FOCUS_ORDER.len();
+    let step = if reverse { len - 1 } else { 1 };
+    let mut index = current_index;
+    for _ in 0..len {
+        index = (index + step) % len;
+        let candidate = PALETTE_FOCUS_ORDER[index];
+        if palette_focus_enabled(candidate, store, ui) {
+            return candidate;
+        }
+    }
+    current
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PaletteNav {
+    None,
+    FocusChanged,
+    SelectionChanged,
+    SwitchTab(SettingsTab),
+}
+
+pub fn palette_arrow(
+    ui: &mut PalettesUi,
+    store: &PaletteStore,
+    arrow: Arrow,
+) -> PaletteNav {
+    match ui.focus {
+        PaletteFocus::TabGeneral | PaletteFocus::TabPalettes => match arrow {
+            Arrow::Left | Arrow::Right => {
+                let other = if ui.focus == PaletteFocus::TabGeneral {
+                    SettingsTab::Palettes
+                } else {
+                    SettingsTab::General
+                };
+                PaletteNav::SwitchTab(other)
+            }
+            _ => PaletteNav::None,
+        },
+        PaletteFocus::PaletteList => {
+            let len = store.palettes.len();
+            if len == 0 {
+                return PaletteNav::None;
+            }
+            let current = ui
+                .selected_palette
+                .as_deref()
+                .and_then(|id| store.palette_index(id))
+                .unwrap_or(0);
+            let next = match arrow {
+                Arrow::Left => (current + len - 1) % len,
+                Arrow::Right => (current + 1) % len,
+                Arrow::Up => current.saturating_sub(PALETTE_COLUMNS),
+                Arrow::Down => (current + PALETTE_COLUMNS).min(len - 1),
+            };
+            if next != current && select_palette_at(ui, store, next) {
+                PaletteNav::SelectionChanged
+            } else {
+                PaletteNav::None
+            }
+        }
+        PaletteFocus::ColorGrid => {
+            let color_len = ui
+                .selected_palette(store)
+                .map(|palette| palette.colors.len())
+                .unwrap_or(0);
+            if color_len == 0 {
+                return PaletteNav::None;
+            }
+            let target = match ui.selected_color {
+                None => match arrow {
+                    Arrow::Left | Arrow::Up => color_len - 1,
+                    Arrow::Right | Arrow::Down => 0,
+                },
+                Some(current) => {
+                    let delta: isize = match arrow {
+                        Arrow::Left => -1,
+                        Arrow::Right => 1,
+                        Arrow::Up => -(COLOR_COLUMNS as isize),
+                        Arrow::Down => COLOR_COLUMNS as isize,
+                    };
+                    (current as isize + delta).clamp(0, color_len as isize - 1) as usize
+                }
+            };
+            if select_color_at(ui, store, target) {
+                PaletteNav::SelectionChanged
+            } else {
+                PaletteNav::None
+            }
+        }
+        _ => {
+            let reverse = matches!(arrow, Arrow::Left | Arrow::Up);
+            let next = next_palette_focus(ui.focus, reverse, store, ui);
+            if next != ui.focus {
+                ui.focus = next;
+                PaletteNav::FocusChanged
+            } else {
+                PaletteNav::None
+            }
+        }
+    }
+}
+
+pub fn palettes_hit_test(
+    x: i32,
+    y: i32,
+    store: &PaletteStore,
+    ui: &PalettesUi,
+) -> HitTarget {
+    if let Some(tab) = tab_hit_test(x, y) {
+        return HitTarget::Tab(tab);
+    }
+    let palette = ui.selected_palette(store);
+    let colors_len = palette.map(|palette| palette.colors.len()).unwrap_or(0);
+    if store.palettes.len() < MAX_PALETTES && palette_new_rect().contains(x, y) {
+        return HitTarget::PaletteNew;
+    }
+    if palette.is_some() && palette_rename_rect().contains(x, y) {
+        return HitTarget::PaletteRename;
+    }
+    if palette.is_some() && palette_delete_rect().contains(x, y) {
+        return HitTarget::PaletteDelete;
+    }
+    if palette.is_some()
+        && !ui.selected_is_active(store)
+        && palette_set_active_rect().contains(x, y)
+    {
+        return HitTarget::PaletteSetActive;
+    }
+    if ui.name_edit.is_some() {
+        if palette_name_field_rect().contains(x, y) {
+            return HitTarget::PaletteNameField;
+        }
+        if palette_name_save_rect().contains(x, y) {
+            return HitTarget::PaletteNameSave;
+        }
+        if palette_name_cancel_rect().contains(x, y) {
+            return HitTarget::PaletteNameCancel;
+        }
+    }
+    for index in 0..store.palettes.len().min(MAX_PALETTES) {
+        if palette_chip_rect(index).contains(x, y) {
+            return HitTarget::PaletteChip(index);
+        }
+    }
+    if palette.is_some() {
+        for index in 0..colors_len.min(MAX_COLORS) {
+            if color_tile_rect(index).contains(x, y) {
+                return HitTarget::ColorTile(index);
+            }
+        }
+        if hex_field_rect().contains(x, y) {
+            return HitTarget::HexField;
+        }
+        if color_primary_rect().contains(x, y) {
+            return HitTarget::ColorPrimary;
+        }
+        if color_remove_rect().contains(x, y)
+            && matches!(ui.selected_color, Some(index) if index < colors_len)
+        {
+            return HitTarget::ColorRemove;
+        }
+        if color_move_left_rect().contains(x, y)
+            && matches!(ui.selected_color, Some(index) if index > 0 && index < colors_len)
+        {
+            return HitTarget::ColorMoveLeft;
+        }
+        if color_move_right_rect().contains(x, y)
+            && matches!(ui.selected_color, Some(index) if index + 1 < colors_len)
+        {
+            return HitTarget::ColorMoveRight;
+        }
+    }
+    HitTarget::None
+}
+
+pub fn palette_error_text(lang: Lang, error: PaletteError) -> &'static str {
+    let key = match error {
+        PaletteError::NotFound => i18n::PALETTES_ERROR_NOT_FOUND,
+        PaletteError::NameEmpty => i18n::PALETTES_ERROR_NAME_EMPTY,
+        PaletteError::NameTooLong => i18n::PALETTES_ERROR_NAME_TOO_LONG,
+        PaletteError::TooManyPalettes => i18n::PALETTES_ERROR_TOO_MANY_PALETTES,
+        PaletteError::TooManyColors => i18n::PALETTES_ERROR_TOO_MANY_COLORS,
+        PaletteError::InvalidColor => i18n::PALETTES_ERROR_INVALID_COLOR,
+        PaletteError::DuplicateColor => i18n::PALETTES_ERROR_DUPLICATE_COLOR,
+        PaletteError::OutOfRange => i18n::PALETTES_ERROR_OUT_OF_RANGE,
+    };
+    i18n::tr(lang, key)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum HitTarget {
     #[default]
     None,
     Control(usize),
     HistoryTile(usize),
+    Tab(SettingsTab),
+    PaletteChip(usize),
+    ColorTile(usize),
+    PaletteNew,
+    PaletteRename,
+    PaletteDelete,
+    PaletteSetActive,
+    PaletteNameField,
+    PaletteNameSave,
+    PaletteNameCancel,
+    HexField,
+    ColorPrimary,
+    ColorRemove,
+    ColorMoveLeft,
+    ColorMoveRight,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -276,6 +1118,9 @@ pub fn language_for_control(index: usize) -> Option<LanguageChoice> {
 }
 
 pub fn hit_test(x: i32, y: i32, history_len: usize) -> HitTarget {
+    if let Some(tab) = tab_hit_test(x, y) {
+        return HitTarget::Tab(tab);
+    }
     if recorder_rect().contains(x, y) {
         return HitTarget::Control(FOCUS_RECORDER);
     }
@@ -411,6 +1256,7 @@ mod platform {
         modifier_bits, parse_hotkey_or_default,
     };
     use crate::look::{self, ResolvedLook, SettingsPalette, contrast_text};
+    use crate::palettes::PaletteStore;
     use crate::raster::Canvas;
     use crate::i18n::{
         ABOUT_DESCRIPTION, ABOUT_VERSION_FORMAT, AUTOSTART_ERROR, AUTOSTART_LABEL,
@@ -424,13 +1270,14 @@ mod platform {
     };
     use std::ffi::c_void;
     use windows::Win32::Foundation::{
-        COLORREF, HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM,
+        COLORREF, HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, RECT, SIZE, WPARAM,
     };
     use windows::Win32::Graphics::Gdi::{
         BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CreateCompatibleDC, CreateDIBSection,
         CreateFontW, DIB_RGB_COLORS, DRAW_TEXT_FORMAT, DT_CENTER, DT_END_ELLIPSIS, DT_LEFT,
-        DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW, HDC, HFONT, HGDIOBJ,
-        InvalidateRect, SRCCOPY, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
+        DT_RIGHT, DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW,
+        GetTextExtentPoint32W, HDC, HFONT, HGDIOBJ, InvalidateRect, SRCCOPY, SelectObject,
+        SetBkMode, SetPixelV, SetTextColor, TRANSPARENT,
     };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -453,6 +1300,7 @@ mod platform {
     const SETTINGS_TITLE: &str = "mrpicker";
     const SAMPLE_COLOR: Rgb = Rgb::new(58, 123, 213);
 
+    const VK_BACK: u32 = 0x08;
     const VK_TAB: u32 = 0x09;
     const VK_RETURN: u32 = 0x0D;
     const VK_ESCAPE_RECORDER: u32 = crate::hotkey::VK_ESCAPE;
@@ -514,6 +1362,8 @@ mod platform {
         hotkey_msg_error: bool,
         status_text: String,
         status_is_error: bool,
+        tab: SettingsTab,
+        palettes_ui: PalettesUi,
         focus: usize,
         has_focus: bool,
         hover: HitTarget,
@@ -539,6 +1389,7 @@ mod platform {
             let autostart_on = crate::autostart::is_on();
             let lang = host.lang;
             let hotkey_message = i18n::tr(lang, HOTKEY_HINT).to_string();
+            let palettes_ui = PalettesUi::new(&host.palettes);
             Self {
                 host_state,
                 host_hwnd,
@@ -553,6 +1404,8 @@ mod platform {
                 hotkey_msg_error: false,
                 status_text: String::new(),
                 status_is_error: false,
+                tab: SettingsTab::General,
+                palettes_ui,
                 focus: FOCUS_RECORDER,
                 has_focus: false,
                 hover: HitTarget::None,
@@ -710,6 +1563,8 @@ mod platform {
         ctx.hotkey_message = i18n::tr(lang, HOTKEY_HINT).to_string();
         ctx.hotkey_msg_error = false;
         sync_autostart_snapshot(ctx);
+        let store = ctx.host().palettes.clone();
+        ctx.palettes_ui.sync(&store);
         ctx.repaint();
     }
 
@@ -1014,12 +1869,352 @@ mod platform {
             }
             HitTarget::HistoryTile(index) => copy_history_at(ctx, index),
             HitTarget::None => {}
+            _ => {}
         }
     }
 
     fn activate_focus(ctx: &mut SettingsContext) {
         let action = control_action(HitTarget::Control(ctx.focus));
         perform_action(ctx, action);
+    }
+
+    fn current_hit_target(ctx: &SettingsContext, x: i32, y: i32) -> HitTarget {
+        match ctx.tab {
+            SettingsTab::General => {
+                let len = ctx.host().history.len();
+                hit_test(x, y, len)
+            }
+            SettingsTab::Palettes => {
+                let store = &ctx.host().palettes;
+                palettes_hit_test(x, y, store, &ctx.palettes_ui)
+            }
+        }
+    }
+
+    fn switch_tab(ctx: &mut SettingsContext, tab: SettingsTab) {
+        if ctx.tab == tab {
+            return;
+        }
+        if ctx.recording {
+            cancel_recording(ctx, false);
+        }
+        ctx.tab = tab;
+        ctx.hover = HitTarget::None;
+        ctx.pressed = HitTarget::None;
+        if tab == SettingsTab::Palettes {
+            let store = ctx.host().palettes.clone();
+            ctx.palettes_ui.sync(&store);
+        }
+        ctx.repaint();
+    }
+
+    fn commit_palette_candidate(
+        ctx: &mut SettingsContext,
+        candidate: PaletteStore,
+        ui: PalettesUi,
+        success_key: &'static str,
+    ) {
+        match persist_palette_candidate(candidate, |store| store.save_to_env()) {
+            Ok(committed) => {
+                ctx.host_mut().palettes = committed;
+                ctx.palettes_ui = ui;
+                let lang = ctx.lang;
+                set_status(ctx, i18n::tr(lang, success_key), false);
+            }
+            Err(error) => {
+                let lang = ctx.lang;
+                let message =
+                    i18n::tr_fmt(lang, i18n::PALETTES_SAVE_FAILED, &error.to_string());
+                set_status(ctx, message, true);
+            }
+        }
+    }
+
+    fn set_palette_error(ctx: &mut SettingsContext, error: PaletteError) {
+        let lang = ctx.lang;
+        set_status(ctx, palette_error_text(lang, error), true);
+    }
+
+    fn palette_new(ctx: &mut SettingsContext) {
+        let suggestion = {
+            let store = ctx.host().palettes.clone();
+            palette_new_name_suggestion(&store, ctx.lang)
+        };
+        start_new_palette_edit(&mut ctx.palettes_ui, &suggestion);
+        ctx.repaint();
+    }
+
+    fn palette_rename_start(ctx: &mut SettingsContext) {
+        let store = ctx.host().palettes.clone();
+        if start_rename_palette_edit(&mut ctx.palettes_ui, &store) {
+            ctx.repaint();
+        }
+    }
+
+    fn palette_commit_name(ctx: &mut SettingsContext) {
+        let Some(edit) = ctx.palettes_ui.name_edit.as_ref() else {
+            return;
+        };
+        let kind = edit.kind;
+        let name = edit.buffer.as_str().to_string();
+        let mut candidate_store = ctx.host().palettes.clone();
+        let mut candidate_ui = ctx.palettes_ui.clone();
+        let result: Result<&'static str, PaletteError> = match kind {
+            NameEditKind::New => {
+                ui_create_palette(&mut candidate_store, &mut candidate_ui, &name)
+                    .map(|_| i18n::PALETTES_STATUS_CREATED)
+            }
+            NameEditKind::Rename => {
+                ui_rename_palette(&mut candidate_store, &mut candidate_ui, &name)
+                    .map(|_| i18n::PALETTES_STATUS_RENAMED)
+            }
+        };
+        match result {
+            Ok(key) => commit_palette_candidate(ctx, candidate_store, candidate_ui, key),
+            Err(error) => set_palette_error(ctx, error),
+        }
+    }
+
+    fn palette_delete(ctx: &mut SettingsContext) {
+        let mut candidate_store = ctx.host().palettes.clone();
+        let mut candidate_ui = ctx.palettes_ui.clone();
+        match ui_delete_selected_palette(&mut candidate_store, &mut candidate_ui) {
+            Ok(()) => commit_palette_candidate(
+                ctx,
+                candidate_store,
+                candidate_ui,
+                i18n::PALETTES_STATUS_DELETED,
+            ),
+            Err(error) => set_palette_error(ctx, error),
+        }
+    }
+
+    fn palette_set_active(ctx: &mut SettingsContext) {
+        let mut candidate_store = ctx.host().palettes.clone();
+        let candidate_ui = ctx.palettes_ui.clone();
+        match ui_set_selected_active(&mut candidate_store, &candidate_ui) {
+            Ok(()) => commit_palette_candidate(
+                ctx,
+                candidate_store,
+                candidate_ui,
+                i18n::PALETTES_STATUS_ACTIVE,
+            ),
+            Err(error) => set_palette_error(ctx, error),
+        }
+    }
+
+    fn palette_add_or_update(ctx: &mut SettingsContext) {
+        let raw = ctx.palettes_ui.hex_text.as_str().to_string();
+        let mut candidate_store = ctx.host().palettes.clone();
+        let mut candidate_ui = ctx.palettes_ui.clone();
+        match ui_primary_color(&mut candidate_store, &mut candidate_ui, &raw) {
+            Ok(ColorPrimaryOutcome::Added(_)) => commit_palette_candidate(
+                ctx,
+                candidate_store,
+                candidate_ui,
+                i18n::PALETTES_STATUS_COLOR_ADDED,
+            ),
+            Ok(ColorPrimaryOutcome::Updated(_)) => commit_palette_candidate(
+                ctx,
+                candidate_store,
+                candidate_ui,
+                i18n::PALETTES_STATUS_COLOR_UPDATED,
+            ),
+            Err(error) => set_palette_error(ctx, error),
+        }
+    }
+
+    fn palette_remove(ctx: &mut SettingsContext) {
+        let mut candidate_store = ctx.host().palettes.clone();
+        let mut candidate_ui = ctx.palettes_ui.clone();
+        match ui_remove_color(&mut candidate_store, &mut candidate_ui) {
+            Ok(_) => commit_palette_candidate(
+                ctx,
+                candidate_store,
+                candidate_ui,
+                i18n::PALETTES_STATUS_COLOR_REMOVED,
+            ),
+            Err(error) => set_palette_error(ctx, error),
+        }
+    }
+
+    fn palette_move(ctx: &mut SettingsContext, delta: i8) {
+        let mut candidate_store = ctx.host().palettes.clone();
+        let mut candidate_ui = ctx.palettes_ui.clone();
+        match ui_move_color(&mut candidate_store, &mut candidate_ui, delta) {
+            Ok(_) => commit_palette_candidate(
+                ctx,
+                candidate_store,
+                candidate_ui,
+                i18n::PALETTES_STATUS_COLOR_MOVED,
+            ),
+            Err(error) => set_palette_error(ctx, error),
+        }
+    }
+
+    fn palette_select_chip(ctx: &mut SettingsContext, index: usize) {
+        let store = ctx.host().palettes.clone();
+        if select_palette_at(&mut ctx.palettes_ui, &store, index) {
+            ctx.palettes_ui.focus = PaletteFocus::PaletteList;
+            ctx.repaint();
+        }
+    }
+
+    fn palette_select_color(ctx: &mut SettingsContext, index: usize) {
+        let store = ctx.host().palettes.clone();
+        if toggle_color_at(&mut ctx.palettes_ui, &store, index) {
+            ctx.repaint();
+        }
+    }
+
+    fn palette_hex_cancel(ctx: &mut SettingsContext) {
+        let store = ctx.host().palettes.clone();
+        let color_len = ctx
+            .palettes_ui
+            .selected_palette(&store)
+            .map(|palette| palette.colors.len())
+            .unwrap_or(0);
+        let selected_hex = ctx.palettes_ui.selected_color.and_then(|index| {
+            ctx.palettes_ui
+                .selected_palette(&store)
+                .and_then(|palette| palette.colors.get(index).cloned())
+        });
+        if let Some(hex) = selected_hex {
+            ctx.palettes_ui.hex_text.set(&hex);
+        } else {
+            ctx.palettes_ui.hex_text.clear();
+        }
+        ctx.palettes_ui.focus = if color_len > 0 {
+            PaletteFocus::ColorGrid
+        } else {
+            PaletteFocus::Primary
+        };
+        ctx.repaint();
+    }
+
+    fn activate_palette_focus(ctx: &mut SettingsContext) {
+        match ctx.palettes_ui.focus {
+            PaletteFocus::TabGeneral => switch_tab(ctx, SettingsTab::General),
+            PaletteFocus::TabPalettes => switch_tab(ctx, SettingsTab::Palettes),
+            PaletteFocus::New => palette_new(ctx),
+            PaletteFocus::Rename => palette_rename_start(ctx),
+            PaletteFocus::Delete => palette_delete(ctx),
+            PaletteFocus::SetActive => palette_set_active(ctx),
+            PaletteFocus::PaletteList => {}
+            PaletteFocus::ColorGrid => {
+                let store = ctx.host().palettes.clone();
+                let index = ctx.palettes_ui.selected_color.unwrap_or(0);
+                if toggle_color_at(&mut ctx.palettes_ui, &store, index) {
+                    ctx.repaint();
+                }
+            }
+            PaletteFocus::Hex => {
+                ctx.palettes_ui.focus = PaletteFocus::Hex;
+                ctx.repaint();
+            }
+            PaletteFocus::Primary => palette_add_or_update(ctx),
+            PaletteFocus::Remove => palette_remove(ctx),
+            PaletteFocus::MoveLeft => palette_move(ctx, -1),
+            PaletteFocus::MoveRight => palette_move(ctx, 1),
+        }
+    }
+
+    fn handle_palette_target(ctx: &mut SettingsContext, target: HitTarget) {
+        match target {
+            HitTarget::Tab(tab) => switch_tab(ctx, tab),
+            HitTarget::PaletteChip(index) => palette_select_chip(ctx, index),
+            HitTarget::ColorTile(index) => palette_select_color(ctx, index),
+            HitTarget::PaletteNew => palette_new(ctx),
+            HitTarget::PaletteRename => palette_rename_start(ctx),
+            HitTarget::PaletteDelete => palette_delete(ctx),
+            HitTarget::PaletteSetActive => palette_set_active(ctx),
+            HitTarget::PaletteNameField => {}
+            HitTarget::PaletteNameSave => palette_commit_name(ctx),
+            HitTarget::PaletteNameCancel => {
+                cancel_name_edit(&mut ctx.palettes_ui);
+                ctx.repaint();
+            }
+            HitTarget::HexField => {
+                ctx.palettes_ui.focus = PaletteFocus::Hex;
+                ctx.repaint();
+            }
+            HitTarget::ColorPrimary => palette_add_or_update(ctx),
+            HitTarget::ColorRemove => palette_remove(ctx),
+            HitTarget::ColorMoveLeft => palette_move(ctx, -1),
+            HitTarget::ColorMoveRight => palette_move(ctx, 1),
+            _ => {}
+        }
+    }
+
+    fn cycle_palette_focus(ctx: &mut SettingsContext, reverse: bool) {
+        let store = ctx.host().palettes.clone();
+        let next = next_palette_focus(ctx.palettes_ui.focus, reverse, &store, &ctx.palettes_ui);
+        if next != ctx.palettes_ui.focus {
+            ctx.palettes_ui.focus = next;
+            ctx.repaint();
+        }
+    }
+
+    fn handle_palette_key(ctx: &mut SettingsContext, vk: u32) {
+        if ctx.palettes_ui.name_edit.is_some() {
+            match vk {
+                VK_RETURN => palette_commit_name(ctx),
+                VK_ESCAPE_RECORDER => {
+                    cancel_name_edit(&mut ctx.palettes_ui);
+                    ctx.repaint();
+                }
+                VK_BACK if name_edit_backspace(&mut ctx.palettes_ui) => ctx.repaint(),
+                _ => {}
+            }
+            return;
+        }
+        if ctx.palettes_ui.focus == PaletteFocus::Hex {
+            match vk {
+                VK_RETURN => {
+                    palette_add_or_update(ctx);
+                    return;
+                }
+                VK_ESCAPE_RECORDER => {
+                    palette_hex_cancel(ctx);
+                    return;
+                }
+                VK_BACK => {
+                    if hex_backspace(&mut ctx.palettes_ui) {
+                        ctx.repaint();
+                    }
+                    return;
+                }
+                VK_TAB => {
+                    let reverse = key_down(VK_SHIFT);
+                    cycle_palette_focus(ctx, reverse);
+                    return;
+                }
+                _ => {}
+            }
+        }
+        match vk {
+            VK_TAB => {
+                let reverse = key_down(VK_SHIFT);
+                cycle_palette_focus(ctx, reverse);
+            }
+            VK_RETURN | VK_SPACE => activate_palette_focus(ctx),
+            VK_LEFT | VK_UP | VK_RIGHT | VK_DOWN => {
+                let arrow = match vk {
+                    VK_LEFT => Arrow::Left,
+                    VK_UP => Arrow::Up,
+                    VK_RIGHT => Arrow::Right,
+                    _ => Arrow::Down,
+                };
+                let store = ctx.host().palettes.clone();
+                match palette_arrow(&mut ctx.palettes_ui, &store, arrow) {
+                    PaletteNav::SwitchTab(tab) => switch_tab(ctx, tab),
+                    PaletteNav::FocusChanged
+                    | PaletteNav::SelectionChanged
+                    | PaletteNav::None => ctx.repaint(),
+                }
+            }
+            _ => {}
+        }
     }
 
     struct TextOp {
@@ -1035,10 +2230,21 @@ mod platform {
         rect: UiRect,
     }
 
+    struct CaretOp {
+        font: HFONT,
+        prefix: String,
+        origin_left: i32,
+        top: i32,
+        height: i32,
+        max_right: i32,
+        color: Rgb,
+    }
+
     struct Scene {
         canvas: Canvas,
         texts: Vec<TextOp>,
         icons: Vec<IconOp>,
+        carets: Vec<CaretOp>,
     }
 
     impl Scene {
@@ -1047,6 +2253,7 @@ mod platform {
                 canvas: Canvas::new(width, height, background),
                 texts: Vec::new(),
                 icons: Vec::new(),
+                carets: Vec::new(),
             }
         }
 
@@ -1102,6 +2309,31 @@ mod platform {
             self.icons.push(IconOp { icon, rect });
         }
 
+        #[allow(clippy::too_many_arguments)]
+        fn caret(
+            &mut self,
+            font: HFONT,
+            prefix: &str,
+            origin_left: i32,
+            top: i32,
+            height: i32,
+            max_right: i32,
+            color: Rgb,
+        ) {
+            if font.0.is_null() {
+                return;
+            }
+            self.carets.push(CaretOp {
+                font,
+                prefix: prefix.to_string(),
+                origin_left,
+                top,
+                height,
+                max_right,
+                color,
+            });
+        }
+
         fn paint_overlay(&self, hdc: HDC) {
             for item in &self.icons {
                 unsafe {
@@ -1122,6 +2354,25 @@ mod platform {
                 draw_text(
                     hdc, item.font, &item.text, item.rect, item.color, item.flags,
                 );
+            }
+            for item in &self.carets {
+                unsafe {
+                    let old_font = SelectObject(hdc, HGDIOBJ(item.font.0));
+                    let mut size = SIZE::default();
+                    if !item.prefix.is_empty() {
+                        let wide_prefix: Vec<u16> = item.prefix.encode_utf16().collect();
+                        let _ = GetTextExtentPoint32W(hdc, &wide_prefix, &mut size);
+                    }
+                    SelectObject(hdc, old_font);
+                    let x = (item.origin_left + size.cx)
+                        .min(item.max_right - 2)
+                        .max(item.origin_left);
+                    let color = colorref(item.color);
+                    for y in item.top..(item.top + item.height) {
+                        let _ = SetPixelV(hdc, x, y, color);
+                        let _ = SetPixelV(hdc, x + 1, y, color);
+                    }
+                }
             }
         }
     }
@@ -1188,6 +2439,100 @@ mod platform {
         );
         scene.fill_round_rect(header_accent_rect(), 1, palette.accent, None);
         scene.fill_rect(header_line_rect(), palette.card_border);
+        paint_tabs(ctx, scene);
+    }
+
+    fn paint_tabs(ctx: &SettingsContext, scene: &mut Scene) {
+        let palette = &ctx.palette;
+        let tabs = [
+            (SettingsTab::General, tab_general_rect(), i18n::SETTINGS_TAB_GENERAL),
+            (SettingsTab::Palettes, tab_palettes_rect(), i18n::SETTINGS_TAB_PALETTES),
+        ];
+        for (tab, rect, key) in tabs {
+            let selected = ctx.tab == tab;
+            let focused = ctx.tab == SettingsTab::Palettes
+                && ctx.has_focus
+                && match tab {
+                    SettingsTab::General => ctx.palettes_ui.focus == PaletteFocus::TabGeneral,
+                    SettingsTab::Palettes => ctx.palettes_ui.focus == PaletteFocus::TabPalettes,
+                };
+            let hovered = ctx.hover == HitTarget::Tab(tab);
+            let pressed = ctx.pressed == HitTarget::Tab(tab);
+            let fill = if selected {
+                palette.accent
+            } else if pressed {
+                palette.pressed_bg
+            } else if hovered {
+                palette.hover_bg
+            } else {
+                palette.control_bg
+            };
+            let border = if selected || focused || hovered {
+                palette.accent
+            } else {
+                palette.border
+            };
+            let border_width = if focused { 2 } else { 1 };
+            scene.fill_round_rect(rect, 9, fill, Some((border, border_width)));
+            scene.text(
+                ctx.fonts.small_strong,
+                i18n::tr(ctx.lang, key),
+                rect,
+                if selected {
+                    palette.accent_text
+                } else {
+                    palette.control_text
+                },
+                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn paint_button(
+        ctx: &SettingsContext,
+        scene: &mut Scene,
+        rect: UiRect,
+        label: &str,
+        enabled: bool,
+        focused: bool,
+        hovered: bool,
+        pressed: bool,
+        primary: bool,
+    ) {
+        let palette = &ctx.palette;
+        let (fill, border, border_width, text_color) = if !enabled {
+            (palette.control_bg, palette.border, 1, palette.muted_text)
+        } else if primary {
+            (
+                palette.accent,
+                palette.accent,
+                if focused { 2 } else { 1 },
+                palette.accent_text,
+            )
+        } else {
+            let fill = if pressed {
+                palette.pressed_bg
+            } else if hovered {
+                palette.hover_bg
+            } else {
+                palette.control_bg
+            };
+            let border = if focused || hovered {
+                palette.accent
+            } else {
+                palette.border
+            };
+            (fill, border, if focused { 2 } else { 1 }, palette.control_text)
+        };
+        scene.fill_round_rect(rect, 10, fill, Some((border, border_width)));
+        scene.text(
+            ctx.fonts.small_strong,
+            label,
+            rect,
+            text_color,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
     }
 
     fn paint_hotkey_card(ctx: &SettingsContext, scene: &mut Scene) {
@@ -1558,6 +2903,457 @@ mod platform {
         }
     }
 
+    fn paint_palettes_card(ctx: &SettingsContext, scene: &mut Scene) {
+        let palette_theme = &ctx.palette;
+        let store = &ctx.host().palettes;
+        let ui = &ctx.palettes_ui;
+        let lang = ctx.lang;
+        draw_card(scene, palette_theme, palettes_card_rect());
+        scene.text(
+            ctx.fonts.section,
+            i18n::tr(lang, i18n::SETTINGS_TAB_PALETTES),
+            palettes_title_rect(),
+            palette_theme.muted_text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE,
+        );
+
+        let selected_palette = ui.selected_palette(store);
+        let new_enabled = store.palettes.len() < MAX_PALETTES;
+        let has_selection = selected_palette.is_some();
+        let set_active_enabled = has_selection && !ui.selected_is_active(store);
+        paint_button(
+            ctx,
+            scene,
+            palette_new_rect(),
+            i18n::tr(lang, i18n::PALETTES_NEW),
+            new_enabled,
+            ctx.has_focus && ui.focus == PaletteFocus::New,
+            ctx.hover == HitTarget::PaletteNew,
+            ctx.pressed == HitTarget::PaletteNew,
+            false,
+        );
+        paint_button(
+            ctx,
+            scene,
+            palette_rename_rect(),
+            i18n::tr(lang, i18n::PALETTES_RENAME),
+            has_selection,
+            ctx.has_focus && ui.focus == PaletteFocus::Rename,
+            ctx.hover == HitTarget::PaletteRename,
+            ctx.pressed == HitTarget::PaletteRename,
+            false,
+        );
+        paint_button(
+            ctx,
+            scene,
+            palette_delete_rect(),
+            i18n::tr(lang, i18n::PALETTES_DELETE),
+            has_selection,
+            ctx.has_focus && ui.focus == PaletteFocus::Delete,
+            ctx.hover == HitTarget::PaletteDelete,
+            ctx.pressed == HitTarget::PaletteDelete,
+            false,
+        );
+        paint_button(
+            ctx,
+            scene,
+            palette_set_active_rect(),
+            i18n::tr(lang, i18n::PALETTES_SET_ACTIVE),
+            set_active_enabled,
+            ctx.has_focus && ui.focus == PaletteFocus::SetActive,
+            ctx.hover == HitTarget::PaletteSetActive,
+            ctx.pressed == HitTarget::PaletteSetActive,
+            true,
+        );
+
+        if let Some(edit) = ui.name_edit.as_ref() {
+            let field = palette_name_field_rect();
+            let focused = true;
+            let fill = palette_theme.control_bg;
+            let border = palette_theme.accent;
+            scene.fill_round_rect(field, 9, fill, Some((border, if focused { 2 } else { 1 })));
+            let text_rect = UiRect::new(
+                field.left + 10,
+                field.top,
+                field.width - 20,
+                field.height,
+            );
+            if edit.buffer.as_str().is_empty() {
+                scene.text(
+                    ctx.fonts.body,
+                    i18n::tr(lang, i18n::PALETTES_NAME_PLACEHOLDER),
+                    text_rect,
+                    palette_theme.muted_text,
+                    DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+                );
+            } else {
+                scene.text(
+                    ctx.fonts.body_strong,
+                    edit.buffer.as_str(),
+                    text_rect,
+                    palette_theme.text,
+                    DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+                );
+            }
+            scene.caret(
+                ctx.fonts.body_strong,
+                edit.buffer.as_str(),
+                field.left + 10,
+                field.top + 7,
+                field.height - 14,
+                field.right() - 8,
+                palette_theme.accent,
+            );
+            paint_button(
+                ctx,
+                scene,
+                palette_name_save_rect(),
+                i18n::tr(lang, i18n::PALETTES_SAVE),
+                true,
+                false,
+                ctx.hover == HitTarget::PaletteNameSave,
+                ctx.pressed == HitTarget::PaletteNameSave,
+                true,
+            );
+            paint_button(
+                ctx,
+                scene,
+                palette_name_cancel_rect(),
+                i18n::tr(lang, i18n::PALETTES_CANCEL),
+                true,
+                false,
+                ctx.hover == HitTarget::PaletteNameCancel,
+                ctx.pressed == HitTarget::PaletteNameCancel,
+                false,
+            );
+        } else {
+            let info = if let Some(palette) = selected_palette {
+                let count = palette.colors.len().to_string();
+                if ui.selected_is_active(store) {
+                    i18n::tr_fmt2(
+                        lang,
+                        i18n::PALETTES_INFO_ACTIVE_FORMAT,
+                        &palette.name,
+                        &count,
+                    )
+                } else {
+                    i18n::tr_fmt2(lang, i18n::PALETTES_INFO_FORMAT, &palette.name, &count)
+                }
+            } else {
+                i18n::tr(lang, i18n::PALETTES_NO_SELECTION).to_string()
+            };
+            scene.text(
+                if has_selection {
+                    ctx.fonts.small_strong
+                } else {
+                    ctx.fonts.small
+                },
+                &info,
+                palette_info_rect(),
+                if has_selection {
+                    palette_theme.text
+                } else {
+                    palette_theme.muted_text
+                },
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        }
+
+        if store.palettes.is_empty() {
+            let empty = palette_empty_rect();
+            scene.fill_round_rect(
+                empty,
+                10,
+                palette_theme.control_bg,
+                Some((palette_theme.border, 1)),
+            );
+            scene.text(
+                ctx.fonts.body,
+                i18n::tr(lang, i18n::PALETTES_EMPTY),
+                empty,
+                palette_theme.muted_text,
+                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+            return;
+        }
+
+        for (index, palette) in store.palettes.iter().enumerate().take(MAX_PALETTES) {
+            let chip = palette_chip_rect(index);
+            let selected = ui.selected_palette.as_deref() == Some(palette.id.as_str());
+            let active = store.active.as_deref() == Some(palette.id.as_str());
+            let hovered = ctx.hover == HitTarget::PaletteChip(index);
+            let pressed = ctx.pressed == HitTarget::PaletteChip(index);
+            let focused = ctx.has_focus && ui.focus == PaletteFocus::PaletteList && selected;
+            let fill = if selected {
+                palette_theme.accent_soft
+            } else if pressed {
+                palette_theme.pressed_bg
+            } else if hovered {
+                palette_theme.hover_bg
+            } else {
+                palette_theme.control_bg
+            };
+            let border = if selected || focused || hovered || active {
+                palette_theme.accent
+            } else {
+                palette_theme.border
+            };
+            let border_width = if selected || focused { 2 } else { 1 };
+            scene.fill_round_rect(chip, 8, fill, Some((border, border_width)));
+            scene.text(
+                ctx.fonts.small_strong,
+                &palette.name,
+                palette_chip_label_rect(index),
+                palette_theme.text,
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+            scene.text(
+                ctx.fonts.small,
+                &palette.colors.len().to_string(),
+                palette_chip_count_rect(index),
+                palette_theme.muted_text,
+                DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+            if active {
+                scene.fill_ellipse(
+                    palette_chip_dot_rect(index),
+                    palette_theme.accent,
+                    Some((palette_theme.accent, 1)),
+                );
+            }
+        }
+    }
+
+    fn paint_color_card(ctx: &SettingsContext, scene: &mut Scene) {
+        let palette_theme = &ctx.palette;
+        let store = &ctx.host().palettes;
+        let ui = &ctx.palettes_ui;
+        let lang = ctx.lang;
+        draw_card(scene, palette_theme, color_card_rect());
+        let selected_palette = ui.selected_palette(store);
+        let title = if let Some(palette) = selected_palette {
+            i18n::tr_fmt(lang, i18n::PALETTES_COLORS_TITLE_FORMAT, &palette.name)
+        } else {
+            i18n::tr(lang, i18n::PALETTES_COLORS_SECTION).to_string()
+        };
+        scene.text(
+            ctx.fonts.section,
+            &title,
+            color_title_rect(),
+            palette_theme.muted_text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+
+        let colors_len = selected_palette
+            .map(|palette| palette.colors.len())
+            .unwrap_or(0);
+        if selected_palette.is_none() {
+            let empty = color_empty_rect();
+            scene.fill_round_rect(
+                empty,
+                10,
+                palette_theme.control_bg,
+                Some((palette_theme.border, 1)),
+            );
+            scene.text(
+                ctx.fonts.body,
+                i18n::tr(lang, i18n::PALETTES_NO_SELECTION),
+                empty,
+                palette_theme.muted_text,
+                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        } else if colors_len == 0 {
+            let empty = color_empty_rect();
+            scene.fill_round_rect(
+                empty,
+                10,
+                palette_theme.control_bg,
+                Some((palette_theme.border, 1)),
+            );
+            scene.text(
+                ctx.fonts.body,
+                i18n::tr(lang, i18n::PALETTES_COLORS_EMPTY),
+                empty,
+                palette_theme.muted_text,
+                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        } else if let Some(palette) = selected_palette {
+            for (index, hex) in palette.colors.iter().enumerate().take(MAX_COLORS) {
+                let Some(rgb) = crate::color::parse_hex(hex) else {
+                    continue;
+                };
+                let tile = color_tile_rect(index);
+                let selected = ui.selected_color == Some(index);
+                let hovered = ctx.hover == HitTarget::ColorTile(index);
+                let pressed = ctx.pressed == HitTarget::ColorTile(index);
+                let focused =
+                    ctx.has_focus && ui.focus == PaletteFocus::ColorGrid && selected;
+                let fill = if selected {
+                    palette_theme.accent_soft
+                } else if pressed {
+                    palette_theme.pressed_bg
+                } else if hovered {
+                    palette_theme.hover_bg
+                } else {
+                    palette_theme.control_bg
+                };
+                let border = if selected || focused || hovered {
+                    palette_theme.accent
+                } else {
+                    palette_theme.border
+                };
+                let border_width = if selected || focused { 2 } else { 1 };
+                scene.fill_round_rect(tile, 7, fill, Some((border, border_width)));
+                scene.fill_round_rect(
+                    color_tile_swatch_rect(index),
+                    4,
+                    rgb,
+                    Some((palette_theme.border, 1)),
+                );
+                scene.text(
+                    ctx.fonts.small,
+                    hex,
+                    color_tile_label_rect(index),
+                    if selected {
+                        palette_theme.text
+                    } else {
+                        palette_theme.muted_text
+                    },
+                    DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+                );
+            }
+        }
+
+        let has_palette = selected_palette.is_some();
+        let valid_color = ui
+            .selected_color
+            .map(|index| index < colors_len)
+            .unwrap_or(false);
+        let hex_focused = ctx.has_focus && ui.focus == PaletteFocus::Hex;
+        let hex_field = hex_field_rect();
+        let hex_hovered = ctx.hover == HitTarget::HexField;
+        let hex_pressed = ctx.pressed == HitTarget::HexField;
+        let hex_fill = if !has_palette {
+            palette_theme.control_bg
+        } else if hex_pressed {
+            palette_theme.pressed_bg
+        } else if hex_hovered {
+            palette_theme.hover_bg
+        } else {
+            palette_theme.control_bg
+        };
+        let hex_border = if has_palette && (hex_focused || hex_hovered) {
+            palette_theme.accent
+        } else {
+            palette_theme.border
+        };
+        let hex_border_width = if hex_focused && has_palette { 2 } else { 1 };
+        scene.fill_round_rect(
+            hex_field,
+            9,
+            hex_fill,
+            Some((hex_border, hex_border_width)),
+        );
+        let hex_text_rect = UiRect::new(
+            hex_field.left + 10,
+            hex_field.top,
+            hex_field.width - 20,
+            hex_field.height,
+        );
+        if ui.hex_text.as_str().is_empty() {
+            scene.text(
+                ctx.fonts.body,
+                i18n::tr(lang, i18n::PALETTES_HEX_PLACEHOLDER),
+                hex_text_rect,
+                palette_theme.muted_text,
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        } else {
+            scene.text(
+                ctx.fonts.body_strong,
+                ui.hex_text.as_str(),
+                hex_text_rect,
+                if has_palette {
+                    palette_theme.text
+                } else {
+                    palette_theme.muted_text
+                },
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        }
+        if has_palette && hex_focused {
+            scene.caret(
+                ctx.fonts.body_strong,
+                ui.hex_text.as_str(),
+                hex_field.left + 10,
+                hex_field.top + 7,
+                hex_field.height - 14,
+                hex_field.right() - 8,
+                palette_theme.accent,
+            );
+        }
+
+        let primary_label = if ui.selected_color.is_some() {
+            i18n::tr(lang, i18n::PALETTES_APPLY_COLOR)
+        } else {
+            i18n::tr(lang, i18n::PALETTES_ADD_COLOR)
+        };
+        paint_button(
+            ctx,
+            scene,
+            color_primary_rect(),
+            primary_label,
+            has_palette,
+            ctx.has_focus && ui.focus == PaletteFocus::Primary,
+            ctx.hover == HitTarget::ColorPrimary,
+            ctx.pressed == HitTarget::ColorPrimary,
+            true,
+        );
+        paint_button(
+            ctx,
+            scene,
+            color_remove_rect(),
+            i18n::tr(lang, i18n::PALETTES_REMOVE_COLOR),
+            valid_color,
+            ctx.has_focus && ui.focus == PaletteFocus::Remove,
+            ctx.hover == HitTarget::ColorRemove,
+            ctx.pressed == HitTarget::ColorRemove,
+            false,
+        );
+        paint_button(
+            ctx,
+            scene,
+            color_move_left_rect(),
+            i18n::tr(lang, i18n::PALETTES_MOVE_LEFT),
+            valid_color && ui.selected_color.is_some_and(|index| index > 0),
+            ctx.has_focus && ui.focus == PaletteFocus::MoveLeft,
+            ctx.hover == HitTarget::ColorMoveLeft,
+            ctx.pressed == HitTarget::ColorMoveLeft,
+            false,
+        );
+        paint_button(
+            ctx,
+            scene,
+            color_move_right_rect(),
+            i18n::tr(lang, i18n::PALETTES_MOVE_RIGHT),
+            valid_color
+                && ui
+                    .selected_color
+                    .is_some_and(|index| index + 1 < colors_len),
+            ctx.has_focus && ui.focus == PaletteFocus::MoveRight,
+            ctx.hover == HitTarget::ColorMoveRight,
+            ctx.pressed == HitTarget::ColorMoveRight,
+            false,
+        );
+        scene.text(
+            ctx.fonts.small,
+            i18n::tr(lang, i18n::PALETTES_HEX_HINT),
+            palette_hint_rect(),
+            palette_theme.muted_text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+    }
+
     fn paint_footer(ctx: &SettingsContext, scene: &mut Scene) {
         let palette = &ctx.palette;
         scene.fill_rect(footer_line_rect(), palette.card_border);
@@ -1599,11 +3395,19 @@ mod platform {
     fn paint_scene(ctx: &SettingsContext, width: i32, height: i32) -> Scene {
         let mut scene = Scene::new(width.max(0), height.max(0), ctx.palette.window_bg);
         paint_header(ctx, &mut scene);
-        paint_hotkey_card(ctx, &mut scene);
-        paint_format_card(ctx, &mut scene);
-        paint_behaviour_card(ctx, &mut scene);
-        paint_language_card(ctx, &mut scene);
-        paint_history_card(ctx, &mut scene);
+        match ctx.tab {
+            SettingsTab::General => {
+                paint_hotkey_card(ctx, &mut scene);
+                paint_format_card(ctx, &mut scene);
+                paint_behaviour_card(ctx, &mut scene);
+                paint_language_card(ctx, &mut scene);
+                paint_history_card(ctx, &mut scene);
+            }
+            SettingsTab::Palettes => {
+                paint_palettes_card(ctx, &mut scene);
+                paint_color_card(ctx, &mut scene);
+            }
+        }
         paint_footer(ctx, &mut scene);
         scene
     }
@@ -1712,8 +3516,7 @@ mod platform {
                 }
                 WM_MOUSEMOVE => {
                     let (x, y) = lparam_xy(lparam);
-                    let len = ctx.host().history.len();
-                    let target = hit_test(x, y, len);
+                    let target = current_hit_target(ctx, x, y);
                     if ctx.hover != target {
                         ctx.hover = target;
                         ctx.repaint();
@@ -1740,15 +3543,33 @@ mod platform {
                 }
                 WM_LBUTTONDOWN => {
                     let (x, y) = lparam_xy(lparam);
-                    let len = ctx.host().history.len();
-                    let target = hit_test(x, y, len);
+                    let target = current_hit_target(ctx, x, y);
                     let _ = unsafe { SetFocus(hwnd) };
                     if ctx.recording && target != HitTarget::Control(FOCUS_RECORDER) {
                         cancel_recording(ctx, false);
                     }
+                    if let HitTarget::Tab(tab) = target {
+                        switch_tab(ctx, tab);
+                        return LRESULT(0);
+                    }
+                    if ctx.tab == SettingsTab::Palettes
+                        && ctx.palettes_ui.name_edit.is_some()
+                        && !matches!(
+                            target,
+                            HitTarget::PaletteNameField
+                                | HitTarget::PaletteNameSave
+                                | HitTarget::PaletteNameCancel
+                        )
+                    {
+                        cancel_name_edit(&mut ctx.palettes_ui);
+                    }
                     ctx.pressed = target;
                     if target != HitTarget::None {
-                        activate_target(ctx, target);
+                        if ctx.tab == SettingsTab::Palettes {
+                            handle_palette_target(ctx, target);
+                        } else {
+                            activate_target(ctx, target);
+                        }
                     }
                     ctx.repaint();
                     return LRESULT(0);
@@ -1764,6 +3585,19 @@ mod platform {
                     let vk = wparam.0 as u32;
                     if ctx.recording {
                         let _ = handle_recorder_key(ctx, vk);
+                        return LRESULT(0);
+                    }
+                    if vk == VK_TAB && key_down(VK_CONTROL) {
+                        let next = if ctx.tab == SettingsTab::General {
+                            SettingsTab::Palettes
+                        } else {
+                            SettingsTab::General
+                        };
+                        switch_tab(ctx, next);
+                        return LRESULT(0);
+                    }
+                    if ctx.tab == SettingsTab::Palettes {
+                        handle_palette_key(ctx, vk);
                         return LRESULT(0);
                     }
                     match vk {
@@ -1815,6 +3649,25 @@ mod platform {
                     }
                 }
                 WM_CHAR | WM_SYSCHAR => {
+                    if ctx.tab == SettingsTab::Palettes && !ctx.recording {
+                        let code = wparam.0 as u32;
+                        if let Some(ch) = char::from_u32(code)
+                            && !ch.is_control()
+                        {
+                            if ctx.palettes_ui.name_edit.is_some() {
+                                if name_edit_push(&mut ctx.palettes_ui, ch) {
+                                    ctx.repaint();
+                                }
+                                return LRESULT(0);
+                            }
+                            if ctx.palettes_ui.focus == PaletteFocus::Hex {
+                                if hex_push(&mut ctx.palettes_ui, ch) {
+                                    ctx.repaint();
+                                }
+                                return LRESULT(0);
+                            }
+                        }
+                    }
                     return LRESULT(0);
                 }
                 WM_CLOSE => {
@@ -2296,5 +4149,505 @@ mod tests {
         assert_eq!(en[1].1, "rgb(58, 123, 213)");
         assert_eq!(en[2].1, crate::format::format_color(sample, ColorFormat::Hsl));
         assert_eq!(en, es);
+    }
+
+    fn custom_store(colors: &[&str]) -> PaletteStore {
+        let mut store = PaletteStore::defaults();
+        store.palettes.truncate(1);
+        store.palettes[0].name = "Test".to_string();
+        store.palettes[0].colors = colors.iter().map(|color| (*color).to_string()).collect();
+        store.active = Some("p1".to_string());
+        store
+    }
+
+    #[test]
+    fn palette_ui_layout_stays_inside_window_without_overlap() {
+        let client = UiRect::new(0, 0, CLIENT_W, CLIENT_H);
+        let general = tab_general_rect();
+        let palettes = tab_palettes_rect();
+        assert_inside(general, client, "general tab");
+        assert_inside(palettes, client, "palettes tab");
+        assert!(general.right() + 4 <= palettes.left);
+        assert!(header_title_rect().right() <= general.left);
+        assert!(header_subtitle_rect().right() <= general.left);
+        assert!(general.bottom() <= header_line_rect().top);
+        assert!(palettes.bottom() <= header_line_rect().top);
+
+        let palettes_card = palettes_card_rect();
+        let color_card = color_card_rect();
+        assert_inside(palettes_card, client, "palettes card");
+        assert_inside(color_card, client, "color card");
+        assert!(palettes_card.bottom() + 8 <= color_card.top);
+        assert!(color_card.bottom() < footer_line_rect().top);
+
+        assert_inside(palettes_title_rect(), palettes_card, "palettes title");
+        for rect in [
+            palette_new_rect(),
+            palette_rename_rect(),
+            palette_delete_rect(),
+            palette_set_active_rect(),
+        ] {
+            assert_inside(rect, palettes_card, "palette action");
+        }
+        assert!(palette_new_rect().right() <= palette_rename_rect().left);
+        assert!(palette_rename_rect().right() <= palette_delete_rect().left);
+        assert!(palette_delete_rect().right() <= palette_set_active_rect().left);
+        assert_inside(palette_name_field_rect(), palettes_card, "name field");
+        assert_inside(palette_name_save_rect(), palettes_card, "name save");
+        assert_inside(palette_name_cancel_rect(), palettes_card, "name cancel");
+        assert!(palette_name_field_rect().right() <= palette_name_save_rect().left);
+        assert!(palette_name_save_rect().right() <= palette_name_cancel_rect().left);
+        assert_inside(palette_info_rect(), palettes_card, "palette info");
+        assert_inside(palette_list_rect(), palettes_card, "palette list");
+
+        for index in 0..MAX_PALETTES {
+            let chip = palette_chip_rect(index);
+            assert_inside(chip, palette_list_rect(), "palette chip");
+            assert_inside(palette_chip_label_rect(index), chip, "chip label");
+            assert_inside(palette_chip_count_rect(index), chip, "chip count");
+            assert_inside(palette_chip_dot_rect(index), chip, "chip dot");
+            assert!(palette_chip_label_rect(index).right() <= palette_chip_count_rect(index).left);
+            assert!(palette_chip_count_rect(index).right() <= palette_chip_dot_rect(index).left);
+            if index % PALETTE_COLUMNS != PALETTE_COLUMNS - 1 {
+                assert!(chip.right() + 4 <= palette_chip_rect(index + 1).left);
+            }
+            if index + PALETTE_COLUMNS < MAX_PALETTES {
+                assert!(chip.bottom() + 2 <= palette_chip_rect(index + PALETTE_COLUMNS).top);
+            }
+        }
+        let last_chip = palette_chip_rect(MAX_PALETTES - 1);
+        assert!(last_chip.right() <= palette_list_rect().right());
+        assert!(last_chip.bottom() <= palette_list_rect().bottom());
+
+        assert_inside(color_title_rect(), color_card, "color title");
+        assert_inside(color_grid_rect(), color_card, "color grid");
+        assert_inside(hex_field_rect(), color_card, "hex field");
+        assert_inside(color_primary_rect(), color_card, "color primary");
+        assert_inside(color_remove_rect(), color_card, "color remove");
+        assert_inside(color_move_left_rect(), color_card, "color move left");
+        assert_inside(color_move_right_rect(), color_card, "color move right");
+        assert_inside(palette_hint_rect(), color_card, "palette hint");
+        assert!(hex_field_rect().right() <= color_primary_rect().left);
+        assert!(color_primary_rect().right() <= color_remove_rect().left);
+        assert!(color_remove_rect().right() <= color_move_left_rect().left);
+        assert!(color_move_left_rect().right() <= color_move_right_rect().left);
+        for index in 0..MAX_COLORS {
+            let tile = color_tile_rect(index);
+            assert_inside(tile, color_grid_rect(), "color tile");
+            assert_inside(color_tile_swatch_rect(index), tile, "tile swatch");
+            assert_inside(color_tile_label_rect(index), tile, "tile label");
+            assert!(
+                color_tile_swatch_rect(index).bottom() <= color_tile_label_rect(index).top
+            );
+            if index % COLOR_COLUMNS != COLOR_COLUMNS - 1 {
+                assert!(tile.right() + 2 <= color_tile_rect(index + 1).left);
+            }
+            if index + COLOR_COLUMNS < MAX_COLORS {
+                assert!(
+                    tile.bottom() + 2 <= color_tile_rect(index + COLOR_COLUMNS).top
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn palette_hit_test_maps_tabs_chips_tiles_and_actions() {
+        let store = PaletteStore::defaults();
+        let mut ui = PalettesUi::new(&store);
+        assert_eq!(ui.selected_palette.as_deref(), Some("p1"));
+        assert_eq!(ui.selected_color, None);
+
+        let tab = tab_palettes_rect();
+        assert_eq!(palettes_hit_test(tab.left + 2, tab.top + 2, &store, &ui), HitTarget::Tab(SettingsTab::Palettes));
+        let tab = tab_general_rect();
+        assert_eq!(palettes_hit_test(tab.right() - 1, tab.bottom() - 1, &store, &ui), HitTarget::Tab(SettingsTab::General));
+
+        let chip = palette_chip_rect(2);
+        assert_eq!(palettes_hit_test(chip.left + 2, chip.top + 2, &store, &ui), HitTarget::PaletteChip(2));
+        let new = palette_new_rect();
+        assert_eq!(palettes_hit_test(new.left + 2, new.top + 2, &store, &ui), HitTarget::PaletteNew);
+        let rename = palette_rename_rect();
+        assert_eq!(palettes_hit_test(rename.left + 2, rename.top + 2, &store, &ui), HitTarget::PaletteRename);
+        let delete = palette_delete_rect();
+        assert_eq!(palettes_hit_test(delete.left + 2, delete.top + 2, &store, &ui), HitTarget::PaletteDelete);
+        let set_active = palette_set_active_rect();
+        assert_eq!(
+            palettes_hit_test(set_active.left + 2, set_active.top + 2, &store, &ui),
+            HitTarget::None,
+            "already active palette disables Set active"
+        );
+        select_palette_at(&mut ui, &store, 1);
+        assert_eq!(
+            palettes_hit_test(set_active.left + 2, set_active.top + 2, &store, &ui),
+            HitTarget::PaletteSetActive
+        );
+
+        let tile = color_tile_rect(3);
+        assert_eq!(
+            palettes_hit_test(tile.left + 2, tile.top + 2, &store, &ui),
+            HitTarget::ColorTile(3)
+        );
+        let hex = hex_field_rect();
+        assert_eq!(palettes_hit_test(hex.left + 2, hex.top + 2, &store, &ui), HitTarget::HexField);
+        let primary = color_primary_rect();
+        assert_eq!(palettes_hit_test(primary.left + 2, primary.top + 2, &store, &ui), HitTarget::ColorPrimary);
+        let remove = color_remove_rect();
+        assert_eq!(palettes_hit_test(remove.left + 2, remove.top + 2, &store, &ui), HitTarget::None);
+        assert!(select_color_at(&mut ui, &store, 2));
+        assert_eq!(palettes_hit_test(remove.left + 2, remove.top + 2, &store, &ui), HitTarget::ColorRemove);
+        let left = color_move_left_rect();
+        let right = color_move_right_rect();
+        assert_eq!(palettes_hit_test(left.left + 2, left.top + 2, &store, &ui), HitTarget::ColorMoveLeft);
+        assert_eq!(palettes_hit_test(right.left + 2, right.top + 2, &store, &ui), HitTarget::ColorMoveRight);
+        assert!(select_color_at(&mut ui, &store, 0));
+        assert_eq!(palettes_hit_test(left.left + 2, left.top + 2, &store, &ui), HitTarget::None);
+        assert!(select_color_at(&mut ui, &store, 11));
+        assert_eq!(palettes_hit_test(right.left + 2, right.top + 2, &store, &ui), HitTarget::None);
+
+        start_new_palette_edit(&mut ui, "Palette 4");
+        let field = palette_name_field_rect();
+        assert_eq!(
+            palettes_hit_test(field.left + 2, field.top + 2, &store, &ui),
+            HitTarget::PaletteNameField
+        );
+        let save = palette_name_save_rect();
+        assert_eq!(
+            palettes_hit_test(save.left + 2, save.top + 2, &store, &ui),
+            HitTarget::PaletteNameSave
+        );
+        let cancel = palette_name_cancel_rect();
+        assert_eq!(
+            palettes_hit_test(cancel.left + 2, cancel.top + 2, &store, &ui),
+            HitTarget::PaletteNameCancel
+        );
+
+        let mut empty = PaletteStore {
+            palettes: Vec::new(),
+            active: None,
+        };
+        let mut empty_ui = PalettesUi::new(&empty);
+        assert_eq!(empty_ui.focus, PaletteFocus::New);
+        assert_eq!(palettes_hit_test(new.left + 2, new.top + 2, &empty, &empty_ui), HitTarget::PaletteNew);
+        assert_eq!(palettes_hit_test(rename.left + 2, rename.top + 2, &empty, &empty_ui), HitTarget::None);
+
+        for index in 0..MAX_PALETTES {
+            let name = format!("P{index}");
+            empty.create(&name).unwrap();
+        }
+        empty_ui.sync(&empty);
+        assert_eq!(palettes_hit_test(new.left + 2, new.top + 2, &empty, &empty_ui), HitTarget::None);
+    }
+
+    #[test]
+    fn palette_focus_cycle_skips_disabled_and_arrows_navigate() {
+        let store = PaletteStore::defaults();
+        let mut ui = PalettesUi::new(&store);
+        ui.focus = PaletteFocus::PaletteList;
+        assert_eq!(next_palette_focus(PaletteFocus::PaletteList, false, &store, &ui), PaletteFocus::ColorGrid);
+        assert_eq!(next_palette_focus(PaletteFocus::ColorGrid, false, &store, &ui), PaletteFocus::Hex);
+        assert_eq!(next_palette_focus(PaletteFocus::Hex, false, &store, &ui), PaletteFocus::Primary);
+        assert_eq!(next_palette_focus(PaletteFocus::Primary, false, &store, &ui), PaletteFocus::TabGeneral);
+        assert_eq!(next_palette_focus(PaletteFocus::TabGeneral, true, &store, &ui), PaletteFocus::Primary);
+        assert_eq!(next_palette_focus(PaletteFocus::New, false, &store, &ui), PaletteFocus::Rename);
+
+        let empty = PaletteStore { palettes: Vec::new(), active: None };
+        let empty_ui = PalettesUi::new(&empty);
+        assert_eq!(next_palette_focus(PaletteFocus::New, false, &empty, &empty_ui), PaletteFocus::TabGeneral);
+        assert_eq!(next_palette_focus(PaletteFocus::TabGeneral, true, &empty, &empty_ui), PaletteFocus::New);
+
+        ui.focus = PaletteFocus::PaletteList;
+        ui.selected_color = None;
+        assert!(select_palette_at(&mut ui, &store, 0));
+        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Right), PaletteNav::SelectionChanged);
+        assert_eq!(ui.selected_palette.as_deref(), Some("p2"));
+        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Left), PaletteNav::SelectionChanged);
+        assert_eq!(ui.selected_palette.as_deref(), Some("p1"));
+        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Down), PaletteNav::SelectionChanged);
+        assert_eq!(ui.selected_palette.as_deref(), Some("p3"));
+        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Up), PaletteNav::SelectionChanged);
+        assert_eq!(ui.selected_palette.as_deref(), Some("p1"));
+
+        ui.focus = PaletteFocus::ColorGrid;
+        ui.selected_color = None;
+        ui.hex_text.clear();
+        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Right), PaletteNav::SelectionChanged);
+        assert_eq!(ui.selected_color, Some(0));
+        assert_eq!(ui.hex_text.as_str(), "#f44336");
+        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Right), PaletteNav::SelectionChanged);
+        assert_eq!(ui.selected_color, Some(1));
+        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Down), PaletteNav::SelectionChanged);
+        assert_eq!(ui.selected_color, Some(9));
+        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Up), PaletteNav::SelectionChanged);
+        assert_eq!(ui.selected_color, Some(1));
+        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Left), PaletteNav::SelectionChanged);
+        assert_eq!(ui.selected_color, Some(0));
+
+        ui.focus = PaletteFocus::TabGeneral;
+        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Right), PaletteNav::SwitchTab(SettingsTab::Palettes));
+        ui.focus = PaletteFocus::TabPalettes;
+        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Left), PaletteNav::SwitchTab(SettingsTab::General));
+    }
+
+    #[test]
+    fn text_buffers_sanitize_lengths_and_backspace() {
+        let mut name = TextBuffer::new("");
+        assert!(name.push('é', MAX_NAME_LEN, name_char_allowed));
+        assert!(!name.push('\n', MAX_NAME_LEN, name_char_allowed));
+        assert!(!name.push('\t', MAX_NAME_LEN, name_char_allowed));
+        for _ in 0..(MAX_NAME_LEN - 1) {
+            assert!(name.push('a', MAX_NAME_LEN, name_char_allowed));
+        }
+        assert_eq!(name.char_count(), MAX_NAME_LEN);
+        assert!(!name.push('b', MAX_NAME_LEN, name_char_allowed));
+        assert_eq!(name.as_str().chars().count(), MAX_NAME_LEN);
+        assert!(name.backspace());
+        assert_eq!(name.char_count(), MAX_NAME_LEN - 1);
+        name.clear();
+        assert_eq!(name.as_str(), "");
+        assert!(!name.backspace());
+
+        let mut hex = TextBuffer::new("");
+        assert!(hex.push('#', MAX_HEX_CHARS, hex_char_allowed));
+        for ch in ['A', 'b', '0', '9', 'f'] {
+            assert!(hex.push(ch, MAX_HEX_CHARS, hex_char_allowed));
+        }
+        assert_eq!(hex.as_str(), "#Ab09f");
+        assert!(hex.push('F', MAX_HEX_CHARS, hex_char_allowed));
+        assert_eq!(hex.char_count(), MAX_HEX_CHARS);
+        assert!(!hex.push('0', MAX_HEX_CHARS, hex_char_allowed));
+        assert!(!hex.push('g', MAX_HEX_CHARS, hex_char_allowed));
+        assert!(!hex.push(' ', MAX_HEX_CHARS, hex_char_allowed));
+        assert!(hex.backspace());
+        assert_eq!(hex.as_str(), "#Ab09f");
+
+        let store = PaletteStore::defaults();
+        let mut ui = PalettesUi::new(&store);
+        start_new_palette_edit(&mut ui, "Palette 4");
+        assert_eq!(ui.name_edit.as_ref().unwrap().kind, NameEditKind::New);
+        assert!(name_edit_push(&mut ui, '!'));
+        assert_eq!(ui.name_edit.as_ref().unwrap().buffer.as_str(), "Palette 4!");
+        assert!(name_edit_backspace(&mut ui));
+        assert_eq!(ui.name_edit.as_ref().unwrap().buffer.as_str(), "Palette 4");
+        cancel_name_edit(&mut ui);
+        assert!(ui.name_edit.is_none());
+        assert!(!name_edit_push(&mut ui, 'x'));
+        assert!(!name_edit_backspace(&mut ui));
+
+        assert!(start_rename_palette_edit(&mut ui, &store));
+        assert_eq!(ui.name_edit.as_ref().unwrap().kind, NameEditKind::Rename);
+        assert_eq!(ui.name_edit.as_ref().unwrap().buffer.as_str(), "Material");
+        cancel_name_edit(&mut ui);
+        assert!(hex_push(&mut ui, 'A'));
+        assert_eq!(ui.hex_text.as_str(), "A");
+        assert!(hex_backspace(&mut ui));
+        assert_eq!(ui.hex_text.as_str(), "");
+    }
+
+    #[test]
+    fn palette_ui_create_rename_delete_and_active_transitions() {
+        let mut store = PaletteStore::defaults();
+        let mut ui = PalettesUi::new(&store);
+        assert_eq!(palette_new_name_suggestion(&store, Lang::En), "Palette 4");
+        assert_eq!(palette_new_name_suggestion(&store, Lang::Es), "Paleta 4");
+
+        assert!(select_palette_at(&mut ui, &store, 0));
+        assert!(start_rename_palette_edit(&mut ui, &store));
+        let before = store.clone();
+        assert_eq!(ui_rename_palette(&mut store, &mut ui, "   "), Err(PaletteError::NameEmpty));
+        assert_eq!(store, before);
+        assert!(ui.name_edit.is_some(), "failed rename keeps the edit open");
+        assert_eq!(ui_rename_palette(&mut store, &mut ui, "  Work  "), Ok(()));
+        assert_eq!(store.palette_by_id("p1").unwrap().name, "Work");
+        assert_eq!(store.palette_by_id("p1").unwrap().colors.len(), 12);
+        assert!(ui.name_edit.is_none());
+
+        assert_eq!(ui_create_palette(&mut store, &mut ui, "Custom"), Ok("p4".to_string()));
+        assert_eq!(ui.selected_palette.as_deref(), Some("p4"));
+        assert_eq!(ui.selected_color, None);
+        assert_eq!(ui.hex_text.as_str(), "");
+        assert_eq!(ui.focus, PaletteFocus::PaletteList);
+        assert_eq!(store.active.as_deref(), Some("p1"));
+        assert!(ui.name_edit.is_none());
+
+        select_palette_at(&mut ui, &store, 1);
+        assert!(select_color_at(&mut ui, &store, 2));
+        assert_eq!(ui_delete_selected_palette(&mut store, &mut ui), Ok(()));
+        assert_eq!(store.active.as_deref(), Some("p1"));
+        assert_eq!(ui.selected_palette.as_deref(), Some("p1"));
+        assert_eq!(ui.selected_color, None);
+        assert_eq!(ui.hex_text.as_str(), "");
+
+        assert!(select_palette_at(&mut ui, &store, 0));
+        assert_eq!(ui_delete_selected_palette(&mut store, &mut ui), Ok(()));
+        assert_eq!(store.active.as_deref(), Some("p3"));
+        assert_eq!(ui.selected_palette.as_deref(), Some("p3"));
+
+        assert_eq!(ui_set_selected_active(&mut store, &ui), Ok(()));
+        assert_eq!(store.active.as_deref(), Some("p3"));
+        assert!(ui.selected_is_active(&store));
+
+        while !store.palettes.is_empty() {
+            assert_eq!(ui_delete_selected_palette(&mut store, &mut ui), Ok(()));
+        }
+        assert_eq!(store.active, None);
+        assert_eq!(ui.selected_palette, None);
+        assert_eq!(ui.focus, PaletteFocus::New);
+        assert_eq!(ui_delete_selected_palette(&mut store, &mut ui), Err(PaletteError::NotFound));
+
+        assert_eq!(ui_create_palette(&mut store, &mut ui, "First"), Ok("p1".to_string()));
+        assert_eq!(store.active.as_deref(), Some("p1"));
+        assert_eq!(ui.selected_palette.as_deref(), Some("p1"));
+        assert_eq!(ui.focus, PaletteFocus::PaletteList);
+    }
+
+    #[test]
+    fn palette_ui_color_add_update_remove_move_transitions() {
+        let mut store = PaletteStore::defaults();
+        let mut ui = PalettesUi::new(&store);
+        assert!(select_palette_at(&mut ui, &store, 0));
+        ui.selected_color = None;
+        ui.hex_text.clear();
+
+        assert_eq!(ui_add_color(&mut store, &mut ui, "#ABCDEF"), Ok(12));
+        assert_eq!(store.palette_by_id("p1").unwrap().colors[12], "#abcdef");
+        assert_eq!(ui.selected_color, Some(12));
+        assert_eq!(ui.hex_text.as_str(), "#abcdef");
+        let snapshot = store.clone();
+        assert_eq!(ui_add_color(&mut store, &mut ui, "#abcdef"), Err(PaletteError::DuplicateColor));
+        assert_eq!(ui_add_color(&mut store, &mut ui, "bogus"), Err(PaletteError::InvalidColor));
+        assert_eq!(store, snapshot);
+
+        assert!(toggle_color_at(&mut ui, &store, 12));
+        assert_eq!(ui.selected_color, None);
+        assert_eq!(ui.hex_text.as_str(), "");
+        assert!(toggle_color_at(&mut ui, &store, 0));
+        assert_eq!(ui.selected_color, Some(0));
+        assert_eq!(ui.hex_text.as_str(), "#f44336");
+
+        assert_eq!(ui_update_color(&mut store, &mut ui, "#111111"), Ok(0));
+        assert_eq!(store.palette_by_id("p1").unwrap().colors[0], "#111111");
+        assert_eq!(ui.hex_text.as_str(), "#111111");
+        let snapshot = store.clone();
+        assert_eq!(
+            ui_update_color(&mut store, &mut ui, "#e91e63"),
+            Err(PaletteError::DuplicateColor)
+        );
+        assert_eq!(store, snapshot);
+        assert_eq!(ui_update_color(&mut store, &mut ui, "nope"), Err(PaletteError::InvalidColor));
+
+        assert_eq!(
+            ui_primary_color(&mut store, &mut ui, "#222222"),
+            Ok(ColorPrimaryOutcome::Updated(0))
+        );
+        ui.selected_color = None;
+        assert_eq!(
+            ui_primary_color(&mut store, &mut ui, "#333333"),
+            Ok(ColorPrimaryOutcome::Added(13))
+        );
+        assert_eq!(ui.selected_color, Some(13));
+        assert_eq!(ui.hex_text.as_str(), "#333333");
+
+        assert_eq!(ui_remove_color(&mut store, &mut ui), Ok(13));
+        assert_eq!(store.palette_by_id("p1").unwrap().colors.len(), 13);
+        assert_eq!(ui.selected_color, Some(12));
+        assert_eq!(ui.hex_text.as_str(), "#abcdef");
+
+        let mut small = custom_store(&["#000000", "#111111", "#222222", "#333333"]);
+        let mut small_ui = PalettesUi::new(&small);
+        assert!(select_color_at(&mut small_ui, &small, 1));
+        assert_eq!(ui_move_color(&mut small, &mut small_ui, -1), Ok(0));
+        assert_eq!(small.palette_by_id("p1").unwrap().colors, vec!["#111111", "#000000", "#222222", "#333333"]);
+        assert_eq!(small_ui.selected_color, Some(0));
+        assert_eq!(small_ui.hex_text.as_str(), "#111111");
+        let snapshot = small.clone();
+        assert_eq!(ui_move_color(&mut small, &mut small_ui, -1), Err(PaletteError::OutOfRange));
+        assert_eq!(small, snapshot);
+        assert_eq!(ui_move_color(&mut small, &mut small_ui, 1), Ok(1));
+        assert_eq!(small_ui.selected_color, Some(1));
+        assert_eq!(small_ui.hex_text.as_str(), "#111111");
+        assert_eq!(ui_remove_color(&mut small, &mut small_ui), Ok(1));
+        assert_eq!(small.palette_by_id("p1").unwrap().colors, vec!["#000000", "#222222", "#333333"]);
+        assert_eq!(small_ui.selected_color, Some(1));
+        assert_eq!(small_ui.hex_text.as_str(), "#222222");
+        while !small.palette_by_id("p1").unwrap().colors.is_empty() {
+            assert!(ui_remove_color(&mut small, &mut small_ui).is_ok());
+        }
+        assert_eq!(small_ui.selected_color, None);
+        assert_eq!(small_ui.hex_text.as_str(), "");
+        assert_eq!(ui_remove_color(&mut small, &mut small_ui), Err(PaletteError::OutOfRange));
+
+        let mut full = custom_store(&[
+            "#000000", "#010101", "#020202", "#030303", "#040404", "#050505", "#060606", "#070707",
+            "#080808", "#090909", "#0a0a0a", "#0b0b0b", "#0c0c0c", "#0d0d0d", "#0e0e0e", "#0f0f0f",
+        ]);
+        let mut full_ui = PalettesUi::new(&full);
+        assert_eq!(ui_add_color(&mut full, &mut full_ui, "#ffffff"), Err(PaletteError::TooManyColors));
+    }
+
+    #[test]
+    fn palette_errors_map_to_localized_messages() {
+        assert_eq!(
+            palette_error_text(Lang::En, PaletteError::InvalidColor),
+            "Enter a valid HEX colour like #1a2b3c."
+        );
+        assert_eq!(
+            palette_error_text(Lang::Es, PaletteError::InvalidColor),
+            "Escribe un color HEX válido como #1a2b3c."
+        );
+        assert_eq!(
+            palette_error_text(Lang::En, PaletteError::DuplicateColor),
+            "That colour is already in this palette."
+        );
+        assert_eq!(
+            palette_error_text(Lang::Es, PaletteError::DuplicateColor),
+            "Ese color ya está en esta paleta."
+        );
+        assert_eq!(
+            palette_error_text(Lang::Es, PaletteError::TooManyPalettes),
+            "Puedes tener como máximo 20 paletas."
+        );
+        for error in [
+            PaletteError::NotFound,
+            PaletteError::NameEmpty,
+            PaletteError::NameTooLong,
+            PaletteError::TooManyPalettes,
+            PaletteError::TooManyColors,
+            PaletteError::InvalidColor,
+            PaletteError::DuplicateColor,
+            PaletteError::OutOfRange,
+        ] {
+            for lang in [Lang::En, Lang::Es] {
+                let text = palette_error_text(lang, error.clone());
+                assert!(!text.is_empty());
+                assert_ne!(text, error.to_string());
+            }
+        }
+    }
+
+    #[test]
+    fn palette_save_failure_keeps_previous_snapshot_and_ui() {
+        let original_store = PaletteStore::defaults();
+        let original_ui = PalettesUi::new(&original_store);
+        let mut candidate_store = original_store.clone();
+        let mut candidate_ui = original_ui.clone();
+        ui_create_palette(&mut candidate_store, &mut candidate_ui, "Work").unwrap();
+        assert_eq!(candidate_store.palettes.len(), 4);
+        assert_eq!(candidate_ui.selected_palette.as_deref(), Some("p4"));
+
+        let result = persist_palette_candidate(candidate_store.clone(), |store| {
+            assert_eq!(store.palettes.len(), 4);
+            Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "disk full",
+            ))
+        });
+        assert!(result.is_err());
+        assert_eq!(original_store, PaletteStore::defaults());
+        assert_eq!(original_ui.selected_palette.as_deref(), Some("p1"));
+
+        let committed =
+            persist_palette_candidate(candidate_store.clone(), |_| Ok(())).unwrap();
+        assert_eq!(committed, candidate_store);
+        assert_eq!(committed.palettes.len(), 4);
     }
 }
