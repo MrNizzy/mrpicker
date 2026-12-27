@@ -167,7 +167,7 @@ L21 (user): "usa las skills de ux y mejora la interfaz de la app"
 | T10b | Pick flow: auto-save picks to target palette, confirmation text, remove S, history/palette save error handling | S16, S14, S10 | gentle-ai-worker | 2ae8f65 |
 | T10c | Overlay bar: default bottom / jump top on bottom-band dwell with sticky guard, loupe avoidance, Saving to label, +N overflow, digits 1-9/0 quick copy | S16, S3, S7, S10 | gentle-ai-worker | d67e6cc |
 | T10d | Quick Palette panel: Ctrl+Alt+P hotkey/config/tray, 8x8 grid, arrows/Enter/digits/wheel/Tab, stay-open multi-copy + history, tests | S16, S9, S10 | gentle-ai-worker | 854ac7e |
-| T10e | Settings: palette selection = target (remove Set active), copy on Enter/double-click, paged 8x4 grid, hints, i18n/tests | S16, S9, S15, S10 | gentle-ai-worker | pending |
+| T10e | Settings: palette selection = target (remove Set active), copy on Enter/double-click, paged 8x4 grid, hints, i18n/tests | S16, S9, S15, S10 | gentle-ai-worker | 3c3612c |
 | T10f | Release 0.2.0: docs/screenshots, tag, VT scans, upstream addons.json update PR | S16, S1, S6 | deferred | pending |
 
 L22 (evidence): T9 UX polish committed; fixed palette chip truncation found in visual smoke (wider chips, compact Active pill, full names). Verified visually: General (brighter control borders, history helper, Clear), Palettes (Active pill, active title, armed "Confirm delete?" danger state), overlay palette bar; 222 tests pass, clippy clean, release exe 1,257,472 bytes.
@@ -189,3 +189,5 @@ L28 (evidence): T10c review approved after one bounded correction (restored base
 L29 (evidence): T10d Quick Palette panel: configurable palette_hotkey (default Ctrl+Alt+P, empty disabled), second hotkey registration + tray conflict warning, tray Quick palette item, non-activating layered 8x8 panel with top/bottom docking, digits/arrows/Enter/Tab/wheel/Esc input, stay-open multi-copy with clipboard+history, EN/ES strings, overlay docking timer cleanup and shared helpers. 262 tests pass, clippy clean.
 
 L30 (evidence): T10d review approved after one bounded correction (modifier-aware Quick Palette keyboard hook so modified keys/hotkey/Alt+Tab/Win+arrow pass through, commit 880038c); 262 tests green, clippy clean.
+
+L31 (evidence): T10e settings UI: palette selection = target (Set active removed, Target pill/title/helper), Enter/double-click colour copy with hint, paged 8x4 colour grid (32/page, page controls/reset/add-jump/navigation), Quick Palette hotkey recorder with validate/conflict/disable/live re-register, layout height 790; advisory fixes (history Up preserves column, destructive confirm ignores auto-repeat, disarmed timer not rearmed). Visual smoke verified General and Palettes tabs; 269 tests pass, clippy clean, release 1,344,512 bytes.
