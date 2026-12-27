@@ -165,7 +165,7 @@ L21 (user): "usa las skills de ux y mejora la interfaz de la app"
 | T9 | UX polish pass: contrast/borders, focus/targets, destructive confirm, microcopy/empty states, palette bar hover+hex, active/selected clarity, EN/ES tests | S15, S9, S11, S10 | gentle-ai-worker | 27b63e0 |
 | T10a | Palettes v2 model: Default palette, versioned migration, cap 64, target invariant, delete-last guard + tests | S16, S10 | gentle-ai-worker | fd308f6 |
 | T10b | Pick flow: auto-save picks to target palette, confirmation text, remove S, history/palette save error handling | S16, S14, S10 | gentle-ai-worker | 2ae8f65 |
-| T10c | Overlay bar: default bottom / jump top on bottom-band dwell with sticky guard, loupe avoidance, Saving to label, +N overflow, digits 1-9/0 quick copy | S16, S3, S7, S10 | gentle-ai-worker | pending |
+| T10c | Overlay bar: default bottom / jump top on bottom-band dwell with sticky guard, loupe avoidance, Saving to label, +N overflow, digits 1-9/0 quick copy | S16, S3, S7, S10 | gentle-ai-worker | d67e6cc |
 | T10d | Quick Palette panel: Ctrl+Alt+P hotkey/config/tray, 8x8 grid, arrows/Enter/digits/wheel/Tab, stay-open multi-copy + history, tests | S16, S9, S10 | gentle-ai-worker | pending |
 | T10e | Settings: palette selection = target (remove Set active), copy on Enter/double-click, paged 8x4 grid, hints, i18n/tests | S16, S9, S15, S10 | gentle-ai-worker | pending |
 | T10f | Release 0.2.0: docs/screenshots, tag, VT scans, upstream addons.json update PR | S16, S1, S6 | deferred | pending |
@@ -181,3 +181,5 @@ L24 (evidence): T10a Palettes v2 model: defaults Default (empty, target) + Mater
 L25 (evidence): T10b auto-save: every screen pick adds to target palette with outcomes added/duplicate/full/save-failed/no-palette, localized confirmations (EN/ES) including clipboard-failure combos, S key/hint removed, single 1200 ms confirmation window; history and swatch-copy behaviour preserved; 230 tests pass, clippy clean.
 
 L26 (evidence): T10b review approved (lineage review-864bd6cfb323f019 after one provider repetition failure retry); auto-save outcomes and EN/ES confirmations verified; 230 tests green, clippy clean.
+
+L27 (evidence): T10c overlay bar docking (bottom default, 15% band dwell ~270 ms, sticky over bar, monitor rcWork under cursor, loupe reservation), Saving-to target label + hovered hex, +N overflow chip for >16 colours, digits 1-9/0 quick copy via swatch copy path, pressed state cleared; 238 tests pass, clippy clean.
