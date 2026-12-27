@@ -47,6 +47,13 @@ pub fn format_samples(rgb: Rgb) -> [(ColorFormat, String); 3] {
     ColorFormat::ALL.map(|format| (format, format_color(rgb, format)))
 }
 
+/// Parses a stored palette colour and formats it with `format`. Returns
+/// `None` for invalid stored values.
+pub fn format_palette_color(hex: &str, format: ColorFormat) -> Option<(Rgb, String)> {
+    let rgb = crate::color::parse_hex(hex)?;
+    Some((rgb, format_color(rgb, format)))
+}
+
 /// Overlay info-bar text: the main value in the configured format plus an
 /// optional secondary `#rrggbb` line when the main format is RGB or HSL.
 pub fn format_overlay_value(rgb: Rgb, format: ColorFormat) -> (String, Option<String>) {
@@ -115,6 +122,23 @@ mod tests {
         assert_eq!(format_color(spec, ColorFormat::Hex), "#353331");
         assert_eq!(format_color(spec, ColorFormat::Rgb), "rgb(53, 51, 49)");
         assert_eq!(format_color(spec, ColorFormat::Hsl), "hsl(30, 4%, 20%)");
+    }
+
+    #[test]
+    fn palette_colors_format_in_every_configured_format() {
+        assert_eq!(
+            format_palette_color("#ff8000", ColorFormat::Hex),
+            Some((Rgb::new(255, 128, 0), "#ff8000".to_string()))
+        );
+        assert_eq!(
+            format_palette_color("#ff8000", ColorFormat::Rgb),
+            Some((Rgb::new(255, 128, 0), "rgb(255, 128, 0)".to_string()))
+        );
+        assert_eq!(
+            format_palette_color("#ff8000", ColorFormat::Hsl),
+            Some((Rgb::new(255, 128, 0), "hsl(30, 100%, 50%)".to_string()))
+        );
+        assert_eq!(format_palette_color("bogus", ColorFormat::Hex), None);
     }
 
     #[test]

@@ -64,6 +64,12 @@ pub const STATUS_SAVE_FAILED: &str = "status.save_failed";
 pub const OVERLAY_HINT: &str = "overlay.hint";
 pub const OVERLAY_COPIED: &str = "overlay.copied";
 pub const OVERLAY_COPY_FAILED: &str = "overlay.copy_failed";
+pub const OVERLAY_PALETTE_NAME_FORMAT: &str = "overlay.palette.name_format";
+pub const OVERLAY_PALETTE_SWITCH_HINT: &str = "overlay.palette.switch_hint";
+pub const OVERLAY_SAVE_HINT_FORMAT: &str = "overlay.save_hint_format";
+pub const OVERLAY_SAVE_ADDED_FORMAT: &str = "overlay.save_added_format";
+pub const OVERLAY_SAVE_ALREADY_FORMAT: &str = "overlay.save_already_format";
+pub const OVERLAY_SAVE_FAILED: &str = "overlay.save_failed";
 
 pub const SETTINGS_TAB_GENERAL: &str = "settings.tab.general";
 pub const SETTINGS_TAB_PALETTES: &str = "settings.tab.palettes";
@@ -151,6 +157,12 @@ const EN_TABLE: &[(&str, &str)] = &[
     (OVERLAY_HINT, "Click to copy · Esc to cancel"),
     (OVERLAY_COPIED, "Copied"),
     (OVERLAY_COPY_FAILED, "Copy failed"),
+    (OVERLAY_PALETTE_NAME_FORMAT, "Palette: {}"),
+    (OVERLAY_PALETTE_SWITCH_HINT, "←/→ · wheel"),
+    (OVERLAY_SAVE_HINT_FORMAT, "S: save to {}"),
+    (OVERLAY_SAVE_ADDED_FORMAT, "Saved to {}"),
+    (OVERLAY_SAVE_ALREADY_FORMAT, "Already in {}"),
+    (OVERLAY_SAVE_FAILED, "Could not save to palette"),
     (SETTINGS_TAB_GENERAL, "General"),
     (SETTINGS_TAB_PALETTES, "Palettes"),
     (PALETTES_EMPTY, "No palettes yet — create one."),
@@ -237,6 +249,12 @@ const ES_TABLE: &[(&str, &str)] = &[
     (OVERLAY_HINT, "Clic para copiar · Esc para cancelar"),
     (OVERLAY_COPIED, "Copiado"),
     (OVERLAY_COPY_FAILED, "Error al copiar"),
+    (OVERLAY_PALETTE_NAME_FORMAT, "Paleta: {}"),
+    (OVERLAY_PALETTE_SWITCH_HINT, "←/→ · rueda"),
+    (OVERLAY_SAVE_HINT_FORMAT, "S: guardar en {}"),
+    (OVERLAY_SAVE_ADDED_FORMAT, "Guardado en {}"),
+    (OVERLAY_SAVE_ALREADY_FORMAT, "Ya está en {}"),
+    (OVERLAY_SAVE_FAILED, "No se pudo guardar en la paleta"),
     (SETTINGS_TAB_GENERAL, "General"),
     (SETTINGS_TAB_PALETTES, "Paletas"),
     (PALETTES_EMPTY, "Aún no hay paletas: crea una."),
@@ -492,6 +510,64 @@ mod tests {
             assert!(lookup(Lang::Es, key).is_some());
         }
         assert_eq!(tr(Lang::Es, "settings.missing"), "settings.missing");
+    }
+
+    #[test]
+    fn overlay_palette_strings_are_localized_and_fallback_works() {
+        assert_eq!(
+            tr_fmt(Lang::En, OVERLAY_PALETTE_NAME_FORMAT, "Material"),
+            "Palette: Material"
+        );
+        assert_eq!(
+            tr_fmt(Lang::Es, OVERLAY_PALETTE_NAME_FORMAT, "Material"),
+            "Paleta: Material"
+        );
+        assert_eq!(tr(Lang::En, OVERLAY_PALETTE_SWITCH_HINT), "←/→ · wheel");
+        assert_eq!(tr(Lang::Es, OVERLAY_PALETTE_SWITCH_HINT), "←/→ · rueda");
+        assert_eq!(
+            tr_fmt(Lang::En, OVERLAY_SAVE_HINT_FORMAT, "Material"),
+            "S: save to Material"
+        );
+        assert_eq!(
+            tr_fmt(Lang::Es, OVERLAY_SAVE_HINT_FORMAT, "Material"),
+            "S: guardar en Material"
+        );
+        assert_eq!(
+            tr_fmt(Lang::En, OVERLAY_SAVE_ADDED_FORMAT, "Material"),
+            "Saved to Material"
+        );
+        assert_eq!(
+            tr_fmt(Lang::Es, OVERLAY_SAVE_ADDED_FORMAT, "Material"),
+            "Guardado en Material"
+        );
+        assert_eq!(
+            tr_fmt(Lang::En, OVERLAY_SAVE_ALREADY_FORMAT, "Material"),
+            "Already in Material"
+        );
+        assert_eq!(
+            tr_fmt(Lang::Es, OVERLAY_SAVE_ALREADY_FORMAT, "Material"),
+            "Ya está en Material"
+        );
+        assert_eq!(
+            tr(Lang::En, OVERLAY_SAVE_FAILED),
+            "Could not save to palette"
+        );
+        assert_eq!(
+            tr(Lang::Es, OVERLAY_SAVE_FAILED),
+            "No se pudo guardar en la paleta"
+        );
+        for key in [
+            OVERLAY_PALETTE_NAME_FORMAT,
+            OVERLAY_PALETTE_SWITCH_HINT,
+            OVERLAY_SAVE_HINT_FORMAT,
+            OVERLAY_SAVE_ADDED_FORMAT,
+            OVERLAY_SAVE_ALREADY_FORMAT,
+            OVERLAY_SAVE_FAILED,
+        ] {
+            assert!(lookup(Lang::En, key).is_some(), "missing EN for {key}");
+            assert!(lookup(Lang::Es, key).is_some(), "missing ES for {key}");
+        }
+        assert_eq!(tr(Lang::Es, "overlay.palette.missing"), "overlay.palette.missing");
     }
 
     #[test]

@@ -334,12 +334,15 @@ fn run_resident(
             match overlay::pick_once(default_format) {
                 Ok(PickOutcome::Picked(rgb)) => {
                     record_pick_history(&mut state.history, rgb);
-                    settings_window::refresh_history_if_open(&mut state);
                     report_color(rgb);
                 }
                 Ok(PickOutcome::Cancelled) => {}
                 Err(error) => eprintln!("mrpicker: pick failed: {error}"),
             }
+            // The overlay may have switched the active palette or saved a
+            // picked colour; reload before repainting the settings window.
+            state.palettes = crate::palettes::load_from_env();
+            settings_window::refresh_history_if_open(&mut state);
             continue;
         }
         unsafe {
