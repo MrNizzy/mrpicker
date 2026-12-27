@@ -175,7 +175,7 @@ const EN_TABLE: &[(&str, &str)] = &[
     (OVERLAY_PALETTE_COLOR_FORMAT, "Palette: {} · {}"),
     (OVERLAY_PALETTE_TARGET_FORMAT, "Saving to: {}"),
     (OVERLAY_PALETTE_TARGET_COLOR_FORMAT, "Saving to: {} · {}"),
-    (OVERLAY_PALETTE_SWITCH_HINT, "←/→ or wheel: switch palette"),
+    (OVERLAY_PALETTE_SWITCH_HINT, "Switch palette: ←/→ or wheel"),
     (OVERLAY_COPIED_VALUE_FORMAT, "Copied {}"),
     (OVERLAY_SAVE_ADDED_FORMAT, "Saved to {}"),
     (OVERLAY_SAVE_ALREADY_FORMAT, "Already in {}"),
@@ -278,7 +278,7 @@ const ES_TABLE: &[(&str, &str)] = &[
     (OVERLAY_PALETTE_COLOR_FORMAT, "Paleta: {} · {}"),
     (OVERLAY_PALETTE_TARGET_FORMAT, "Guardando en: {}"),
     (OVERLAY_PALETTE_TARGET_COLOR_FORMAT, "Guardando en: {} · {}"),
-    (OVERLAY_PALETTE_SWITCH_HINT, "←/→ o rueda: cambiar paleta"),
+    (OVERLAY_PALETTE_SWITCH_HINT, "Cambiar paleta: ←/→ o rueda"),
     (OVERLAY_COPIED_VALUE_FORMAT, "Copiado {}"),
     (OVERLAY_SAVE_ADDED_FORMAT, "Guardado en {}"),
     (OVERLAY_SAVE_ALREADY_FORMAT, "Ya está en {}"),
@@ -555,8 +555,8 @@ mod tests {
             tr_fmt(Lang::Es, OVERLAY_PALETTE_NAME_FORMAT, "Material"),
             "Paleta: Material"
         );
-        assert_eq!(tr(Lang::En, OVERLAY_PALETTE_SWITCH_HINT), "←/→ or wheel: switch palette");
-        assert_eq!(tr(Lang::Es, OVERLAY_PALETTE_SWITCH_HINT), "←/→ o rueda: cambiar paleta");
+        assert_eq!(tr(Lang::En, OVERLAY_PALETTE_SWITCH_HINT), "Switch palette: ←/→ or wheel");
+        assert_eq!(tr(Lang::Es, OVERLAY_PALETTE_SWITCH_HINT), "Cambiar paleta: ←/→ o rueda");
         assert_eq!(
             tr_fmt(Lang::En, OVERLAY_PALETTE_TARGET_FORMAT, "Material"),
             "Saving to: Material"
