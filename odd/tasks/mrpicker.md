@@ -183,3 +183,5 @@ L25 (evidence): T10b auto-save: every screen pick adds to target palette with ou
 L26 (evidence): T10b review approved (lineage review-864bd6cfb323f019 after one provider repetition failure retry); auto-save outcomes and EN/ES confirmations verified; 230 tests green, clippy clean.
 
 L27 (evidence): T10c overlay bar docking (bottom default, 15% band dwell ~270 ms, sticky over bar, monitor rcWork under cursor, loupe reservation), Saving-to target label + hovered hex, +N overflow chip for >16 colours, digits 1-9/0 quick copy via swatch copy path, pressed state cleared; 238 tests pass, clippy clean.
+
+L28 (evidence): T10c review approved after one bounded correction (restored baseline palette switch hint wording, commit 336117f); docking dwell/sticky state machine, work-area bar placement, loupe reservation, +N overflow and digits quick copy covered; 238 tests green, clippy clean.
