@@ -74,7 +74,7 @@ uninstall target checks); `cargo test` and `cargo clippy` green before each work
 | T7d | Anti-aliased custom-drawn shapes in the settings window + glyph-only transparent logo (regenerate assets, drop header tile) | S12, S11, S10 | gentle-ai-worker | bce6b51 |
 | T8a | Colorful fmicon logo: assets from color-swatch SVG, reproducible rasterisation, runtime icons, attribution notices | S13, S10 | gentle-ai-worker | 09e6d2a |
 | T8b | Palettes model + persistence: named palettes, colours, active id, defaults, atomic JSON, tests | S14, S10 | gentle-ai-worker | af76996 |
-| T8c | Settings Palettes management UI: tabs, CRUD palettes, HEX add/edit/remove/reorder colours | S14, S9, S10 | gentle-ai-worker | pending |
+| T8c | Settings Palettes management UI: tabs, CRUD palettes, HEX add/edit/remove/reorder colours | S14, S9, S10 | gentle-ai-worker | 7a5068b |
 | T8d | Overlay palette strip, Left/Right/wheel switching, swatch click copy, S save on pick | S14, S3, S7, S10 | gentle-ai-worker | pending |
 | T8e | Release 0.2.0: docs/screenshots, tag, VT scans, upstream addons.json update PR | S13, S14, S1, S6 | deferred | pending |
 
@@ -155,3 +155,5 @@ L17 (user): "Vale, entiendo, me gustaría cambiar el icono de la app por este: <
 L18 (answers): icon = "Colorida (fmicon-color:color-swatch)"; palettes UX = "Ajustes + tira en el overlay" (Ajustes › Paletas: lista, + Nueva, renombrar, editar colores, borrar, marcar activa; Overlay: tira de swatches de la paleta activa; cambiar paleta con ←/→ o rueda; click copia); adding colours = "Tras capturar + manual" (Pick → confirmación: Copied · [S] Save to palette (opcional); Ajustes: campo HEX para agregar/editar; quitar y reordenar); initial palettes = "Incluir 2–3 paletas de ejemplo" (Material, Tailwind, Web, editables/borrables).
 
 L19 (evidence): T8a (colorful fmicon logo) and T8b (palettes model/persistence): icon SVG matches fmicon color-swatch verbatim, transparent PNG/ICO/BGRA rendered via headless Edge script, attribution in THIRD-PARTY-NOTICES.md + assets/ICON-LICENSE.md; palettes module with Material/Tailwind/Web seeded defaults, CRUD/reorder/cycle, atomic mrpicker-palettes.json in the state directory. Checks: cargo test --locked 185 passed, clippy clean, release build ok.
+
+L20 (evidence): T8c Settings Palettes tab: General/Palettes tabs, palette chips with active marker, +New/Rename/Delete/Set active, colour grid, HEX add/edit/remove/reorder, localized statuses. Visual smoke confirmed layout and defaults Material/Tailwind/Web; 194 tests pass, clippy clean.
