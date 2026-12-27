@@ -32,7 +32,12 @@ pub const HOTKEY_ERROR_MODIFIER_ONLY: &str = "hotkey.error.modifier_only";
 pub const HOTKEY_ERROR_CONFLICT: &str = "hotkey.error.conflict";
 pub const HOTKEY_ERROR_FAILED: &str = "hotkey.error.failed";
 pub const HOTKEY_ERROR_RESTORE: &str = "hotkey.error.restore";
+pub const HOTKEY_ERROR_PICK_CONFLICT: &str = "hotkey.error.pick_conflict";
 pub const HOTKEY_CANCELLED: &str = "hotkey.cancelled";
+pub const PALETTE_HOTKEY_LABEL: &str = "palette_hotkey.label";
+pub const PALETTE_HOTKEY_HINT: &str = "palette_hotkey.hint";
+pub const PALETTE_HOTKEY_DISABLE: &str = "palette_hotkey.disable";
+pub const PALETTE_HOTKEY_DISABLED: &str = "palette_hotkey.disabled";
 
 pub const FORMAT_SECTION: &str = "format.section";
 pub const FORMAT_HEX: &str = "format.hex";
@@ -93,17 +98,14 @@ pub const PALETTES_NEW: &str = "palettes.new";
 pub const PALETTES_RENAME: &str = "palettes.rename";
 pub const PALETTES_DELETE: &str = "palettes.delete";
 pub const PALETTES_DELETE_CONFIRM: &str = "palettes.delete_confirm";
-pub const PALETTES_SET_ACTIVE: &str = "palettes.set_active";
-pub const PALETTES_ACTIVE: &str = "palettes.active";
+pub const PALETTES_TARGET: &str = "palettes.target";
 pub const PALETTES_SAVE: &str = "palettes.save";
 pub const PALETTES_CANCEL: &str = "palettes.cancel";
-pub const PALETTES_INFO_FORMAT: &str = "palettes.info_format";
-pub const PALETTES_INFO_ACTIVE_FORMAT: &str = "palettes.info_active_format";
+pub const PALETTES_INFO_TARGET_FORMAT: &str = "palettes.info_target_format";
 pub const PALETTES_NO_SELECTION: &str = "palettes.no_selection";
 pub const PALETTES_COLORS_SECTION: &str = "palettes.colors_section";
-pub const PALETTES_COLORS_TITLE_FORMAT: &str = "palettes.colors_title_format";
-pub const PALETTES_COLORS_TITLE_ACTIVE_FORMAT: &str = "palettes.colors_title_active_format";
-pub const PALETTES_ACTIVE_HINT: &str = "palettes.active_hint";
+pub const PALETTES_COLORS_TITLE_TARGET_FORMAT: &str = "palettes.colors_title_target_format";
+pub const PALETTES_TARGET_HINT: &str = "palettes.target_hint";
 pub const PALETTES_COLORS_EMPTY: &str = "palettes.colors_empty";
 pub const PALETTES_ADD_COLOR: &str = "palettes.add_color";
 pub const PALETTES_APPLY_COLOR: &str = "palettes.apply_color";
@@ -111,6 +113,8 @@ pub const PALETTES_REMOVE_COLOR: &str = "palettes.remove_color";
 pub const PALETTES_MOVE_LEFT: &str = "palettes.move_left";
 pub const PALETTES_MOVE_RIGHT: &str = "palettes.move_right";
 pub const PALETTES_HEX_HINT: &str = "palettes.hex_hint";
+pub const PALETTES_COPY_HINT: &str = "palettes.copy_hint";
+pub const PALETTES_PAGE_FORMAT: &str = "palettes.page_format";
 pub const PALETTES_NAME_PLACEHOLDER: &str = "palettes.name_placeholder";
 pub const PALETTES_HEX_PLACEHOLDER: &str = "palettes.hex_placeholder";
 pub const PALETTES_NEW_NAME_FORMAT: &str = "palettes.new_name_format";
@@ -118,7 +122,7 @@ pub const PALETTES_STATUS_SAVED: &str = "palettes.status.saved";
 pub const PALETTES_STATUS_CREATED: &str = "palettes.status.created";
 pub const PALETTES_STATUS_DELETED: &str = "palettes.status.deleted";
 pub const PALETTES_STATUS_RENAMED: &str = "palettes.status.renamed";
-pub const PALETTES_STATUS_ACTIVE: &str = "palettes.status.active";
+pub const PALETTES_STATUS_TARGET: &str = "palettes.status.target";
 pub const PALETTES_STATUS_COLOR_ADDED: &str = "palettes.status.color_added";
 pub const PALETTES_STATUS_COLOR_UPDATED: &str = "palettes.status.color_updated";
 pub const PALETTES_STATUS_COLOR_REMOVED: &str = "palettes.status.color_removed";
@@ -151,7 +155,12 @@ const EN_TABLE: &[(&str, &str)] = &[
     (HOTKEY_ERROR_CONFLICT, "That hotkey is already in use by another application."),
     (HOTKEY_ERROR_FAILED, "Could not register that hotkey (error {})."),
     (HOTKEY_ERROR_RESTORE, "Could not restore the previous hotkey."),
+    (HOTKEY_ERROR_PICK_CONFLICT, "That hotkey is already used by the pick hotkey."),
     (HOTKEY_CANCELLED, "Recording cancelled."),
+    (PALETTE_HOTKEY_LABEL, "Quick palette hotkey"),
+    (PALETTE_HOTKEY_HINT, "Opens the Quick Palette panel. Click the field and press a new chord. Esc cancels."),
+    (PALETTE_HOTKEY_DISABLE, "Disable"),
+    (PALETTE_HOTKEY_DISABLED, "Disabled"),
     (FORMAT_SECTION, "Default format"),
     (FORMAT_HEX, "HEX"),
     (FORMAT_RGB, "RGB"),
@@ -199,21 +208,18 @@ const EN_TABLE: &[(&str, &str)] = &[
     (SETTINGS_TAB_GENERAL, "General"),
     (SETTINGS_TAB_PALETTES, "Palettes"),
     (PALETTES_EMPTY, "No palettes yet — create one with + New."),
-    (PALETTES_ACTIVE_HINT, "The active palette is the one shown in the pick overlay."),
+    (PALETTES_TARGET_HINT, "The target palette receives every new pick."),
     (PALETTES_NEW, "+ New"),
     (PALETTES_RENAME, "Rename"),
     (PALETTES_DELETE, "Delete"),
     (PALETTES_DELETE_CONFIRM, "Confirm delete?"),
-    (PALETTES_SET_ACTIVE, "Set active"),
-    (PALETTES_ACTIVE, "Active"),
+    (PALETTES_TARGET, "Target"),
     (PALETTES_SAVE, "Save"),
     (PALETTES_CANCEL, "Cancel"),
-    (PALETTES_INFO_FORMAT, "{} · {} colours"),
-    (PALETTES_INFO_ACTIVE_FORMAT, "{} · active · {} colours"),
+    (PALETTES_INFO_TARGET_FORMAT, "{} · target · {} colours"),
     (PALETTES_NO_SELECTION, "Select a palette to edit its colours."),
     (PALETTES_COLORS_SECTION, "Colours"),
-    (PALETTES_COLORS_TITLE_FORMAT, "Colours — {}"),
-    (PALETTES_COLORS_TITLE_ACTIVE_FORMAT, "Colours — {} (active)"),
+    (PALETTES_COLORS_TITLE_TARGET_FORMAT, "Colours — {} (target)"),
     (PALETTES_COLORS_EMPTY, "No colours yet — type a HEX value below."),
     (PALETTES_ADD_COLOR, "Add colour"),
     (PALETTES_APPLY_COLOR, "Apply"),
@@ -221,6 +227,8 @@ const EN_TABLE: &[(&str, &str)] = &[
     (PALETTES_MOVE_LEFT, "Move left"),
     (PALETTES_MOVE_RIGHT, "Move right"),
     (PALETTES_HEX_HINT, "Select a colour to edit, remove or move it. Type a HEX value and press Add colour."),
+    (PALETTES_COPY_HINT, "Enter or double-click: copy colour"),
+    (PALETTES_PAGE_FORMAT, "Page {}/{}"),
     (PALETTES_NAME_PLACEHOLDER, "Palette name"),
     (PALETTES_HEX_PLACEHOLDER, "#rrggbb"),
     (PALETTES_NEW_NAME_FORMAT, "Palette {}"),
@@ -228,7 +236,7 @@ const EN_TABLE: &[(&str, &str)] = &[
     (PALETTES_STATUS_CREATED, "Palette created"),
     (PALETTES_STATUS_DELETED, "Palette deleted"),
     (PALETTES_STATUS_RENAMED, "Palette renamed"),
-    (PALETTES_STATUS_ACTIVE, "Palette activated"),
+    (PALETTES_STATUS_TARGET, "Target palette set"),
     (PALETTES_STATUS_COLOR_ADDED, "Colour added"),
     (PALETTES_STATUS_COLOR_UPDATED, "Colour updated"),
     (PALETTES_STATUS_COLOR_REMOVED, "Colour removed"),
@@ -262,7 +270,12 @@ const ES_TABLE: &[(&str, &str)] = &[
     (HOTKEY_ERROR_CONFLICT, "Ese atajo ya lo usa otra aplicación."),
     (HOTKEY_ERROR_FAILED, "No se pudo registrar ese atajo (error {})."),
     (HOTKEY_ERROR_RESTORE, "No se pudo restaurar el atajo anterior."),
+    (HOTKEY_ERROR_PICK_CONFLICT, "Ese atajo ya lo usa el atajo de captura."),
     (HOTKEY_CANCELLED, "Grabación cancelada."),
+    (PALETTE_HOTKEY_LABEL, "Atajo de paleta rápida"),
+    (PALETTE_HOTKEY_HINT, "Abre el panel de paleta rápida. Haz clic en el campo y pulsa una nueva combinación. Esc cancela."),
+    (PALETTE_HOTKEY_DISABLE, "Desactivar"),
+    (PALETTE_HOTKEY_DISABLED, "Desactivado"),
     (FORMAT_SECTION, "Formato predeterminado"),
     (FORMAT_HEX, "HEX"),
     (FORMAT_RGB, "RGB"),
@@ -309,21 +322,18 @@ const ES_TABLE: &[(&str, &str)] = &[
     (SETTINGS_TAB_GENERAL, "General"),
     (SETTINGS_TAB_PALETTES, "Paletas"),
     (PALETTES_EMPTY, "Aún no hay paletas: crea una con + Nueva."),
-    (PALETTES_ACTIVE_HINT, "La paleta activa es la que se muestra en el selector."),
+    (PALETTES_TARGET_HINT, "La paleta destino recibe cada nueva captura."),
     (PALETTES_NEW, "+ Nueva"),
     (PALETTES_RENAME, "Renombrar"),
     (PALETTES_DELETE, "Eliminar"),
     (PALETTES_DELETE_CONFIRM, "¿Confirmar eliminación?"),
-    (PALETTES_SET_ACTIVE, "Activar"),
-    (PALETTES_ACTIVE, "Activa"),
+    (PALETTES_TARGET, "Destino"),
     (PALETTES_SAVE, "Guardar"),
     (PALETTES_CANCEL, "Cancelar"),
-    (PALETTES_INFO_FORMAT, "{} · {} colores"),
-    (PALETTES_INFO_ACTIVE_FORMAT, "{} · activa · {} colores"),
+    (PALETTES_INFO_TARGET_FORMAT, "{} · destino · {} colores"),
     (PALETTES_NO_SELECTION, "Selecciona una paleta para editar sus colores."),
     (PALETTES_COLORS_SECTION, "Colores"),
-    (PALETTES_COLORS_TITLE_FORMAT, "Colores — {}"),
-    (PALETTES_COLORS_TITLE_ACTIVE_FORMAT, "Colores — {} (activa)"),
+    (PALETTES_COLORS_TITLE_TARGET_FORMAT, "Colores — {} (destino)"),
     (PALETTES_COLORS_EMPTY, "Aún no hay colores: escribe un valor HEX abajo."),
     (PALETTES_ADD_COLOR, "Añadir color"),
     (PALETTES_APPLY_COLOR, "Aplicar"),
@@ -331,6 +341,8 @@ const ES_TABLE: &[(&str, &str)] = &[
     (PALETTES_MOVE_LEFT, "Mover izq."),
     (PALETTES_MOVE_RIGHT, "Mover der."),
     (PALETTES_HEX_HINT, "Selecciona un color para editarlo, quitarlo o moverlo. Escribe un valor HEX y pulsa Añadir color."),
+    (PALETTES_COPY_HINT, "Intro o doble clic: copiar color"),
+    (PALETTES_PAGE_FORMAT, "Página {}/{}"),
     (PALETTES_NAME_PLACEHOLDER, "Nombre de paleta"),
     (PALETTES_HEX_PLACEHOLDER, "#rrggbb"),
     (PALETTES_NEW_NAME_FORMAT, "Paleta {}"),
@@ -338,7 +350,7 @@ const ES_TABLE: &[(&str, &str)] = &[
     (PALETTES_STATUS_CREATED, "Paleta creada"),
     (PALETTES_STATUS_DELETED, "Paleta eliminada"),
     (PALETTES_STATUS_RENAMED, "Paleta renombrada"),
-    (PALETTES_STATUS_ACTIVE, "Paleta activada"),
+    (PALETTES_STATUS_TARGET, "Paleta destino establecida"),
     (PALETTES_STATUS_COLOR_ADDED, "Color añadido"),
     (PALETTES_STATUS_COLOR_UPDATED, "Color actualizado"),
     (PALETTES_STATUS_COLOR_REMOVED, "Color quitado"),
@@ -668,8 +680,8 @@ mod tests {
         assert_eq!(tr(Lang::Es, PALETTES_RENAME), "Renombrar");
         assert_eq!(tr(Lang::En, PALETTES_DELETE), "Delete");
         assert_eq!(tr(Lang::Es, PALETTES_DELETE), "Eliminar");
-        assert_eq!(tr(Lang::En, PALETTES_SET_ACTIVE), "Set active");
-        assert_eq!(tr(Lang::Es, PALETTES_SET_ACTIVE), "Activar");
+        assert_eq!(tr(Lang::En, PALETTES_TARGET), "Target");
+        assert_eq!(tr(Lang::Es, PALETTES_TARGET), "Destino");
         assert_eq!(tr(Lang::En, PALETTES_ADD_COLOR), "Add colour");
         assert_eq!(tr(Lang::Es, PALETTES_ADD_COLOR), "Añadir color");
         assert_eq!(tr(Lang::En, PALETTES_APPLY_COLOR), "Apply");
@@ -691,12 +703,12 @@ mod tests {
         assert_eq!(tr(Lang::En, PALETTES_STATUS_COLOR_MOVED), "Colour moved");
         assert_eq!(tr(Lang::Es, PALETTES_STATUS_COLOR_MOVED), "Color movido");
         assert_eq!(
-            tr_fmt2(Lang::En, PALETTES_INFO_FORMAT, "Web", "12"),
-            "Web · 12 colours"
+            tr_fmt2(Lang::En, PALETTES_INFO_TARGET_FORMAT, "Web", "12"),
+            "Web · target · 12 colours"
         );
         assert_eq!(
-            tr_fmt2(Lang::Es, PALETTES_INFO_FORMAT, "Web", "12"),
-            "Web · 12 colores"
+            tr_fmt2(Lang::Es, PALETTES_INFO_TARGET_FORMAT, "Web", "12"),
+            "Web · destino · 12 colores"
         );
         assert_eq!(
             tr_fmt(Lang::En, PALETTES_NEW_NAME_FORMAT, "4"),
@@ -721,15 +733,16 @@ mod tests {
             PALETTES_NEW,
             PALETTES_RENAME,
             PALETTES_DELETE,
-            PALETTES_SET_ACTIVE,
-            PALETTES_ACTIVE,
+            PALETTES_TARGET,
+            PALETTES_TARGET_HINT,
             PALETTES_SAVE,
             PALETTES_CANCEL,
-            PALETTES_INFO_FORMAT,
-            PALETTES_INFO_ACTIVE_FORMAT,
+            PALETTES_INFO_TARGET_FORMAT,
             PALETTES_NO_SELECTION,
             PALETTES_COLORS_SECTION,
-            PALETTES_COLORS_TITLE_FORMAT,
+            PALETTES_COLORS_TITLE_TARGET_FORMAT,
+            PALETTES_COPY_HINT,
+            PALETTES_PAGE_FORMAT,
             PALETTES_COLORS_EMPTY,
             PALETTES_ADD_COLOR,
             PALETTES_APPLY_COLOR,
@@ -744,7 +757,7 @@ mod tests {
             PALETTES_STATUS_CREATED,
             PALETTES_STATUS_DELETED,
             PALETTES_STATUS_RENAMED,
-            PALETTES_STATUS_ACTIVE,
+            PALETTES_STATUS_TARGET,
             PALETTES_STATUS_COLOR_ADDED,
             PALETTES_STATUS_COLOR_UPDATED,
             PALETTES_STATUS_COLOR_REMOVED,
@@ -796,28 +809,36 @@ mod tests {
             "Selecciona un color para editarlo, quitarlo o moverlo. Escribe un valor HEX y pulsa Añadir color."
         );
         assert_eq!(
-            tr(Lang::En, PALETTES_ACTIVE_HINT),
-            "The active palette is the one shown in the pick overlay."
+            tr(Lang::En, PALETTES_TARGET_HINT),
+            "The target palette receives every new pick."
         );
         assert_eq!(
-            tr(Lang::Es, PALETTES_ACTIVE_HINT),
-            "La paleta activa es la que se muestra en el selector."
+            tr(Lang::Es, PALETTES_TARGET_HINT),
+            "La paleta destino recibe cada nueva captura."
         );
         assert_eq!(
-            tr_fmt(Lang::En, PALETTES_COLORS_TITLE_FORMAT, "Tailwind"),
-            "Colours — Tailwind"
+            tr_fmt(Lang::En, PALETTES_COLORS_TITLE_TARGET_FORMAT, "Default"),
+            "Colours — Default (target)"
         );
         assert_eq!(
-            tr_fmt(Lang::Es, PALETTES_COLORS_TITLE_FORMAT, "Tailwind"),
-            "Colores — Tailwind"
+            tr_fmt(Lang::Es, PALETTES_COLORS_TITLE_TARGET_FORMAT, "Default"),
+            "Colores — Default (destino)"
         );
         assert_eq!(
-            tr_fmt(Lang::En, PALETTES_COLORS_TITLE_ACTIVE_FORMAT, "Material"),
-            "Colours — Material (active)"
+            tr(Lang::En, PALETTES_COPY_HINT),
+            "Enter or double-click: copy colour"
         );
         assert_eq!(
-            tr_fmt(Lang::Es, PALETTES_COLORS_TITLE_ACTIVE_FORMAT, "Material"),
-            "Colores — Material (activa)"
+            tr(Lang::Es, PALETTES_COPY_HINT),
+            "Intro o doble clic: copiar color"
+        );
+        assert_eq!(
+            tr_fmt2(Lang::En, PALETTES_PAGE_FORMAT, "1", "2"),
+            "Page 1/2"
+        );
+        assert_eq!(
+            tr_fmt2(Lang::Es, PALETTES_PAGE_FORMAT, "1", "2"),
+            "Página 1/2"
         );
         assert_eq!(
             tr_fmt2(Lang::En, OVERLAY_PALETTE_COLOR_FORMAT, "Material", "#4caf50"),
@@ -832,8 +853,10 @@ mod tests {
             HISTORY_EMPTY_ACTION_FORMAT,
             HISTORY_COPY_HINT,
             PALETTES_DELETE_CONFIRM,
-            PALETTES_ACTIVE_HINT,
-            PALETTES_COLORS_TITLE_ACTIVE_FORMAT,
+            PALETTES_TARGET_HINT,
+            PALETTES_COLORS_TITLE_TARGET_FORMAT,
+            PALETTES_COPY_HINT,
+            PALETTES_PAGE_FORMAT,
             OVERLAY_PALETTE_COLOR_FORMAT,
         ] {
             assert!(lookup(Lang::En, key).is_some(), "missing EN for {key}");
@@ -895,6 +918,70 @@ mod tests {
             assert!(lookup(Lang::Es, key).is_some(), "missing ES for {key}");
         }
         assert_eq!(tr(Lang::Es, "quick_palette.missing"), "quick_palette.missing");
+    }
+
+    #[test]
+    fn palette_hotkey_recorder_strings_are_localized_and_fallback_works() {
+        assert_eq!(tr(Lang::En, PALETTE_HOTKEY_LABEL), "Quick palette hotkey");
+        assert_eq!(tr(Lang::Es, PALETTE_HOTKEY_LABEL), "Atajo de paleta rápida");
+        assert_eq!(
+            tr(Lang::En, PALETTE_HOTKEY_HINT),
+            "Opens the Quick Palette panel. Click the field and press a new chord. Esc cancels."
+        );
+        assert_eq!(
+            tr(Lang::Es, PALETTE_HOTKEY_HINT),
+            "Abre el panel de paleta rápida. Haz clic en el campo y pulsa una nueva combinación. Esc cancela."
+        );
+        assert_eq!(tr(Lang::En, PALETTE_HOTKEY_DISABLE), "Disable");
+        assert_eq!(tr(Lang::Es, PALETTE_HOTKEY_DISABLE), "Desactivar");
+        assert_eq!(tr(Lang::En, PALETTE_HOTKEY_DISABLED), "Disabled");
+        assert_eq!(tr(Lang::Es, PALETTE_HOTKEY_DISABLED), "Desactivado");
+        assert_eq!(
+            tr(Lang::En, HOTKEY_ERROR_PICK_CONFLICT),
+            "That hotkey is already used by the pick hotkey."
+        );
+        assert_eq!(
+            tr(Lang::Es, HOTKEY_ERROR_PICK_CONFLICT),
+            "Ese atajo ya lo usa el atajo de captura."
+        );
+        for key in [
+            PALETTE_HOTKEY_LABEL,
+            PALETTE_HOTKEY_HINT,
+            PALETTE_HOTKEY_DISABLE,
+            PALETTE_HOTKEY_DISABLED,
+            HOTKEY_ERROR_PICK_CONFLICT,
+        ] {
+            assert!(lookup(Lang::En, key).is_some(), "missing EN for {key}");
+            assert!(lookup(Lang::Es, key).is_some(), "missing ES for {key}");
+        }
+        assert_eq!(tr(Lang::Es, "palette_hotkey.missing"), "palette_hotkey.missing");
+    }
+
+    #[test]
+    fn english_and_spanish_tables_have_parity_except_documented_fallback() {
+        for (key, _) in EN_TABLE {
+            if *key == ABOUT_VERSION_FORMAT {
+                assert!(lookup(Lang::Es, key).is_none());
+            } else {
+                assert!(lookup(Lang::Es, key).is_some(), "missing ES for {key}");
+            }
+        }
+        for (key, _) in ES_TABLE {
+            assert!(lookup(Lang::En, key).is_some(), "missing EN for {key}");
+        }
+        for obsolete in [
+            "palettes.set_active",
+            "palettes.active",
+            "palettes.info_format",
+            "palettes.info_active_format",
+            "palettes.colors_title_format",
+            "palettes.colors_title_active_format",
+            "palettes.active_hint",
+            "palettes.status.active",
+        ] {
+            assert!(lookup(Lang::En, obsolete).is_none(), "obsolete EN key {obsolete}");
+            assert!(lookup(Lang::Es, obsolete).is_none(), "obsolete ES key {obsolete}");
+        }
     }
 
     #[test]

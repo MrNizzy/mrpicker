@@ -2,14 +2,14 @@
 //! rustyfiles' look palette and keeps every setting keyboard-accessible.
 
 use crate::color::Rgb;
-use crate::format::{ColorFormat, format_samples};
+use crate::format::{ColorFormat, format_palette_color, format_samples};
 use crate::history::HISTORY_LIMIT;
 use crate::i18n::{self, Lang, LanguageChoice};
 use crate::look::SettingsPalette;
 use crate::palettes::{MAX_NAME_LEN, MAX_PALETTES, PaletteError, PaletteStore};
 
 pub const CLIENT_W: i32 = 560;
-pub const CLIENT_H: i32 = 700;
+pub const CLIENT_H: i32 = 790;
 
 pub const FOCUS_RECORDER: usize = 0;
 pub const FOCUS_FORMAT_HEX: usize = 1;
@@ -24,10 +24,14 @@ pub const CONTROL_COUNT: usize = 9;
 pub const FOCUS_TAB_GENERAL: usize = 9;
 pub const FOCUS_TAB_PALETTES: usize = 10;
 pub const FOCUS_HISTORY_GRID: usize = 11;
-pub const GENERAL_FOCUS_ORDER: [usize; 12] = [
+pub const FOCUS_PALETTE_RECORDER: usize = 12;
+pub const FOCUS_PALETTE_DISABLE: usize = 13;
+pub const GENERAL_FOCUS_ORDER: [usize; 14] = [
     FOCUS_TAB_GENERAL,
     FOCUS_TAB_PALETTES,
     FOCUS_RECORDER,
+    FOCUS_PALETTE_RECORDER,
+    FOCUS_PALETTE_DISABLE,
     FOCUS_FORMAT_HEX,
     FOCUS_FORMAT_RGB,
     FOCUS_FORMAT_HSL,
@@ -45,8 +49,8 @@ pub const HISTORY_ROWS: usize = 4;
 pub const PALETTE_COLUMNS: usize = 4;
 pub const PALETTE_ROWS: usize = 5;
 pub const COLOR_COLUMNS: usize = 8;
-pub const COLOR_ROWS: usize = 2;
-pub const VISIBLE_COLOR_SLOTS: usize = COLOR_COLUMNS * COLOR_ROWS;
+pub const COLOR_ROWS: usize = 4;
+pub const COLOR_PAGE_SIZE: usize = COLOR_COLUMNS * COLOR_ROWS;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UiRect {
@@ -112,7 +116,7 @@ pub fn header_line_rect() -> UiRect {
 }
 
 pub fn hotkey_card_rect() -> UiRect {
-    UiRect::new(28, 84, 504, 98)
+    UiRect::new(28, 84, 504, 183)
 }
 
 pub fn hotkey_title_rect() -> UiRect {
@@ -127,16 +131,32 @@ pub fn hotkey_message_rect() -> UiRect {
     UiRect::new(44, 156, 472, 17)
 }
 
+pub fn palette_hotkey_label_rect() -> UiRect {
+    UiRect::new(44, 178, 472, 16)
+}
+
+pub fn palette_recorder_rect() -> UiRect {
+    UiRect::new(44, 200, 360, 34)
+}
+
+pub fn palette_disable_rect() -> UiRect {
+    UiRect::new(412, 200, 104, 34)
+}
+
+pub fn palette_hotkey_message_rect() -> UiRect {
+    UiRect::new(44, 240, 472, 17)
+}
+
 pub fn format_card_rect() -> UiRect {
-    UiRect::new(28, 192, 504, 148)
+    UiRect::new(28, 277, 504, 148)
 }
 
 pub fn format_title_rect() -> UiRect {
-    UiRect::new(44, 202, 472, 16)
+    UiRect::new(44, 287, 472, 16)
 }
 
 pub fn format_row_rect(index: usize) -> UiRect {
-    UiRect::new(44, 226 + index as i32 * 36, 324, 30)
+    UiRect::new(44, 311 + index as i32 * 36, 324, 30)
 }
 
 pub fn format_indicator_rect(index: usize) -> UiRect {
@@ -155,65 +175,65 @@ pub fn format_sample_rect(index: usize) -> UiRect {
 }
 
 pub fn format_preview_rect() -> UiRect {
-    UiRect::new(384, 226, 132, 102)
+    UiRect::new(384, 311, 132, 102)
 }
 
 pub fn behaviour_card_rect() -> UiRect {
-    UiRect::new(28, 350, 246, 80)
+    UiRect::new(28, 435, 246, 80)
 }
 
 pub fn behaviour_title_rect() -> UiRect {
-    UiRect::new(44, 360, 214, 16)
+    UiRect::new(44, 445, 214, 16)
 }
 
 pub fn toggle_rect() -> UiRect {
-    UiRect::new(44, 387, 38, 24)
+    UiRect::new(44, 472, 38, 24)
 }
 
 pub fn autostart_label_rect() -> UiRect {
-    UiRect::new(90, 387, 168, 24)
+    UiRect::new(90, 472, 168, 24)
 }
 
 pub fn autostart_hit_rect() -> UiRect {
-    UiRect::new(44, 382, 214, 34)
+    UiRect::new(44, 467, 214, 34)
 }
 
 pub fn language_card_rect() -> UiRect {
-    UiRect::new(286, 350, 246, 80)
+    UiRect::new(286, 435, 246, 80)
 }
 
 pub fn language_title_rect() -> UiRect {
-    UiRect::new(302, 360, 214, 16)
+    UiRect::new(302, 445, 214, 16)
 }
 
 pub fn language_segment_rect(index: usize) -> UiRect {
-    UiRect::new(303 + index as i32 * 72, 384, 68, 30)
+    UiRect::new(303 + index as i32 * 72, 469, 68, 30)
 }
 
 pub fn history_card_rect() -> UiRect {
-    UiRect::new(28, 440, 504, 164)
+    UiRect::new(28, 525, 504, 164)
 }
 
 pub fn history_title_rect() -> UiRect {
-    UiRect::new(44, 450, 240, 18)
+    UiRect::new(44, 535, 240, 18)
 }
 
 pub fn clear_history_rect() -> UiRect {
-    UiRect::new(364, 446, 152, 26)
+    UiRect::new(364, 531, 152, 26)
 }
 
 pub fn history_helper_rect() -> UiRect {
-    UiRect::new(44, 464, 316, 16)
+    UiRect::new(44, 549, 316, 16)
 }
 
 pub fn history_grid_rect() -> UiRect {
-    UiRect::new(44, 488, 472, 110)
+    UiRect::new(44, 573, 472, 110)
 }
 
 pub fn history_tile_rect(index: usize) -> UiRect {
     let column = (index % HISTORY_COLUMNS) as i32;
     let row = (index / HISTORY_COLUMNS) as i32;
-    UiRect::new(44 + column * 96, 488 + row * 28, 88, 26)
+    UiRect::new(44 + column * 96, 573 + row * 28, 88, 26)
 }
 
 pub fn history_tile_swatch_rect(index: usize) -> UiRect {
@@ -227,19 +247,19 @@ pub fn history_tile_label_rect(index: usize) -> UiRect {
 }
 
 pub fn footer_line_rect() -> UiRect {
-    UiRect::new(28, 612, 504, 1)
+    UiRect::new(28, 702, 504, 1)
 }
 
 pub fn about_line_rect() -> UiRect {
-    UiRect::new(28, 620, 504, 18)
+    UiRect::new(28, 710, 504, 18)
 }
 
 pub fn about_desc_rect() -> UiRect {
-    UiRect::new(28, 638, 504, 16)
+    UiRect::new(28, 728, 504, 16)
 }
 
 pub fn status_line_rect() -> UiRect {
-    UiRect::new(28, 660, 504, 18)
+    UiRect::new(28, 750, 504, 18)
 }
 
 pub fn palettes_card_rect() -> UiRect {
@@ -262,10 +282,6 @@ pub fn palette_delete_rect() -> UiRect {
     UiRect::new(220, 110, 150, 28)
 }
 
-pub fn palette_set_active_rect() -> UiRect {
-    UiRect::new(390, 110, 126, 28)
-}
-
 pub fn palette_name_field_rect() -> UiRect {
     UiRect::new(44, 142, 336, 30)
 }
@@ -282,7 +298,7 @@ pub fn palette_info_rect() -> UiRect {
     UiRect::new(44, 142, 472, 30)
 }
 
-pub fn palettes_active_hint_rect() -> UiRect {
+pub fn palettes_target_hint_rect() -> UiRect {
     UiRect::new(44, 174, 472, 16)
 }
 
@@ -315,13 +331,13 @@ pub fn palette_chip_dot_rect(index: usize) -> UiRect {
     UiRect::new(chip.left + 110, chip.top + 11, 4, 4)
 }
 
-pub fn palette_chip_active_rect(index: usize) -> UiRect {
+pub fn palette_chip_target_rect(index: usize) -> UiRect {
     let chip = palette_chip_rect(index);
-    UiRect::new(chip.left + 71, chip.top + 6, 38, 14)
+    UiRect::new(chip.left + 70, chip.top + 6, 39, 14)
 }
 
 pub fn color_card_rect() -> UiRect {
-    UiRect::new(28, 352, 504, 250)
+    UiRect::new(28, 352, 504, 336)
 }
 
 pub fn color_title_rect() -> UiRect {
@@ -329,51 +345,68 @@ pub fn color_title_rect() -> UiRect {
 }
 
 pub fn color_grid_rect() -> UiRect {
-    UiRect::new(44, 392, 472, 112)
+    UiRect::new(44, 388, 472, 164)
 }
 
 pub fn color_empty_rect() -> UiRect {
     color_grid_rect()
 }
 
-pub fn color_tile_rect(index: usize) -> UiRect {
-    let column = (index % COLOR_COLUMNS) as i32;
-    let row = (index / COLOR_COLUMNS) as i32;
-    UiRect::new(44 + column * 59, 392 + row * 60, 55, 52)
+/// Rect of the tile at page-local `slot` (0..=31) in the 8x4 colour grid.
+pub fn color_tile_rect(slot: usize) -> UiRect {
+    let column = (slot % COLOR_COLUMNS) as i32;
+    let row = (slot / COLOR_COLUMNS) as i32;
+    UiRect::new(44 + column * 59, 388 + row * 42, 55, 38)
 }
 
-pub fn color_tile_swatch_rect(index: usize) -> UiRect {
-    let tile = color_tile_rect(index);
-    UiRect::new(tile.left + 5, tile.top + 5, 45, 24)
+pub fn color_tile_swatch_rect(slot: usize) -> UiRect {
+    let tile = color_tile_rect(slot);
+    UiRect::new(tile.left + 5, tile.top + 4, 45, 17)
 }
 
-pub fn color_tile_label_rect(index: usize) -> UiRect {
-    let tile = color_tile_rect(index);
-    UiRect::new(tile.left + 2, tile.top + 31, 51, 18)
+pub fn color_tile_label_rect(slot: usize) -> UiRect {
+    let tile = color_tile_rect(slot);
+    UiRect::new(tile.left + 2, tile.top + 21, 51, 14)
+}
+
+pub fn color_page_prev_rect() -> UiRect {
+    UiRect::new(44, 558, 30, 26)
+}
+
+pub fn color_page_label_rect() -> UiRect {
+    UiRect::new(80, 558, 100, 26)
+}
+
+pub fn color_page_next_rect() -> UiRect {
+    UiRect::new(186, 558, 30, 26)
 }
 
 pub fn hex_field_rect() -> UiRect {
-    UiRect::new(44, 524, 140, 32)
+    UiRect::new(44, 592, 140, 32)
 }
 
 pub fn color_primary_rect() -> UiRect {
-    UiRect::new(190, 524, 106, 32)
+    UiRect::new(190, 592, 106, 32)
 }
 
 pub fn color_remove_rect() -> UiRect {
-    UiRect::new(302, 524, 64, 32)
+    UiRect::new(302, 592, 64, 32)
 }
 
 pub fn color_move_left_rect() -> UiRect {
-    UiRect::new(372, 524, 68, 32)
+    UiRect::new(372, 592, 68, 32)
 }
 
 pub fn color_move_right_rect() -> UiRect {
-    UiRect::new(446, 524, 68, 32)
+    UiRect::new(446, 592, 68, 32)
 }
 
 pub fn palette_hint_rect() -> UiRect {
-    UiRect::new(44, 560, 472, 34)
+    UiRect::new(44, 630, 472, 22)
+}
+
+pub fn palette_copy_hint_rect() -> UiRect {
+    UiRect::new(44, 654, 472, 18)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -390,9 +423,10 @@ pub enum PaletteFocus {
     New,
     Rename,
     Delete,
-    SetActive,
     PaletteList,
     ColorGrid,
+    PagePrev,
+    PageNext,
     Hex,
     Primary,
     Remove,
@@ -400,15 +434,16 @@ pub enum PaletteFocus {
     MoveRight,
 }
 
-const PALETTE_FOCUS_ORDER: [PaletteFocus; 13] = [
+const PALETTE_FOCUS_ORDER: [PaletteFocus; 14] = [
     PaletteFocus::TabGeneral,
     PaletteFocus::TabPalettes,
     PaletteFocus::New,
     PaletteFocus::Rename,
     PaletteFocus::Delete,
-    PaletteFocus::SetActive,
     PaletteFocus::PaletteList,
     PaletteFocus::ColorGrid,
+    PaletteFocus::PagePrev,
+    PaletteFocus::PageNext,
     PaletteFocus::Hex,
     PaletteFocus::Primary,
     PaletteFocus::Remove,
@@ -483,9 +518,18 @@ pub struct NameEdit {
 pub struct PalettesUi {
     pub selected_palette: Option<String>,
     pub selected_color: Option<usize>,
+    pub page: usize,
     pub focus: PaletteFocus,
     pub name_edit: Option<NameEdit>,
     pub hex_text: TextBuffer,
+}
+
+pub fn color_page_count(color_len: usize) -> usize {
+    color_len.div_ceil(COLOR_PAGE_SIZE).max(1)
+}
+
+pub fn color_page_for_index(index: usize) -> usize {
+    index / COLOR_PAGE_SIZE
 }
 
 impl PalettesUi {
@@ -502,6 +546,7 @@ impl PalettesUi {
         Self {
             selected_palette,
             selected_color: None,
+            page: 0,
             focus,
             name_edit: None,
             hex_text: TextBuffer::default(),
@@ -509,30 +554,47 @@ impl PalettesUi {
     }
 
     pub fn sync(&mut self, store: &PaletteStore) {
-        let selected_valid = self
+        let target = store
+            .active_palette()
+            .map(|palette| palette.id.clone())
+            .or_else(|| store.palettes.first().map(|palette| palette.id.clone()));
+        if self.selected_palette != target {
+            self.selected_palette = target;
+            self.selected_color = None;
+            self.hex_text.clear();
+            self.name_edit = None;
+            self.page = 0;
+        }
+        let palette_valid = self
             .selected_palette
             .as_deref()
             .and_then(|id| store.palette_by_id(id))
             .is_some();
-        if !selected_valid {
-            self.selected_palette = store
-                .active_palette()
-                .map(|palette| palette.id.clone())
-                .or_else(|| store.palettes.first().map(|palette| palette.id.clone()));
+        if !palette_valid {
             self.selected_color = None;
             self.hex_text.clear();
             self.name_edit = None;
+            self.page = 0;
         }
         let color_len = self
             .selected_palette(store)
             .map(|palette| palette.colors.len())
             .unwrap_or(0);
+        let page_count = color_page_count(color_len);
+        if self.page >= page_count {
+            self.page = page_count - 1;
+        }
         match self.selected_color {
             Some(index) if index >= color_len => {
                 self.selected_color = None;
                 self.hex_text.clear();
             }
-            Some(_) => {}
+            Some(index) => {
+                let page = color_page_for_index(index);
+                if self.page != page {
+                    self.page = page;
+                }
+            }
             None => {}
         }
         if !palette_focus_enabled(self.focus, store, self) {
@@ -549,13 +611,6 @@ impl PalettesUi {
             .as_deref()
             .and_then(|id| store.palette_by_id(id))
     }
-
-    pub fn selected_is_active(&self, store: &PaletteStore) -> bool {
-        match (self.selected_palette.as_deref(), store.active.as_deref()) {
-            (Some(selected), Some(active)) => selected == active,
-            _ => false,
-        }
-    }
 }
 
 pub fn tab_hit_test(x: i32, y: i32) -> Option<SettingsTab> {
@@ -568,39 +623,103 @@ pub fn tab_hit_test(x: i32, y: i32) -> Option<SettingsTab> {
     }
 }
 
-pub fn select_palette_at(ui: &mut PalettesUi, store: &PaletteStore, index: usize) -> bool {
-    let Some(palette) = store.palettes.get(index) else {
+pub fn select_palette_at(ui: &mut PalettesUi, store: &mut PaletteStore, index: usize) -> bool {
+    let Some(palette) = store.palettes.get(index).cloned() else {
         return false;
     };
-    if ui.selected_palette.as_deref() != Some(palette.id.as_str()) {
+    let changed_selection = ui.selected_palette.as_deref() != Some(palette.id.as_str());
+    if changed_selection {
         ui.selected_palette = Some(palette.id.clone());
         ui.selected_color = None;
         ui.hex_text.clear();
+        ui.page = 0;
     }
     ui.name_edit = None;
-    true
+    let changed_active = store.active.as_deref() != Some(palette.id.as_str());
+    if changed_active {
+        let _ = store.set_active(&palette.id);
+    }
+    changed_selection || changed_active
 }
 
 pub fn select_color_at(ui: &mut PalettesUi, store: &PaletteStore, index: usize) -> bool {
-    let Some(palette) = ui.selected_palette(store) else {
-        return false;
-    };
-    let Some(hex) = palette.colors.get(index) else {
+    let Some(hex) = ui
+        .selected_palette(store)
+        .and_then(|palette| palette.colors.get(index))
+        .cloned()
+    else {
         return false;
     };
     ui.selected_color = Some(index);
-    ui.hex_text.set(hex);
+    ui.hex_text.set(&hex);
+    ui.page = color_page_for_index(index);
     true
 }
 
-pub fn toggle_color_at(ui: &mut PalettesUi, store: &PaletteStore, index: usize) -> bool {
-    if ui.selected_color == Some(index) {
+pub fn palette_set_page(
+    ui: &mut PalettesUi,
+    store: &PaletteStore,
+    page: usize,
+) -> bool {
+    let color_len = ui
+        .selected_palette(store)
+        .map(|palette| palette.colors.len())
+        .unwrap_or(0);
+    let page_count = color_page_count(color_len);
+    let new_page = page.min(page_count - 1);
+    if new_page == ui.page {
+        return false;
+    }
+    ui.page = new_page;
+    if let Some(index) = ui.selected_color
+        && color_page_for_index(index) != new_page
+    {
         ui.selected_color = None;
         ui.hex_text.clear();
-        true
-    } else {
-        select_color_at(ui, store, index)
     }
+    true
+}
+
+pub fn palette_page_prev(ui: &mut PalettesUi, store: &PaletteStore) -> bool {
+    if ui.page == 0 {
+        return false;
+    }
+    palette_set_page(ui, store, ui.page - 1)
+}
+
+pub fn palette_page_next(ui: &mut PalettesUi, store: &PaletteStore) -> bool {
+    let color_len = ui
+        .selected_palette(store)
+        .map(|palette| palette.colors.len())
+        .unwrap_or(0);
+    let page_count = color_page_count(color_len);
+    if ui.page + 1 >= page_count {
+        return false;
+    }
+    palette_set_page(ui, store, ui.page + 1)
+}
+
+pub fn palette_copy_value(hex: &str, format: ColorFormat) -> Option<String> {
+    format_palette_color(hex, format).map(|(_, text)| text)
+}
+
+pub fn selected_color_copy_text(
+    ui: &PalettesUi,
+    store: &PaletteStore,
+    format: ColorFormat,
+) -> Option<String> {
+    let palette = ui.selected_palette(store)?;
+    let index = ui.selected_color?;
+    let hex = palette.colors.get(index)?;
+    palette_copy_value(hex, format)
+}
+
+pub fn palette_copied_status(lang: Lang, value: &str) -> String {
+    i18n::tr_fmt(lang, i18n::HISTORY_COPIED_FORMAT, value)
+}
+
+pub fn palette_copy_failed_status(lang: Lang) -> &'static str {
+    i18n::tr(lang, i18n::HISTORY_COPY_FAILED)
 }
 
 pub fn start_new_palette_edit(ui: &mut PalettesUi, suggested_name: &str) {
@@ -662,8 +781,10 @@ pub fn ui_create_palette(
     name: &str,
 ) -> Result<String, PaletteError> {
     let id = store.create(name)?;
+    store.set_active(&id)?;
     ui.selected_palette = Some(id.clone());
     ui.selected_color = None;
+    ui.page = 0;
     ui.hex_text.clear();
     ui.name_edit = None;
     ui.focus = PaletteFocus::PaletteList;
@@ -689,6 +810,7 @@ pub fn ui_delete_selected_palette(
     store.delete(&id)?;
     ui.name_edit = None;
     ui.selected_color = None;
+    ui.page = 0;
     ui.hex_text.clear();
     ui.selected_palette = store
         .active
@@ -719,14 +841,6 @@ pub fn persist_palette_candidate(
     Ok(candidate)
 }
 
-pub fn ui_set_selected_active(
-    store: &mut PaletteStore,
-    ui: &PalettesUi,
-) -> Result<(), PaletteError> {
-    let id = selected_palette_id(ui, store)?;
-    store.set_active(&id)
-}
-
 pub fn ui_add_color(
     store: &mut PaletteStore,
     ui: &mut PalettesUi,
@@ -741,6 +855,7 @@ pub fn ui_add_color(
     let hex = palette.colors[index].clone();
     ui.selected_color = Some(index);
     ui.hex_text.set(&hex);
+    ui.page = color_page_for_index(index);
     Ok(index)
 }
 
@@ -796,10 +911,12 @@ pub fn ui_remove_color(
         .unwrap_or(0);
     if colors_len == 0 {
         ui.selected_color = None;
+        ui.page = 0;
         ui.hex_text.clear();
     } else {
         let next = index.min(colors_len - 1);
         ui.selected_color = Some(next);
+        ui.page = color_page_for_index(next);
         let hex = store
             .palette_by_id(&id)
             .and_then(|palette| palette.colors.get(next))
@@ -830,6 +947,7 @@ pub fn ui_move_color(
     let to = target as usize;
     store.move_color(&id, from, to)?;
     ui.selected_color = Some(to);
+    ui.page = color_page_for_index(to);
     let hex = store
         .palette_by_id(&id)
         .and_then(|palette| palette.colors.get(to))
@@ -846,13 +964,15 @@ pub fn palette_focus_enabled(
 ) -> bool {
     let palette = ui.selected_palette(store);
     let color_len = palette.map(|palette| palette.colors.len()).unwrap_or(0);
+    let page_count = color_page_count(color_len);
     match focus {
         PaletteFocus::TabGeneral | PaletteFocus::TabPalettes => true,
         PaletteFocus::New => store.palettes.len() < MAX_PALETTES,
         PaletteFocus::Rename | PaletteFocus::Delete => palette.is_some(),
-        PaletteFocus::SetActive => palette.is_some() && !ui.selected_is_active(store),
         PaletteFocus::PaletteList => !store.palettes.is_empty(),
         PaletteFocus::ColorGrid => color_len > 0,
+        PaletteFocus::PagePrev => palette.is_some() && ui.page > 0 && page_count > 1,
+        PaletteFocus::PageNext => palette.is_some() && ui.page + 1 < page_count,
         PaletteFocus::Hex | PaletteFocus::Primary => palette.is_some(),
         PaletteFocus::Remove => {
             matches!(ui.selected_color, Some(index) if index < color_len)
@@ -898,7 +1018,7 @@ pub enum PaletteNav {
 
 pub fn palette_arrow(
     ui: &mut PalettesUi,
-    store: &PaletteStore,
+    store: &mut PaletteStore,
     arrow: Arrow,
 ) -> PaletteNav {
     match ui.focus {
@@ -948,15 +1068,24 @@ pub fn palette_arrow(
                     Arrow::Left | Arrow::Up => color_len - 1,
                     Arrow::Right | Arrow::Down => 0,
                 },
-                Some(current) => {
-                    let delta: isize = match arrow {
-                        Arrow::Left => -1,
-                        Arrow::Right => 1,
-                        Arrow::Up => -(COLOR_COLUMNS as isize),
-                        Arrow::Down => COLOR_COLUMNS as isize,
-                    };
-                    (current as isize + delta).clamp(0, color_len as isize - 1) as usize
-                }
+                Some(current) => match arrow {
+                    Arrow::Left => {
+                        if current == 0 {
+                            color_len - 1
+                        } else {
+                            current - 1
+                        }
+                    }
+                    Arrow::Right => {
+                        if current + 1 >= color_len {
+                            0
+                        } else {
+                            current + 1
+                        }
+                    }
+                    Arrow::Up => current.saturating_sub(COLOR_COLUMNS),
+                    Arrow::Down => (current + COLOR_COLUMNS).min(color_len - 1),
+                },
             };
             if select_color_at(ui, store, target) {
                 PaletteNav::SelectionChanged
@@ -997,12 +1126,6 @@ pub fn palettes_hit_test(
     if palette.is_some() && palette_delete_rect().contains(x, y) {
         return HitTarget::PaletteDelete;
     }
-    if palette.is_some()
-        && !ui.selected_is_active(store)
-        && palette_set_active_rect().contains(x, y)
-    {
-        return HitTarget::PaletteSetActive;
-    }
     if ui.name_edit.is_some() {
         if palette_name_field_rect().contains(x, y) {
             return HitTarget::PaletteNameField;
@@ -1020,9 +1143,20 @@ pub fn palettes_hit_test(
         }
     }
     if palette.is_some() {
-        for index in 0..colors_len.min(VISIBLE_COLOR_SLOTS) {
-            if color_tile_rect(index).contains(x, y) {
-                return HitTarget::ColorTile(index);
+        let page_count = color_page_count(colors_len);
+        if ui.page > 0 && color_page_prev_rect().contains(x, y) {
+            return HitTarget::ColorPagePrev;
+        }
+        if ui.page + 1 < page_count && color_page_next_rect().contains(x, y) {
+            return HitTarget::ColorPageNext;
+        }
+        let start = ui.page * COLOR_PAGE_SIZE;
+        if start < colors_len {
+            let visible = (colors_len - start).min(COLOR_PAGE_SIZE);
+            for slot in 0..visible {
+                if color_tile_rect(slot).contains(x, y) {
+                    return HitTarget::ColorTile(start + slot);
+                }
             }
         }
         if hex_field_rect().contains(x, y) {
@@ -1074,10 +1208,11 @@ pub enum HitTarget {
     Tab(SettingsTab),
     PaletteChip(usize),
     ColorTile(usize),
+    ColorPagePrev,
+    ColorPageNext,
     PaletteNew,
     PaletteRename,
     PaletteDelete,
-    PaletteSetActive,
     PaletteNameField,
     PaletteNameSave,
     PaletteNameCancel,
@@ -1091,6 +1226,8 @@ pub enum HitTarget {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ControlAction {
     StartRecording,
+    StartPaletteRecording,
+    DisablePaletteHotkey,
     SetFormat(ColorFormat),
     ToggleAutostart,
     SetLanguage(LanguageChoice),
@@ -1157,6 +1294,12 @@ pub fn hit_test(x: i32, y: i32, history_len: usize) -> HitTarget {
     if recorder_rect().contains(x, y) {
         return HitTarget::Control(FOCUS_RECORDER);
     }
+    if palette_recorder_rect().contains(x, y) {
+        return HitTarget::Control(FOCUS_PALETTE_RECORDER);
+    }
+    if palette_disable_rect().contains(x, y) {
+        return HitTarget::Control(FOCUS_PALETTE_DISABLE);
+    }
     for index in 0..3 {
         if format_row_rect(index).contains(x, y) {
             return HitTarget::Control(FOCUS_FORMAT_HEX + index);
@@ -1186,6 +1329,12 @@ pub fn hit_test(x: i32, y: i32, history_len: usize) -> HitTarget {
 pub fn control_action(target: HitTarget) -> ControlAction {
     match target {
         HitTarget::Control(FOCUS_RECORDER) => ControlAction::StartRecording,
+        HitTarget::Control(FOCUS_PALETTE_RECORDER) => {
+            ControlAction::StartPaletteRecording
+        }
+        HitTarget::Control(FOCUS_PALETTE_DISABLE) => {
+            ControlAction::DisablePaletteHotkey
+        }
         HitTarget::Control(FOCUS_FORMAT_HEX) => ControlAction::SetFormat(ColorFormat::Hex),
         HitTarget::Control(FOCUS_FORMAT_RGB) => ControlAction::SetFormat(ColorFormat::Rgb),
         HitTarget::Control(FOCUS_FORMAT_HSL) => ControlAction::SetFormat(ColorFormat::Hsl),
@@ -1255,6 +1404,8 @@ pub fn general_focus_enabled(focus: usize, history_len: usize) -> bool {
     match focus {
         FOCUS_TAB_GENERAL | FOCUS_TAB_PALETTES => true,
         FOCUS_RECORDER
+        | FOCUS_PALETTE_RECORDER
+        | FOCUS_PALETTE_DISABLE
         | FOCUS_FORMAT_HEX
         | FOCUS_FORMAT_RGB
         | FOCUS_FORMAT_HSL
@@ -1311,7 +1462,13 @@ pub fn history_arrow(current: Option<usize>, arrow: Arrow, len: usize) -> Option
         Some(index) => Some(match arrow {
             Arrow::Left => index.saturating_sub(1),
             Arrow::Right => (index + 1).min(len - 1),
-            Arrow::Up => index.saturating_sub(HISTORY_COLUMNS),
+            Arrow::Up => {
+                if index >= HISTORY_COLUMNS {
+                    index - HISTORY_COLUMNS
+                } else {
+                    index
+                }
+            }
             Arrow::Down => (index + HISTORY_COLUMNS).min(len - 1),
         }),
     }
@@ -1391,6 +1548,92 @@ pub fn control_border(
 }
 
 pub const CONFIRM_DISARM_MS: u64 = 4000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DisarmTimerAction {
+    Stop,
+    Reschedule,
+    DisarmAndStop,
+}
+
+/// WM_TIMER step for the destructive-confirm timer: once disarmed the timer
+/// must be stopped instead of being re-armed in a no-op loop.
+pub fn disarm_timer_step(confirm: &mut DestructiveConfirm, now_ms: u64) -> DisarmTimerAction {
+    if confirm.armed() == DestructiveKind::None {
+        return DisarmTimerAction::Stop;
+    }
+    if confirm.tick(now_ms) {
+        DisarmTimerAction::DisarmAndStop
+    } else {
+        DisarmTimerAction::Reschedule
+    }
+}
+
+/// WM_KEYDOWN bit 30 is set when the key was already down (auto-repeat).
+pub fn key_press_is_repeat(lparam: isize) -> bool {
+    (lparam & (1 << 30)) != 0
+}
+
+/// Keyboard auto-repeat must not arm and confirm destructive actions.
+pub fn activation_blocked_by_repeat(is_destructive_target: bool, repeat: bool) -> bool {
+    is_destructive_target && repeat
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PaletteChordError {
+    Chord(crate::hotkey::ChordError),
+    PickConflict,
+}
+
+pub fn validate_palette_chord(
+    modifiers: u32,
+    vk: u32,
+    pick_hotkey_spec: &str,
+) -> Result<crate::hotkey::Hotkey, PaletteChordError> {
+    let candidate = crate::hotkey::build_chord(modifiers, vk)
+        .map_err(PaletteChordError::Chord)?;
+    let pick = crate::hotkey::parse_hotkey_or_default(pick_hotkey_spec);
+    if candidate == pick {
+        return Err(PaletteChordError::PickConflict);
+    }
+    Ok(candidate)
+}
+
+pub fn chord_error_text(lang: Lang, error: crate::hotkey::ChordError) -> &'static str {
+    use crate::hotkey::ChordError;
+    match error {
+        ChordError::ModifierOnly => i18n::tr(lang, i18n::HOTKEY_ERROR_MODIFIER_ONLY),
+        ChordError::MissingModifier => i18n::tr(lang, i18n::HOTKEY_ERROR_MISSING_MODIFIER),
+        ChordError::UnsupportedKey => i18n::tr(lang, i18n::HOTKEY_ERROR_UNSUPPORTED_KEY),
+        ChordError::ReservedKey => i18n::tr(lang, i18n::HOTKEY_ERROR_RESERVED_KEY),
+    }
+}
+
+pub fn palette_chord_error_text(lang: Lang, error: PaletteChordError) -> &'static str {
+    match error {
+        PaletteChordError::Chord(error) => chord_error_text(lang, error),
+        PaletteChordError::PickConflict => i18n::tr(lang, i18n::HOTKEY_ERROR_PICK_CONFLICT),
+    }
+}
+
+pub fn palette_hotkey_config(
+    config: &crate::config::Config,
+    candidate: Option<crate::hotkey::Hotkey>,
+) -> crate::config::Config {
+    let mut updated = config.clone();
+    updated.palette_hotkey = candidate.map(|hotkey| hotkey.format()).unwrap_or_default();
+    updated
+}
+
+pub fn palette_hotkey_label(recording: bool, lang: Lang, chord_spec: &str) -> String {
+    if recording {
+        return i18n::tr(lang, i18n::HOTKEY_RECORDING).to_string();
+    }
+    match crate::hotkey::parse_palette_hotkey(chord_spec) {
+        Some(hotkey) => hotkey.format(),
+        None => i18n::tr(lang, i18n::PALETTE_HOTKEY_DISABLED).to_string(),
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DestructiveKind {
@@ -1484,12 +1727,17 @@ pub fn history_empty_text(lang: Lang, hotkey: &str) -> String {
     i18n::tr_fmt(lang, i18n::HISTORY_EMPTY_ACTION_FORMAT, hotkey)
 }
 
-pub fn palette_colors_title(lang: Lang, name: &str, active: bool) -> String {
-    if active {
-        i18n::tr_fmt(lang, i18n::PALETTES_COLORS_TITLE_ACTIVE_FORMAT, name)
-    } else {
-        i18n::tr_fmt(lang, i18n::PALETTES_COLORS_TITLE_FORMAT, name)
-    }
+pub fn palette_colors_title(lang: Lang, name: &str) -> String {
+    i18n::tr_fmt(lang, i18n::PALETTES_COLORS_TITLE_TARGET_FORMAT, name)
+}
+
+pub fn palette_page_label(lang: Lang, page: usize, page_count: usize) -> String {
+    i18n::tr_fmt2(
+        lang,
+        i18n::PALETTES_PAGE_FORMAT,
+        &page.to_string(),
+        &page_count.to_string(),
+    )
 }
 
 pub fn recorder_label(recording: bool, lang: Lang, chord: &str) -> String {
@@ -1530,8 +1778,8 @@ mod platform {
     use crate::history;
     use crate::host::HostState;
     use crate::hotkey::{
-        HOTKEY_ID, Hotkey, HotkeyErrorKind, HotkeyRegistration, build_chord, is_modifier_vk,
-        modifier_bits, parse_hotkey_or_default,
+        HOTKEY_ID, HOTKEY_ID_PALETTE, Hotkey, HotkeyErrorKind, HotkeyRegistration, build_chord,
+        is_modifier_vk, modifier_bits, parse_hotkey_or_default, parse_palette_hotkey,
     };
     use crate::look::{self, ResolvedLook, SettingsPalette, contrast_text};
     use crate::palettes::PaletteStore;
@@ -1540,11 +1788,9 @@ mod platform {
         ABOUT_DESCRIPTION, ABOUT_VERSION_FORMAT, AUTOSTART_ERROR, AUTOSTART_LABEL,
         BEHAVIOUR_SECTION, FORMAT_SECTION, HEADER_SUBTITLE_FORMAT, HISTORY_CLEARED,
         HISTORY_COPIED_FORMAT, HISTORY_COPY_FAILED, HISTORY_SAVE_FAILED, HISTORY_SECTION,
-        HOTKEY_CANCELLED, HOTKEY_ERROR_CONFLICT, HOTKEY_ERROR_FAILED,
-        HOTKEY_ERROR_MISSING_MODIFIER, HOTKEY_ERROR_MODIFIER_ONLY, HOTKEY_ERROR_RESTORE,
-        HOTKEY_ERROR_RESERVED_KEY, HOTKEY_ERROR_UNSUPPORTED_KEY, HOTKEY_HINT, HOTKEY_SECTION,
-        LANGUAGE_ENGLISH, LANGUAGE_SECTION, LANGUAGE_SPANISH, LANGUAGE_SYSTEM, STATUS_SAVED,
-        STATUS_SAVE_FAILED,
+        HOTKEY_CANCELLED, HOTKEY_ERROR_CONFLICT, HOTKEY_ERROR_FAILED, HOTKEY_ERROR_RESTORE,
+        HOTKEY_HINT, HOTKEY_SECTION, LANGUAGE_ENGLISH, LANGUAGE_SECTION, LANGUAGE_SPANISH,
+        LANGUAGE_SYSTEM, STATUS_SAVED, STATUS_SAVE_FAILED,
     };
     use std::ffi::c_void;
     use windows::Win32::Foundation::{
@@ -1553,7 +1799,7 @@ mod platform {
     use windows::Win32::Graphics::Gdi::{
         BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CreateCompatibleDC, CreateDIBSection,
         CreateFontW, DIB_RGB_COLORS, DRAW_TEXT_FORMAT, DT_CENTER, DT_END_ELLIPSIS, DT_LEFT,
-        DT_RIGHT, DT_SINGLELINE, DT_VCENTER, DT_WORDBREAK, DeleteDC, DeleteObject, DrawTextW,
+        DT_RIGHT, DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW,
         GetTextExtentPoint32W, HDC, HFONT, HGDIOBJ, InvalidateRect, SRCCOPY, SelectObject,
         SetBkMode, SetPixelV, SetTextColor, TRANSPARENT,
     };
@@ -1566,11 +1812,12 @@ mod platform {
         AdjustWindowRectEx, CREATESTRUCTW, CreateWindowExW, DI_NORMAL, DefWindowProcW,
         DestroyWindow, DrawIconEx, GetClientRect, GetWindowLongPtrW, GWLP_USERDATA, HICON,
         ICON_BIG, ICON_SMALL, IDC_ARROW, KillTimer, LoadCursorW, SW_HIDE, SW_SHOWNORMAL,
-        SendMessageW, SetForegroundWindow, SetTimer, SetWindowLongPtrW, ShowWindow, WM_CHAR,
-        WM_CLOSE, WM_COMMAND, WM_CREATE, WM_DESTROY, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP,
-        WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_NCCREATE, WM_NCDESTROY,
-        WM_PAINT, WM_SETFOCUS, WM_SETICON, WM_SYSCHAR, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER,
-        WNDCLASSEXW, WINDOW_EX_STYLE, WS_CAPTION, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU,
+        SendMessageW, SetForegroundWindow, SetTimer, SetWindowLongPtrW, ShowWindow, CS_DBLCLKS,
+        WM_CHAR, WM_CLOSE, WM_COMMAND, WM_CREATE, WM_DESTROY, WM_ERASEBKGND, WM_KEYDOWN,
+        WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
+        WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETFOCUS, WM_SETICON, WM_SYSCHAR,
+        WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER, WNDCLASSEXW, WINDOW_EX_STYLE, WS_CAPTION,
+        WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU,
     };
     use windows::core::PCWSTR;
 
@@ -1587,8 +1834,15 @@ mod platform {
     const VK_UP: u32 = 0x26;
     const VK_RIGHT: u32 = 0x27;
     const VK_DOWN: u32 = 0x28;
+    const VK_DELETE: u32 = 0x2E;
     const WM_MOUSELEAVE: u32 = 0x02A3;
     const DISARM_TIMER_ID: usize = 1;
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum RecorderKind {
+        Pick,
+        Palette,
+    }
 
     pub struct SettingsWindow {
         hwnd: HWND,
@@ -1636,9 +1890,11 @@ mod platform {
         small_icon: Option<AppIcon>,
         big_icon: Option<AppIcon>,
         window_hwnd: HWND,
-        recording: bool,
+        recording: Option<RecorderKind>,
         hotkey_message: String,
         hotkey_msg_error: bool,
+        palette_hotkey_message: String,
+        palette_hotkey_msg_error: bool,
         status_text: String,
         status_is_error: bool,
         tab: SettingsTab,
@@ -1671,6 +1927,7 @@ mod platform {
             let autostart_on = crate::autostart::is_on();
             let lang = host.lang;
             let hotkey_message = i18n::tr(lang, HOTKEY_HINT).to_string();
+            let palette_hotkey_message = i18n::tr(lang, i18n::PALETTE_HOTKEY_HINT).to_string();
             let palettes_ui = PalettesUi::new(&host.palettes);
             Self {
                 host_state,
@@ -1681,9 +1938,11 @@ mod platform {
                 small_icon,
                 big_icon,
                 window_hwnd: HWND::default(),
-                recording: false,
+                recording: None,
                 hotkey_message,
                 hotkey_msg_error: false,
+                palette_hotkey_message,
+                palette_hotkey_msg_error: false,
                 status_text: String::new(),
                 status_is_error: false,
                 tab: SettingsTab::General,
@@ -1833,6 +2092,16 @@ mod platform {
         ctx.repaint();
     }
 
+    fn set_palette_hotkey_message(
+        ctx: &mut SettingsContext,
+        text: impl Into<String>,
+        is_error: bool,
+    ) {
+        ctx.palette_hotkey_message = text.into();
+        ctx.palette_hotkey_msg_error = is_error;
+        ctx.repaint();
+    }
+
     fn current_hotkey_text(ctx: &SettingsContext) -> String {
         parse_hotkey_or_default(&ctx.host().config.hotkey).format()
     }
@@ -1855,8 +2124,11 @@ mod platform {
     fn refresh_from_state(ctx: &mut SettingsContext) {
         ctx.lang = ctx.host().lang;
         let lang = ctx.lang;
+        ctx.recording = None;
         ctx.hotkey_message = i18n::tr(lang, HOTKEY_HINT).to_string();
         ctx.hotkey_msg_error = false;
+        ctx.palette_hotkey_message = i18n::tr(lang, i18n::PALETTE_HOTKEY_HINT).to_string();
+        ctx.palette_hotkey_msg_error = false;
         sync_autostart_snapshot(ctx);
         disarm_destructive(ctx);
         let history_len = ctx.host().history.len();
@@ -1904,31 +2176,57 @@ mod platform {
         ctx.focus = sync_general_focus(ctx.focus, len);
     }
 
-    fn start_recording(ctx: &mut SettingsContext) {
-        if ctx.recording {
+    fn start_recording(ctx: &mut SettingsContext, kind: RecorderKind) {
+        if ctx.recording == Some(kind) {
             return;
         }
-        ctx.recording = true;
-        ctx.focus = FOCUS_RECORDER;
-        ctx.hotkey_message.clear();
-        ctx.hotkey_msg_error = false;
+        if ctx.recording.is_some() {
+            cancel_recording(ctx, false);
+        }
+        ctx.recording = Some(kind);
+        match kind {
+            RecorderKind::Pick => {
+                ctx.focus = FOCUS_RECORDER;
+                ctx.hotkey_message.clear();
+                ctx.hotkey_msg_error = false;
+            }
+            RecorderKind::Palette => {
+                ctx.focus = FOCUS_PALETTE_RECORDER;
+                ctx.palette_hotkey_message.clear();
+                ctx.palette_hotkey_msg_error = false;
+            }
+        }
         ctx.repaint();
     }
 
     fn finish_recording(ctx: &mut SettingsContext) {
-        ctx.recording = false;
+        ctx.recording = None;
         ctx.repaint();
     }
 
     fn cancel_recording(ctx: &mut SettingsContext, cancelled_by_user: bool) {
-        ctx.recording = false;
-        let lang = ctx.lang;
-        let message = if cancelled_by_user {
-            i18n::tr(lang, HOTKEY_CANCELLED)
-        } else {
-            i18n::tr(lang, HOTKEY_HINT)
+        let Some(kind) = ctx.recording.take() else {
+            return;
         };
-        set_hotkey_message(ctx, message, false);
+        let lang = ctx.lang;
+        match kind {
+            RecorderKind::Pick => {
+                let message = if cancelled_by_user {
+                    i18n::tr(lang, HOTKEY_CANCELLED)
+                } else {
+                    i18n::tr(lang, HOTKEY_HINT)
+                };
+                set_hotkey_message(ctx, message, false);
+            }
+            RecorderKind::Palette => {
+                let message = if cancelled_by_user {
+                    i18n::tr(lang, HOTKEY_CANCELLED)
+                } else {
+                    i18n::tr(lang, i18n::PALETTE_HOTKEY_HINT)
+                };
+                set_palette_hotkey_message(ctx, message, false);
+            }
+        }
     }
 
     fn restore_hotkey(host: &mut HostState, hwnd: HWND, old_hotkey: Hotkey) -> bool {
@@ -2014,24 +2312,133 @@ mod platform {
         }
     }
 
+    fn restore_palette_hotkey(
+        host: &mut HostState,
+        hwnd: HWND,
+        old_hotkey: Option<Hotkey>,
+    ) -> bool {
+        match old_hotkey {
+            None => {
+                host.palette_hotkey = None;
+                true
+            }
+            Some(hotkey) => match HotkeyRegistration::register(hwnd, HOTKEY_ID_PALETTE, hotkey) {
+                Ok(registration) => {
+                    host.palette_hotkey = Some(registration);
+                    true
+                }
+                Err(_) => {
+                    host.palette_hotkey = None;
+                    false
+                }
+            },
+        }
+    }
+
+    fn apply_palette_hotkey(ctx: &mut SettingsContext, candidate: Option<Hotkey>) -> bool {
+        let host_hwnd = ctx.host_hwnd;
+        let old_config = ctx.host().config.clone();
+        let old_hotkey = parse_palette_hotkey(&old_config.palette_hotkey);
+        let had_registration = ctx.host().palette_hotkey.is_some();
+        if let Some(candidate_hotkey) = candidate {
+            let pick = parse_hotkey_or_default(&old_config.hotkey);
+            if candidate_hotkey == pick {
+                let lang = ctx.lang;
+                let message = i18n::tr(lang, i18n::HOTKEY_ERROR_PICK_CONFLICT);
+                set_palette_hotkey_message(ctx, message, true);
+                return false;
+            }
+        }
+        if let Some(registration) = ctx.host_mut().palette_hotkey.take() {
+            drop(registration);
+        }
+        let new_registration = match candidate {
+            Some(hotkey) => match HotkeyRegistration::register(
+                host_hwnd,
+                HOTKEY_ID_PALETTE,
+                hotkey,
+            ) {
+                Ok(registration) => Some(registration),
+                Err(error) => {
+                    let restored = if had_registration {
+                        restore_palette_hotkey(ctx.host_mut(), host_hwnd, old_hotkey)
+                    } else {
+                        ctx.host_mut().palette_hotkey = None;
+                        true
+                    };
+                    let lang = ctx.lang;
+                    let message = if !restored {
+                        i18n::tr(lang, HOTKEY_ERROR_RESTORE).to_string()
+                    } else {
+                        match error.kind {
+                            HotkeyErrorKind::Conflict => {
+                                i18n::tr(lang, HOTKEY_ERROR_CONFLICT).to_string()
+                            }
+                            HotkeyErrorKind::Other => i18n::tr_fmt(
+                                lang,
+                                HOTKEY_ERROR_FAILED,
+                                &error.code.to_string(),
+                            ),
+                        }
+                    };
+                    set_palette_hotkey_message(ctx, message, true);
+                    return false;
+                }
+            },
+            None => None,
+        };
+        let candidate_config = palette_hotkey_config(&old_config, candidate);
+        match config::save(&candidate_config) {
+            Ok(()) => {
+                let host = ctx.host_mut();
+                host.config = candidate_config;
+                host.palette_hotkey = new_registration;
+                let lang = ctx.lang;
+                set_palette_hotkey_message(
+                    ctx,
+                    i18n::tr(lang, i18n::PALETTE_HOTKEY_HINT),
+                    false,
+                );
+                set_status(ctx, i18n::tr(lang, STATUS_SAVED), false);
+                true
+            }
+            Err(error) => {
+                drop(new_registration);
+                let restored = if had_registration {
+                    restore_palette_hotkey(ctx.host_mut(), host_hwnd, old_hotkey)
+                } else {
+                    ctx.host_mut().palette_hotkey = None;
+                    true
+                };
+                let lang = ctx.lang;
+                let message = if restored {
+                    i18n::tr_fmt(lang, STATUS_SAVE_FAILED, &error.to_string())
+                } else {
+                    i18n::tr(lang, HOTKEY_ERROR_RESTORE).to_string()
+                };
+                set_status(ctx, message, true);
+                false
+            }
+        }
+    }
+
     fn key_down(vk: VIRTUAL_KEY) -> bool {
         let state = unsafe { GetKeyState(vk.0 as i32) };
         (state as u16 & 0x8000) != 0
     }
 
-    fn chord_error_text(lang: Lang, error: crate::hotkey::ChordError) -> &'static str {
-        use crate::hotkey::ChordError;
-        match error {
-            ChordError::ModifierOnly => i18n::tr(lang, HOTKEY_ERROR_MODIFIER_ONLY),
-            ChordError::MissingModifier => i18n::tr(lang, HOTKEY_ERROR_MISSING_MODIFIER),
-            ChordError::UnsupportedKey => i18n::tr(lang, HOTKEY_ERROR_UNSUPPORTED_KEY),
-            ChordError::ReservedKey => i18n::tr(lang, HOTKEY_ERROR_RESERVED_KEY),
-        }
-    }
-
     fn handle_recorder_key(ctx: &mut SettingsContext, vk: u32) -> bool {
+        let Some(kind) = ctx.recording else {
+            return false;
+        };
         if vk == VK_ESCAPE_RECORDER {
             cancel_recording(ctx, true);
+            return true;
+        }
+        if kind == RecorderKind::Palette && matches!(vk, VK_BACK | VK_DELETE) {
+            if apply_palette_hotkey(ctx, None) {
+                finish_recording(ctx);
+            }
             return true;
         }
         if is_modifier_vk(vk) {
@@ -2043,18 +2450,37 @@ mod platform {
             key_down(VK_SHIFT),
             key_down(VK_LWIN) || key_down(VK_RWIN),
         );
-        match build_chord(modifiers, vk) {
-            Ok(candidate) => {
-                if apply_hotkey(ctx, candidate) {
-                    finish_recording(ctx);
+        match kind {
+            RecorderKind::Pick => match build_chord(modifiers, vk) {
+                Ok(candidate) => {
+                    if apply_hotkey(ctx, candidate) {
+                        finish_recording(ctx);
+                    }
+                    true
                 }
-                true
-            }
-            Err(error) => {
-                let lang = ctx.lang;
-                let message = chord_error_text(lang, error);
-                set_hotkey_message(ctx, message, true);
-                true
+                Err(error) => {
+                    let lang = ctx.lang;
+                    let message = chord_error_text(lang, error);
+                    set_hotkey_message(ctx, message, true);
+                    true
+                }
+            },
+            RecorderKind::Palette => {
+                let pick_spec = ctx.host().config.hotkey.clone();
+                match validate_palette_chord(modifiers, vk, &pick_spec) {
+                    Ok(candidate) => {
+                        if apply_palette_hotkey(ctx, Some(candidate)) {
+                            finish_recording(ctx);
+                        }
+                        true
+                    }
+                    Err(error) => {
+                        let lang = ctx.lang;
+                        let message = palette_chord_error_text(lang, error);
+                        set_palette_hotkey_message(ctx, message, true);
+                        true
+                    }
+                }
             }
         }
     }
@@ -2103,6 +2529,9 @@ mod platform {
                 ctx.lang = new_lang;
                 ctx.hotkey_message = i18n::tr(new_lang, HOTKEY_HINT).to_string();
                 ctx.hotkey_msg_error = false;
+                ctx.palette_hotkey_message =
+                    i18n::tr(new_lang, i18n::PALETTE_HOTKEY_HINT).to_string();
+                ctx.palette_hotkey_msg_error = false;
                 set_status(ctx, i18n::tr(new_lang, STATUS_SAVED), false);
             }
             Err(error) => {
@@ -2185,6 +2614,24 @@ mod platform {
         }
     }
 
+    fn copy_palette_color(ctx: &mut SettingsContext) {
+        let store = ctx.host().palettes.clone();
+        let format = ctx.host().config.default_format;
+        let Some(formatted) = selected_color_copy_text(&ctx.palettes_ui, &store, format) else {
+            return;
+        };
+        let lang = ctx.lang;
+        match crate::clipboard::write_text(&formatted) {
+            Ok(()) => {
+                set_status(ctx, palette_copied_status(lang, &formatted), false);
+            }
+            Err(error) => {
+                eprintln!("mrpicker: could not copy {formatted}: {error}");
+                set_status(ctx, palette_copy_failed_status(lang), true);
+            }
+        }
+    }
+
     fn begin_or_confirm_clear(ctx: &mut SettingsContext) {
         if ctx.host().history.is_empty() {
             // Nothing to lose: retry persisting the cleared state (e.g. after a failed save).
@@ -2234,7 +2681,13 @@ mod platform {
 
     fn perform_action(ctx: &mut SettingsContext, action: ControlAction) {
         match action {
-            ControlAction::StartRecording => start_recording(ctx),
+            ControlAction::StartRecording => start_recording(ctx, RecorderKind::Pick),
+            ControlAction::StartPaletteRecording => {
+                start_recording(ctx, RecorderKind::Palette)
+            }
+            ControlAction::DisablePaletteHotkey => {
+                let _ = apply_palette_hotkey(ctx, None);
+            }
             ControlAction::SetFormat(format) => apply_format(ctx, format),
             ControlAction::ToggleAutostart => {
                 let desired = !ctx.autostart_on;
@@ -2305,7 +2758,7 @@ mod platform {
         if ctx.tab == tab {
             return;
         }
-        if ctx.recording {
+        if ctx.recording.is_some() {
             cancel_recording(ctx, false);
         }
         disarm_destructive(ctx);
@@ -2404,20 +2857,6 @@ mod platform {
         }
     }
 
-    fn palette_set_active(ctx: &mut SettingsContext) {
-        let mut candidate_store = ctx.host().palettes.clone();
-        let candidate_ui = ctx.palettes_ui.clone();
-        match ui_set_selected_active(&mut candidate_store, &candidate_ui) {
-            Ok(()) => commit_palette_candidate(
-                ctx,
-                candidate_store,
-                candidate_ui,
-                i18n::PALETTES_STATUS_ACTIVE,
-            ),
-            Err(error) => set_palette_error(ctx, error),
-        }
-    }
-
     fn palette_add_or_update(ctx: &mut SettingsContext) {
         let raw = ctx.palettes_ui.hex_text.as_str().to_string();
         let mut candidate_store = ctx.host().palettes.clone();
@@ -2468,17 +2907,63 @@ mod platform {
     }
 
     fn palette_select_chip(ctx: &mut SettingsContext, index: usize) {
-        let store = ctx.host().palettes.clone();
         disarm_destructive(ctx);
-        if select_palette_at(&mut ctx.palettes_ui, &store, index) {
-            ctx.palettes_ui.focus = PaletteFocus::PaletteList;
+        let store = ctx.host().palettes.clone();
+        let mut candidate_store = store.clone();
+        let mut candidate_ui = ctx.palettes_ui.clone();
+        let _ = select_palette_at(&mut candidate_ui, &mut candidate_store, index);
+        candidate_ui.focus = PaletteFocus::PaletteList;
+        if candidate_store != store {
+            commit_palette_candidate(
+                ctx,
+                candidate_store,
+                candidate_ui,
+                i18n::PALETTES_STATUS_TARGET,
+            );
+        } else {
+            ctx.palettes_ui = candidate_ui;
             ctx.repaint();
         }
     }
 
     fn palette_select_color(ctx: &mut SettingsContext, index: usize) {
         let store = ctx.host().palettes.clone();
-        if toggle_color_at(&mut ctx.palettes_ui, &store, index) {
+        if select_color_at(&mut ctx.palettes_ui, &store, index) {
+            disarm_destructive(ctx);
+            ctx.repaint();
+        }
+    }
+
+    fn ensure_palette_page_focus(ctx: &mut SettingsContext, store: &PaletteStore) {
+        if palette_focus_enabled(ctx.palettes_ui.focus, store, &ctx.palettes_ui) {
+            return;
+        }
+        ctx.palettes_ui.focus = if palette_focus_enabled(
+            PaletteFocus::PagePrev,
+            store,
+            &ctx.palettes_ui,
+        ) {
+            PaletteFocus::PagePrev
+        } else if palette_focus_enabled(PaletteFocus::PageNext, store, &ctx.palettes_ui) {
+            PaletteFocus::PageNext
+        } else {
+            PaletteFocus::Hex
+        };
+    }
+
+    fn palette_page_prev_action(ctx: &mut SettingsContext) {
+        let store = ctx.host().palettes.clone();
+        if palette_page_prev(&mut ctx.palettes_ui, &store) {
+            ensure_palette_page_focus(ctx, &store);
+            disarm_destructive(ctx);
+            ctx.repaint();
+        }
+    }
+
+    fn palette_page_next_action(ctx: &mut SettingsContext) {
+        let store = ctx.host().palettes.clone();
+        if palette_page_next(&mut ctx.palettes_ui, &store) {
+            ensure_palette_page_focus(ctx, &store);
             disarm_destructive(ctx);
             ctx.repaint();
         }
@@ -2521,15 +3006,25 @@ mod platform {
             PaletteFocus::New => palette_new(ctx),
             PaletteFocus::Rename => palette_rename_start(ctx),
             PaletteFocus::Delete => begin_or_confirm_delete(ctx),
-            PaletteFocus::SetActive => palette_set_active(ctx),
             PaletteFocus::PaletteList => {}
             PaletteFocus::ColorGrid => {
                 let store = ctx.host().palettes.clone();
-                let index = ctx.palettes_ui.selected_color.unwrap_or(0);
-                if toggle_color_at(&mut ctx.palettes_ui, &store, index) {
-                    ctx.repaint();
+                let color_len = ctx
+                    .palettes_ui
+                    .selected_palette(&store)
+                    .map(|palette| palette.colors.len())
+                    .unwrap_or(0);
+                if matches!(ctx.palettes_ui.selected_color, Some(index) if index < color_len) {
+                    copy_palette_color(ctx);
+                } else if color_len > 0 {
+                    let index = (ctx.palettes_ui.page * COLOR_PAGE_SIZE).min(color_len - 1);
+                    if select_color_at(&mut ctx.palettes_ui, &store, index) {
+                        ctx.repaint();
+                    }
                 }
             }
+            PaletteFocus::PagePrev => palette_page_prev_action(ctx),
+            PaletteFocus::PageNext => palette_page_next_action(ctx),
             PaletteFocus::Hex => {
                 ctx.palettes_ui.focus = PaletteFocus::Hex;
                 ctx.repaint();
@@ -2546,10 +3041,11 @@ mod platform {
             HitTarget::Tab(tab) => switch_tab(ctx, tab),
             HitTarget::PaletteChip(index) => palette_select_chip(ctx, index),
             HitTarget::ColorTile(index) => palette_select_color(ctx, index),
+            HitTarget::ColorPagePrev => palette_page_prev_action(ctx),
+            HitTarget::ColorPageNext => palette_page_next_action(ctx),
             HitTarget::PaletteNew => palette_new(ctx),
             HitTarget::PaletteRename => palette_rename_start(ctx),
             HitTarget::PaletteDelete => begin_or_confirm_delete(ctx),
-            HitTarget::PaletteSetActive => palette_set_active(ctx),
             HitTarget::PaletteNameField => {}
             HitTarget::PaletteNameSave => palette_commit_name(ctx),
             HitTarget::PaletteNameCancel => {
@@ -2578,7 +3074,7 @@ mod platform {
         }
     }
 
-    fn handle_palette_key(ctx: &mut SettingsContext, vk: u32) {
+    fn handle_palette_key(ctx: &mut SettingsContext, vk: u32, key_repeat: bool) {
         if vk == VK_ESCAPE_RECORDER && ctx.destructive.armed() != DestructiveKind::None {
             disarm_destructive(ctx);
             ctx.repaint();
@@ -2628,7 +3124,13 @@ mod platform {
                 let reverse = key_down(VK_SHIFT);
                 cycle_palette_focus(ctx, reverse);
             }
-            VK_RETURN | VK_SPACE => activate_palette_focus(ctx),
+            VK_RETURN | VK_SPACE => {
+                let destructive = ctx.palettes_ui.focus == PaletteFocus::Delete;
+                if activation_blocked_by_repeat(destructive, key_repeat) {
+                    return;
+                }
+                activate_palette_focus(ctx)
+            }
             VK_LEFT | VK_UP | VK_RIGHT | VK_DOWN => {
                 disarm_destructive(ctx);
                 let arrow = match vk {
@@ -2638,11 +3140,24 @@ mod platform {
                     _ => Arrow::Down,
                 };
                 let store = ctx.host().palettes.clone();
-                match palette_arrow(&mut ctx.palettes_ui, &store, arrow) {
+                let mut candidate_store = store.clone();
+                let mut candidate_ui = ctx.palettes_ui.clone();
+                match palette_arrow(&mut candidate_ui, &mut candidate_store, arrow) {
                     PaletteNav::SwitchTab(tab) => switch_tab(ctx, tab),
+                    PaletteNav::SelectionChanged if candidate_store != store => {
+                        commit_palette_candidate(
+                            ctx,
+                            candidate_store,
+                            candidate_ui,
+                            i18n::PALETTES_STATUS_TARGET,
+                        );
+                    }
                     PaletteNav::FocusChanged
                     | PaletteNav::SelectionChanged
-                    | PaletteNav::None => ctx.repaint(),
+                    | PaletteNav::None => {
+                        ctx.palettes_ui = candidate_ui;
+                        ctx.repaint();
+                    }
                 }
             }
             _ => {}
@@ -3020,10 +3535,11 @@ mod platform {
         );
 
         let recorder = recorder_rect();
+        let recording_pick = ctx.recording == Some(RecorderKind::Pick);
         let focused = ctx.has_focus && ctx.focus == FOCUS_RECORDER;
         let hovered = ctx.hover == HitTarget::Control(FOCUS_RECORDER);
         let pressed = ctx.pressed == HitTarget::Control(FOCUS_RECORDER);
-        let fill = if ctx.recording {
+        let fill = if recording_pick {
             palette.accent_soft
         } else if pressed {
             palette.pressed_bg
@@ -3032,12 +3548,12 @@ mod platform {
         } else {
             palette.control_bg
         };
-        let border_color = if ctx.recording || focused || hovered {
+        let border_color = if recording_pick || focused || hovered {
             palette.accent
         } else {
             palette.border
         };
-        let border_width = if ctx.recording || focused { 2 } else { 1 };
+        let border_width = if recording_pick || focused { 2 } else { 1 };
         scene.fill_round_rect(
             recorder,
             10,
@@ -3045,8 +3561,8 @@ mod platform {
             Some((border_color, border_width)),
         );
         let chord = current_hotkey_text(ctx);
-        let label = recorder_label(ctx.recording, ctx.lang, &chord);
-        let text_color = if ctx.recording {
+        let label = recorder_label(recording_pick, ctx.lang, &chord);
+        let text_color = if recording_pick {
             palette.accent
         } else {
             palette.control_text
@@ -3075,6 +3591,90 @@ mod platform {
                 ctx.fonts.small,
                 &ctx.hotkey_message,
                 hotkey_message_rect(),
+                color,
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        }
+
+        scene.text(
+            ctx.fonts.small,
+            i18n::tr(ctx.lang, i18n::PALETTE_HOTKEY_LABEL),
+            palette_hotkey_label_rect(),
+            palette.muted_text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+
+        let quick_recorder = palette_recorder_rect();
+        let recording_palette = ctx.recording == Some(RecorderKind::Palette);
+        let quick_focused = ctx.has_focus && ctx.focus == FOCUS_PALETTE_RECORDER;
+        let quick_hovered = ctx.hover == HitTarget::Control(FOCUS_PALETTE_RECORDER);
+        let quick_pressed = ctx.pressed == HitTarget::Control(FOCUS_PALETTE_RECORDER);
+        let quick_fill = if recording_palette {
+            palette.accent_soft
+        } else if quick_pressed {
+            palette.pressed_bg
+        } else if quick_hovered {
+            palette.hover_bg
+        } else {
+            palette.control_bg
+        };
+        let quick_border = if recording_palette || quick_focused || quick_hovered {
+            palette.accent
+        } else {
+            palette.border
+        };
+        let quick_border_width = if recording_palette || quick_focused { 2 } else { 1 };
+        scene.fill_round_rect(
+            quick_recorder,
+            10,
+            quick_fill,
+            Some((quick_border, quick_border_width)),
+        );
+        let quick_label = palette_hotkey_label(
+            recording_palette,
+            ctx.lang,
+            &ctx.host().config.palette_hotkey,
+        );
+        let quick_text_color = if recording_palette {
+            palette.accent
+        } else {
+            palette.control_text
+        };
+        let quick_text_rect = UiRect::new(
+            quick_recorder.left + 16,
+            quick_recorder.top,
+            quick_recorder.width - 32,
+            quick_recorder.height,
+        );
+        scene.text(
+            ctx.fonts.control,
+            &quick_label,
+            quick_text_rect,
+            quick_text_color,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+        paint_button(
+            ctx,
+            scene,
+            palette_disable_rect(),
+            i18n::tr(ctx.lang, i18n::PALETTE_HOTKEY_DISABLE),
+            true,
+            ctx.has_focus && ctx.focus == FOCUS_PALETTE_DISABLE,
+            ctx.hover == HitTarget::Control(FOCUS_PALETTE_DISABLE),
+            ctx.pressed == HitTarget::Control(FOCUS_PALETTE_DISABLE),
+            false,
+            false,
+        );
+        if !ctx.palette_hotkey_message.is_empty() {
+            let color = if ctx.palette_hotkey_msg_error {
+                palette.error
+            } else {
+                palette.muted_text
+            };
+            scene.text(
+                ctx.fonts.small,
+                &ctx.palette_hotkey_message,
+                palette_hotkey_message_rect(),
                 color,
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
@@ -3410,7 +4010,6 @@ mod platform {
         let selected_palette = ui.selected_palette(store);
         let new_enabled = store.palettes.len() < MAX_PALETTES;
         let has_selection = selected_palette.is_some();
-        let set_active_enabled = has_selection && !ui.selected_is_active(store);
         let delete_armed = ctx.destructive.is_armed(DestructiveKind::DeletePalette);
         paint_button(
             ctx,
@@ -3447,18 +4046,6 @@ mod platform {
             ctx.pressed == HitTarget::PaletteDelete,
             false,
             delete_armed,
-        );
-        paint_button(
-            ctx,
-            scene,
-            palette_set_active_rect(),
-            i18n::tr(lang, i18n::PALETTES_SET_ACTIVE),
-            set_active_enabled,
-            ctx.has_focus && ui.focus == PaletteFocus::SetActive,
-            ctx.hover == HitTarget::PaletteSetActive,
-            ctx.pressed == HitTarget::PaletteSetActive,
-            true,
-            false,
         );
 
         if let Some(edit) = ui.name_edit.as_ref() {
@@ -3526,16 +4113,12 @@ mod platform {
         } else {
             let info = if let Some(palette) = selected_palette {
                 let count = palette.colors.len().to_string();
-                if ui.selected_is_active(store) {
-                    i18n::tr_fmt2(
-                        lang,
-                        i18n::PALETTES_INFO_ACTIVE_FORMAT,
-                        &palette.name,
-                        &count,
-                    )
-                } else {
-                    i18n::tr_fmt2(lang, i18n::PALETTES_INFO_FORMAT, &palette.name, &count)
-                }
+                i18n::tr_fmt2(
+                    lang,
+                    i18n::PALETTES_INFO_TARGET_FORMAT,
+                    &palette.name,
+                    &count,
+                )
             } else {
                 i18n::tr(lang, i18n::PALETTES_NO_SELECTION).to_string()
             };
@@ -3558,8 +4141,8 @@ mod platform {
 
         scene.text(
             ctx.fonts.small,
-            i18n::tr(lang, i18n::PALETTES_ACTIVE_HINT),
-            palettes_active_hint_rect(),
+            i18n::tr(lang, i18n::PALETTES_TARGET_HINT),
+            palettes_target_hint_rect(),
             palette_theme.muted_text,
             DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
         );
@@ -3585,7 +4168,7 @@ mod platform {
         for (index, palette) in store.palettes.iter().enumerate().take(MAX_PALETTES) {
             let chip = palette_chip_rect(index);
             let selected = ui.selected_palette.as_deref() == Some(palette.id.as_str());
-            let active = store.active.as_deref() == Some(palette.id.as_str());
+            let target = store.active.as_deref() == Some(palette.id.as_str());
             let hovered = ctx.hover == HitTarget::PaletteChip(index);
             let pressed = ctx.pressed == HitTarget::PaletteChip(index);
             let focused = ctx.has_focus && ui.focus == PaletteFocus::PaletteList && selected;
@@ -3615,8 +4198,8 @@ mod platform {
                 palette_theme.text,
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
-            if active {
-                let pill = palette_chip_active_rect(index);
+            if target {
+                let pill = palette_chip_target_rect(index);
                 scene.fill_round_rect(pill, 7, palette_theme.accent, None);
                 let text_rect = UiRect::new(
                     pill.left + 2,
@@ -3626,7 +4209,7 @@ mod platform {
                 );
                 scene.text(
                     ctx.fonts.tiny,
-                    i18n::tr(lang, i18n::PALETTES_ACTIVE),
+                    i18n::tr(lang, i18n::PALETTES_TARGET),
                     text_rect,
                     palette_theme.accent_text,
                     DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
@@ -3651,7 +4234,7 @@ mod platform {
         draw_card(scene, palette_theme, color_card_rect());
         let selected_palette = ui.selected_palette(store);
         let title = if let Some(palette) = selected_palette {
-            palette_colors_title(lang, &palette.name, ui.selected_is_active(store))
+            palette_colors_title(lang, &palette.name)
         } else {
             i18n::tr(lang, i18n::PALETTES_COLORS_SECTION).to_string()
         };
@@ -3697,58 +4280,99 @@ mod platform {
                 DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
         } else if let Some(palette) = selected_palette {
-            for (index, hex) in palette
-                .colors
-                .iter()
-                .enumerate()
-                .take(VISIBLE_COLOR_SLOTS)
-            {
-                let Some(rgb) = crate::color::parse_hex(hex) else {
-                    continue;
-                };
-                let tile = color_tile_rect(index);
-                let selected = ui.selected_color == Some(index);
-                let hovered = ctx.hover == HitTarget::ColorTile(index);
-                let pressed = ctx.pressed == HitTarget::ColorTile(index);
-                let focused =
-                    ctx.has_focus && ui.focus == PaletteFocus::ColorGrid && selected;
-                let fill = if selected {
-                    palette_theme.accent_soft
-                } else if pressed {
-                    palette_theme.pressed_bg
-                } else if hovered {
-                    palette_theme.hover_bg
-                } else {
-                    palette_theme.control_bg
-                };
-                let (border, border_width) = if focused {
-                    focus_ring_style(palette_theme)
-                } else if selected {
-                    (palette_theme.accent, 2)
-                } else if hovered {
-                    (palette_theme.accent, 1)
-                } else {
-                    (palette_theme.border, 1)
-                };
-                scene.fill_round_rect(tile, 7, fill, Some((border, border_width)));
-                scene.fill_round_rect(
-                    color_tile_swatch_rect(index),
-                    4,
-                    rgb,
-                    Some((palette_theme.border, 1)),
-                );
-                scene.text(
-                    ctx.fonts.small,
-                    hex,
-                    color_tile_label_rect(index),
-                    if selected {
-                        palette_theme.text
+            let start = ui.page * COLOR_PAGE_SIZE;
+            if start < colors_len {
+                let visible = (colors_len - start).min(COLOR_PAGE_SIZE);
+                for slot in 0..visible {
+                    let index = start + slot;
+                    let Some(hex) = palette.colors.get(index) else {
+                        continue;
+                    };
+                    let Some(rgb) = crate::color::parse_hex(hex) else {
+                        continue;
+                    };
+                    let tile = color_tile_rect(slot);
+                    let selected = ui.selected_color == Some(index);
+                    let hovered = ctx.hover == HitTarget::ColorTile(index);
+                    let pressed = ctx.pressed == HitTarget::ColorTile(index);
+                    let focused =
+                        ctx.has_focus && ui.focus == PaletteFocus::ColorGrid && selected;
+                    let fill = if selected {
+                        palette_theme.accent_soft
+                    } else if pressed {
+                        palette_theme.pressed_bg
+                    } else if hovered {
+                        palette_theme.hover_bg
                     } else {
-                        palette_theme.muted_text
-                    },
-                    DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
-                );
+                        palette_theme.control_bg
+                    };
+                    let (border, border_width) = if focused {
+                        focus_ring_style(palette_theme)
+                    } else if selected {
+                        (palette_theme.accent, 2)
+                    } else if hovered {
+                        (palette_theme.accent, 1)
+                    } else {
+                        (palette_theme.border, 1)
+                    };
+                    scene.fill_round_rect(tile, 7, fill, Some((border, border_width)));
+                    scene.fill_round_rect(
+                        color_tile_swatch_rect(slot),
+                        4,
+                        rgb,
+                        Some((palette_theme.border, 1)),
+                    );
+                    scene.text(
+                        ctx.fonts.small,
+                        hex,
+                        color_tile_label_rect(slot),
+                        if selected {
+                            palette_theme.text
+                        } else {
+                            palette_theme.muted_text
+                        },
+                        DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+                    );
+                }
             }
+        }
+
+        if let Some(_palette) = selected_palette {
+            let page_count = color_page_count(colors_len);
+            let prev_enabled = ui.page > 0;
+            let next_enabled = ui.page + 1 < page_count;
+            paint_button(
+                ctx,
+                scene,
+                color_page_prev_rect(),
+                "‹",
+                prev_enabled,
+                ctx.has_focus && ui.focus == PaletteFocus::PagePrev,
+                ctx.hover == HitTarget::ColorPagePrev,
+                ctx.pressed == HitTarget::ColorPagePrev,
+                false,
+                false,
+            );
+            paint_button(
+                ctx,
+                scene,
+                color_page_next_rect(),
+                "›",
+                next_enabled,
+                ctx.has_focus && ui.focus == PaletteFocus::PageNext,
+                ctx.hover == HitTarget::ColorPageNext,
+                ctx.pressed == HitTarget::ColorPageNext,
+                false,
+                false,
+            );
+            let page_label = palette_page_label(lang, ui.page + 1, page_count);
+            scene.text(
+                ctx.fonts.small_strong,
+                &page_label,
+                color_page_label_rect(),
+                palette_theme.muted_text,
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
         }
 
         let has_palette = selected_palette.is_some();
@@ -3885,7 +4509,14 @@ mod platform {
             i18n::tr(lang, i18n::PALETTES_HEX_HINT),
             palette_hint_rect(),
             palette_theme.muted_text,
-            DT_LEFT | DT_WORDBREAK,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+        scene.text(
+            ctx.fonts.small,
+            i18n::tr(lang, i18n::PALETTES_COPY_HINT),
+            palette_copy_hint_rect(),
+            palette_theme.muted_text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
         );
     }
 
@@ -4043,7 +4674,7 @@ mod platform {
                 WM_KILLFOCUS => {
                     ctx.has_focus = false;
                     disarm_destructive(ctx);
-                    if ctx.recording {
+                    if ctx.recording.is_some() {
                         cancel_recording(ctx, false);
                     } else {
                         ctx.repaint();
@@ -4092,7 +4723,16 @@ mod platform {
                     {
                         disarm_destructive(ctx);
                     }
-                    if ctx.recording && target != HitTarget::Control(FOCUS_RECORDER) {
+                    let active_recorder_target = match ctx.recording {
+                        Some(RecorderKind::Pick) => Some(HitTarget::Control(FOCUS_RECORDER)),
+                        Some(RecorderKind::Palette) => {
+                            Some(HitTarget::Control(FOCUS_PALETTE_RECORDER))
+                        }
+                        None => None,
+                    };
+                    if active_recorder_target.is_some()
+                        && Some(target) != active_recorder_target
+                    {
                         cancel_recording(ctx, false);
                     }
                     if let HitTarget::Tab(tab) = target {
@@ -4125,9 +4765,10 @@ mod platform {
                             HitTarget::PaletteNew => PaletteFocus::New,
                             HitTarget::PaletteRename => PaletteFocus::Rename,
                             HitTarget::PaletteDelete => PaletteFocus::Delete,
-                            HitTarget::PaletteSetActive => PaletteFocus::SetActive,
                             HitTarget::PaletteChip(_) => PaletteFocus::PaletteList,
                             HitTarget::ColorTile(_) => PaletteFocus::ColorGrid,
+                            HitTarget::ColorPagePrev => PaletteFocus::PagePrev,
+                            HitTarget::ColorPageNext => PaletteFocus::PageNext,
                             HitTarget::HexField => PaletteFocus::Hex,
                             HitTarget::ColorPrimary => PaletteFocus::Primary,
                             HitTarget::ColorRemove => PaletteFocus::Remove,
@@ -4154,9 +4795,26 @@ mod platform {
                     }
                     return LRESULT(0);
                 }
+                WM_LBUTTONDBLCLK => {
+                    let (x, y) = lparam_xy(lparam);
+                    let target = current_hit_target(ctx, x, y);
+                    let _ = unsafe { SetFocus(hwnd) };
+                    if ctx.tab == SettingsTab::Palettes
+                        && let HitTarget::ColorTile(index) = target
+                    {
+                        ctx.palettes_ui.focus = PaletteFocus::ColorGrid;
+                        let store = ctx.host().palettes.clone();
+                        if select_color_at(&mut ctx.palettes_ui, &store, index) {
+                            disarm_destructive(ctx);
+                            copy_palette_color(ctx);
+                        }
+                    }
+                    return LRESULT(0);
+                }
                 WM_KEYDOWN => {
                     let vk = wparam.0 as u32;
-                    if ctx.recording {
+                    let repeat = key_press_is_repeat(lparam.0);
+                    if ctx.recording.is_some() {
                         let _ = handle_recorder_key(ctx, vk);
                         return LRESULT(0);
                     }
@@ -4170,7 +4828,7 @@ mod platform {
                         return LRESULT(0);
                     }
                     if ctx.tab == SettingsTab::Palettes {
-                        handle_palette_key(ctx, vk);
+                        handle_palette_key(ctx, vk, repeat);
                         return LRESULT(0);
                     }
                     let history_len = ctx.host().history.len();
@@ -4191,8 +4849,18 @@ mod platform {
                             return LRESULT(0);
                         }
                         VK_RETURN | VK_SPACE => {
+                            let destructive = ctx.focus == FOCUS_CLEAR_HISTORY;
+                            if activation_blocked_by_repeat(destructive, repeat) {
+                                return LRESULT(0);
+                            }
                             activate_general_focus(ctx);
                             return LRESULT(0);
+                        }
+                        VK_BACK | VK_DELETE => {
+                            if ctx.focus == FOCUS_PALETTE_RECORDER {
+                                let _ = apply_palette_hotkey(ctx, None);
+                                return LRESULT(0);
+                            }
                         }
                         VK_LEFT | VK_UP | VK_RIGHT | VK_DOWN => {
                             disarm_destructive(ctx);
@@ -4237,28 +4905,30 @@ mod platform {
                 WM_TIMER => {
                     if wparam.0 == DISARM_TIMER_ID {
                         let now = ctx.now_ms();
-                        if ctx.destructive.tick(now) {
-                            stop_disarm_timer(ctx);
-                            ctx.repaint();
-                        } else {
-                            schedule_disarm_timer(ctx);
+                        match disarm_timer_step(&mut ctx.destructive, now) {
+                            DisarmTimerAction::Stop => stop_disarm_timer(ctx),
+                            DisarmTimerAction::DisarmAndStop => {
+                                stop_disarm_timer(ctx);
+                                ctx.repaint();
+                            }
+                            DisarmTimerAction::Reschedule => schedule_disarm_timer(ctx),
                         }
                     }
                     return LRESULT(0);
                 }
                 WM_SYSKEYDOWN => {
-                    if ctx.recording {
+                    if ctx.recording.is_some() {
                         let _ = handle_recorder_key(ctx, wparam.0 as u32);
                         return LRESULT(0);
                     }
                 }
                 WM_KEYUP | WM_SYSKEYUP => {
-                    if ctx.recording {
+                    if ctx.recording.is_some() {
                         return LRESULT(0);
                     }
                 }
                 WM_CHAR | WM_SYSCHAR => {
-                    if ctx.tab == SettingsTab::Palettes && !ctx.recording {
+                    if ctx.tab == SettingsTab::Palettes && ctx.recording.is_none() {
                         let code = wparam.0 as u32;
                         if let Some(ch) = char::from_u32(code)
                             && !ch.is_control()
@@ -4280,7 +4950,7 @@ mod platform {
                     return LRESULT(0);
                 }
                 WM_CLOSE => {
-                    ctx.recording = false;
+                    ctx.recording = None;
                     disarm_destructive(ctx);
                     ctx.hover = HitTarget::None;
                     ctx.pressed = HitTarget::None;
@@ -4309,6 +4979,7 @@ mod platform {
             unsafe { LoadCursorW(HINSTANCE::default(), IDC_ARROW) }.unwrap_or_default();
         let class = WNDCLASSEXW {
             cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
+            style: CS_DBLCLKS,
             lpfnWndProc: Some(settings_wndproc),
             hInstance: hinstance,
             hCursor: cursor,
@@ -4330,7 +5001,7 @@ mod platform {
         }
         unsafe {
             let ctx = &mut *ctx_ptr;
-            ctx.repaint();
+            refresh_from_state(ctx);
         }
     }
 
@@ -4342,7 +5013,7 @@ mod platform {
         if let Some((hwnd, ctx_ptr)) = existing {
             unsafe {
                 let ctx = &mut *ctx_ptr;
-                ctx.recording = false;
+                ctx.recording = None;
                 refresh_from_state(ctx);
                 let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
                 let _ = SetForegroundWindow(hwnd);
@@ -4444,7 +5115,7 @@ mod tests {
     fn layout_cards_are_spacious_ordered_and_inside_the_client() {
         let client = UiRect::new(0, 0, CLIENT_W, CLIENT_H);
         assert!((520..=580).contains(&CLIENT_W));
-        assert!((600..=700).contains(&CLIENT_H));
+        assert!((700..=820).contains(&CLIENT_H));
         let cards = [
             hotkey_card_rect(),
             format_card_rect(),
@@ -4486,6 +5157,13 @@ mod tests {
         assert_inside(hotkey_message_rect(), hotkey, "hotkey message");
         assert!(hotkey_title_rect().bottom() <= recorder_rect().top);
         assert!(recorder_rect().bottom() <= hotkey_message_rect().top);
+        assert_inside(palette_hotkey_label_rect(), hotkey, "palette hotkey label");
+        assert_inside(palette_recorder_rect(), hotkey, "palette recorder");
+        assert_inside(palette_disable_rect(), hotkey, "palette disable");
+        assert_inside(palette_hotkey_message_rect(), hotkey, "palette hotkey message");
+        assert!(palette_hotkey_label_rect().bottom() <= palette_recorder_rect().top);
+        assert!(palette_recorder_rect().right() + 8 <= palette_disable_rect().left);
+        assert!(palette_recorder_rect().bottom() <= palette_hotkey_message_rect().top);
 
         let format = format_card_rect();
         assert_inside(format_title_rect(), format, "format title");
@@ -4578,6 +5256,16 @@ mod tests {
             HitTarget::Control(FOCUS_RECORDER)
         );
         assert_eq!(hit_test(recorder.right(), recorder.top, 0), HitTarget::None);
+        let quick_recorder = palette_recorder_rect();
+        assert_eq!(
+            hit_test(quick_recorder.left + 2, quick_recorder.top + 2, 0),
+            HitTarget::Control(FOCUS_PALETTE_RECORDER)
+        );
+        let disable = palette_disable_rect();
+        assert_eq!(
+            hit_test(disable.left + 2, disable.top + 2, 0),
+            HitTarget::Control(FOCUS_PALETTE_DISABLE)
+        );
         assert_eq!(hit_test(10, 10, 20), HitTarget::None);
 
         for index in 0..3 {
@@ -4698,6 +5386,14 @@ mod tests {
             ControlAction::StartRecording
         );
         assert_eq!(
+            control_action(HitTarget::Control(FOCUS_PALETTE_RECORDER)),
+            ControlAction::StartPaletteRecording
+        );
+        assert_eq!(
+            control_action(HitTarget::Control(FOCUS_PALETTE_DISABLE)),
+            ControlAction::DisablePaletteHotkey
+        );
+        assert_eq!(
             control_action(HitTarget::Control(FOCUS_FORMAT_HEX)),
             ControlAction::SetFormat(ColorFormat::Hex)
         );
@@ -4796,13 +5492,12 @@ mod tests {
             palette_new_rect(),
             palette_rename_rect(),
             palette_delete_rect(),
-            palette_set_active_rect(),
         ] {
             assert_inside(rect, palettes_card, "palette action");
         }
         assert!(palette_new_rect().right() <= palette_rename_rect().left);
         assert!(palette_rename_rect().right() <= palette_delete_rect().left);
-        assert!(palette_delete_rect().right() <= palette_set_active_rect().left);
+        assert!(palette_delete_rect().right() <= palettes_card.right());
         assert_inside(palette_name_field_rect(), palettes_card, "name field");
         assert_inside(palette_name_save_rect(), palettes_card, "name save");
         assert_inside(palette_name_cancel_rect(), palettes_card, "name cancel");
@@ -4832,30 +5527,40 @@ mod tests {
 
         assert_inside(color_title_rect(), color_card, "color title");
         assert_inside(color_grid_rect(), color_card, "color grid");
+        assert_inside(color_page_prev_rect(), color_card, "page prev");
+        assert_inside(color_page_label_rect(), color_card, "page label");
+        assert_inside(color_page_next_rect(), color_card, "page next");
         assert_inside(hex_field_rect(), color_card, "hex field");
         assert_inside(color_primary_rect(), color_card, "color primary");
         assert_inside(color_remove_rect(), color_card, "color remove");
         assert_inside(color_move_left_rect(), color_card, "color move left");
         assert_inside(color_move_right_rect(), color_card, "color move right");
         assert_inside(palette_hint_rect(), color_card, "palette hint");
+        assert_inside(palette_copy_hint_rect(), color_card, "palette copy hint");
+        assert!(color_grid_rect().bottom() <= color_page_prev_rect().top);
+        assert!(color_page_prev_rect().right() <= color_page_label_rect().left);
+        assert!(color_page_label_rect().right() <= color_page_next_rect().left);
+        assert!(color_page_prev_rect().bottom() <= hex_field_rect().top);
         assert!(hex_field_rect().right() <= color_primary_rect().left);
         assert!(color_primary_rect().right() <= color_remove_rect().left);
         assert!(color_remove_rect().right() <= color_move_left_rect().left);
         assert!(color_move_left_rect().right() <= color_move_right_rect().left);
-        for index in 0..VISIBLE_COLOR_SLOTS {
-            let tile = color_tile_rect(index);
+        assert!(hex_field_rect().bottom() <= palette_hint_rect().top);
+        assert!(palette_hint_rect().bottom() <= palette_copy_hint_rect().top);
+        for slot in 0..COLOR_PAGE_SIZE {
+            let tile = color_tile_rect(slot);
             assert_inside(tile, color_grid_rect(), "color tile");
-            assert_inside(color_tile_swatch_rect(index), tile, "tile swatch");
-            assert_inside(color_tile_label_rect(index), tile, "tile label");
+            assert_inside(color_tile_swatch_rect(slot), tile, "tile swatch");
+            assert_inside(color_tile_label_rect(slot), tile, "tile label");
             assert!(
-                color_tile_swatch_rect(index).bottom() <= color_tile_label_rect(index).top
+                color_tile_swatch_rect(slot).bottom() <= color_tile_label_rect(slot).top
             );
-            if index % COLOR_COLUMNS != COLOR_COLUMNS - 1 {
-                assert!(tile.right() + 2 <= color_tile_rect(index + 1).left);
+            if slot % COLOR_COLUMNS != COLOR_COLUMNS - 1 {
+                assert!(tile.right() + 2 <= color_tile_rect(slot + 1).left);
             }
-            if index + COLOR_COLUMNS < VISIBLE_COLOR_SLOTS {
+            if slot + COLOR_COLUMNS < COLOR_PAGE_SIZE {
                 assert!(
-                    tile.bottom() + 2 <= color_tile_rect(index + COLOR_COLUMNS).top
+                    tile.bottom() + 2 <= color_tile_rect(slot + COLOR_COLUMNS).top
                 );
             }
         }
@@ -4863,7 +5568,7 @@ mod tests {
 
     #[test]
     fn palette_hit_test_maps_tabs_chips_tiles_and_actions() {
-        let store = PaletteStore::defaults();
+        let mut store = PaletteStore::defaults();
         let mut ui = PalettesUi::new(&store);
         assert_eq!(ui.selected_palette.as_deref(), Some("p1"));
         assert_eq!(ui.selected_color, None);
@@ -4881,17 +5586,9 @@ mod tests {
         assert_eq!(palettes_hit_test(rename.left + 2, rename.top + 2, &store, &ui), HitTarget::PaletteRename);
         let delete = palette_delete_rect();
         assert_eq!(palettes_hit_test(delete.left + 2, delete.top + 2, &store, &ui), HitTarget::PaletteDelete);
-        let set_active = palette_set_active_rect();
-        assert_eq!(
-            palettes_hit_test(set_active.left + 2, set_active.top + 2, &store, &ui),
-            HitTarget::None,
-            "already active palette disables Set active"
-        );
-        select_palette_at(&mut ui, &store, 1);
-        assert_eq!(
-            palettes_hit_test(set_active.left + 2, set_active.top + 2, &store, &ui),
-            HitTarget::PaletteSetActive
-        );
+        assert!(select_palette_at(&mut ui, &mut store, 1));
+        assert_eq!(ui.selected_palette.as_deref(), Some("p2"));
+        assert_eq!(store.active.as_deref(), Some("p2"));
 
         let tile = color_tile_rect(3);
         assert_eq!(
@@ -4969,36 +5666,36 @@ mod tests {
 
         ui.focus = PaletteFocus::PaletteList;
         ui.selected_color = None;
-        assert!(select_palette_at(&mut ui, &store, 0));
-        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Right), PaletteNav::SelectionChanged);
+        assert!(select_palette_at(&mut ui, &mut store, 0));
+        assert_eq!(palette_arrow(&mut ui, &mut store, Arrow::Right), PaletteNav::SelectionChanged);
         assert_eq!(ui.selected_palette.as_deref(), Some("p2"));
-        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Left), PaletteNav::SelectionChanged);
+        assert_eq!(palette_arrow(&mut ui, &mut store, Arrow::Left), PaletteNav::SelectionChanged);
         assert_eq!(ui.selected_palette.as_deref(), Some("p1"));
-        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Down), PaletteNav::SelectionChanged);
+        assert_eq!(palette_arrow(&mut ui, &mut store, Arrow::Down), PaletteNav::SelectionChanged);
         assert_eq!(ui.selected_palette.as_deref(), Some("p4"));
-        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Up), PaletteNav::SelectionChanged);
+        assert_eq!(palette_arrow(&mut ui, &mut store, Arrow::Up), PaletteNav::SelectionChanged);
         assert_eq!(ui.selected_palette.as_deref(), Some("p1"));
 
-        assert!(select_palette_at(&mut ui, &store, 1));
+        assert!(select_palette_at(&mut ui, &mut store, 1));
         ui.focus = PaletteFocus::ColorGrid;
         ui.selected_color = None;
         ui.hex_text.clear();
-        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Right), PaletteNav::SelectionChanged);
+        assert_eq!(palette_arrow(&mut ui, &mut store, Arrow::Right), PaletteNav::SelectionChanged);
         assert_eq!(ui.selected_color, Some(0));
         assert_eq!(ui.hex_text.as_str(), "#f44336");
-        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Right), PaletteNav::SelectionChanged);
+        assert_eq!(palette_arrow(&mut ui, &mut store, Arrow::Right), PaletteNav::SelectionChanged);
         assert_eq!(ui.selected_color, Some(1));
-        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Down), PaletteNav::SelectionChanged);
+        assert_eq!(palette_arrow(&mut ui, &mut store, Arrow::Down), PaletteNav::SelectionChanged);
         assert_eq!(ui.selected_color, Some(9));
-        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Up), PaletteNav::SelectionChanged);
+        assert_eq!(palette_arrow(&mut ui, &mut store, Arrow::Up), PaletteNav::SelectionChanged);
         assert_eq!(ui.selected_color, Some(1));
-        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Left), PaletteNav::SelectionChanged);
+        assert_eq!(palette_arrow(&mut ui, &mut store, Arrow::Left), PaletteNav::SelectionChanged);
         assert_eq!(ui.selected_color, Some(0));
 
         ui.focus = PaletteFocus::TabGeneral;
-        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Right), PaletteNav::SwitchTab(SettingsTab::Palettes));
+        assert_eq!(palette_arrow(&mut ui, &mut store, Arrow::Right), PaletteNav::SwitchTab(SettingsTab::Palettes));
         ui.focus = PaletteFocus::TabPalettes;
-        assert_eq!(palette_arrow(&mut ui, &store, Arrow::Left), PaletteNav::SwitchTab(SettingsTab::General));
+        assert_eq!(palette_arrow(&mut ui, &mut store, Arrow::Left), PaletteNav::SwitchTab(SettingsTab::General));
     }
 
     #[test]
@@ -5057,13 +5754,14 @@ mod tests {
     }
 
     #[test]
-    fn palette_ui_create_rename_delete_and_active_transitions() {
+    fn palette_ui_create_rename_delete_and_target_transitions() {
         let mut store = PaletteStore::defaults();
         let mut ui = PalettesUi::new(&store);
         assert_eq!(palette_new_name_suggestion(&store, Lang::En), "Palette 5");
         assert_eq!(palette_new_name_suggestion(&store, Lang::Es), "Paleta 5");
 
-        assert!(select_palette_at(&mut ui, &store, 1));
+        assert!(select_palette_at(&mut ui, &mut store, 1));
+        assert_eq!(store.active.as_deref(), Some("p2"));
         assert!(start_rename_palette_edit(&mut ui, &store));
         let before = store.clone();
         assert_eq!(ui_rename_palette(&mut store, &mut ui, "   "), Err(PaletteError::NameEmpty));
@@ -5076,29 +5774,29 @@ mod tests {
 
         assert_eq!(ui_create_palette(&mut store, &mut ui, "Custom"), Ok("p5".to_string()));
         assert_eq!(ui.selected_palette.as_deref(), Some("p5"));
+        assert_eq!(store.active.as_deref(), Some("p5"), "create targets the new palette");
         assert_eq!(ui.selected_color, None);
         assert_eq!(ui.hex_text.as_str(), "");
         assert_eq!(ui.focus, PaletteFocus::PaletteList);
-        assert_eq!(store.active.as_deref(), Some("p1"));
         assert!(ui.name_edit.is_none());
 
-        assert!(select_palette_at(&mut ui, &store, 2));
+        assert!(select_palette_at(&mut ui, &mut store, 2));
+        assert_eq!(store.active.as_deref(), Some("p3"));
         assert!(select_color_at(&mut ui, &store, 2));
         assert_eq!(ui_delete_selected_palette(&mut store, &mut ui), Ok(()));
-        assert_eq!(store.active.as_deref(), Some("p1"));
-        assert_eq!(ui.selected_palette.as_deref(), Some("p1"));
+        assert_eq!(store.active.as_deref(), Some("p4"));
+        assert_eq!(ui.selected_palette.as_deref(), Some("p4"));
         assert_eq!(ui.selected_color, None);
         assert_eq!(ui.hex_text.as_str(), "");
 
-        assert!(select_palette_at(&mut ui, &store, 0));
+        assert!(select_palette_at(&mut ui, &mut store, 0));
         assert_eq!(ui_delete_selected_palette(&mut store, &mut ui), Ok(()));
         assert_eq!(store.active.as_deref(), Some("p2"));
         assert_eq!(ui.selected_palette.as_deref(), Some("p2"));
 
-        assert!(select_palette_at(&mut ui, &store, 1));
-        assert_eq!(ui_set_selected_active(&mut store, &ui), Ok(()));
+        assert!(select_palette_at(&mut ui, &mut store, 1));
         assert_eq!(store.active.as_deref(), Some("p4"));
-        assert!(ui.selected_is_active(&store));
+        assert_eq!(ui.selected_palette.as_deref(), Some("p4"));
 
         assert_eq!(ui_delete_selected_palette(&mut store, &mut ui), Ok(()));
         assert_eq!(store.active.as_deref(), Some("p5"));
@@ -5113,7 +5811,7 @@ mod tests {
         assert_eq!(ui.selected_palette.as_deref(), Some("p2"));
 
         assert_eq!(ui_create_palette(&mut store, &mut ui, "First"), Ok("p3".to_string()));
-        assert_eq!(store.active.as_deref(), Some("p2"));
+        assert_eq!(store.active.as_deref(), Some("p3"));
         assert_eq!(ui.selected_palette.as_deref(), Some("p3"));
         assert_eq!(ui.focus, PaletteFocus::PaletteList);
     }
@@ -5123,7 +5821,7 @@ mod tests {
         let mut store = PaletteStore::defaults();
         store.set_active("p2").unwrap();
         let mut ui = PalettesUi::new(&store);
-        assert!(select_palette_at(&mut ui, &store, 1));
+        assert_eq!(ui.selected_palette.as_deref(), Some("p2"));
         ui.selected_color = None;
         ui.hex_text.clear();
 
@@ -5136,12 +5834,11 @@ mod tests {
         assert_eq!(ui_add_color(&mut store, &mut ui, "bogus"), Err(PaletteError::InvalidColor));
         assert_eq!(store, snapshot);
 
-        assert!(toggle_color_at(&mut ui, &store, 12));
-        assert_eq!(ui.selected_color, None);
-        assert_eq!(ui.hex_text.as_str(), "");
-        assert!(toggle_color_at(&mut ui, &store, 0));
+        assert!(select_color_at(&mut ui, &store, 0));
         assert_eq!(ui.selected_color, Some(0));
         assert_eq!(ui.hex_text.as_str(), "#f44336");
+        assert!(select_color_at(&mut ui, &store, 0));
+        assert_eq!(ui.selected_color, Some(0), "clicking selects only and keeps selection");
 
         assert_eq!(ui_update_color(&mut store, &mut ui, "#111111"), Ok(0));
         assert_eq!(store.palette_by_id("p2").unwrap().colors[0], "#111111");
@@ -5261,6 +5958,7 @@ mod tests {
         let mut candidate_ui = original_ui.clone();
         ui_create_palette(&mut candidate_store, &mut candidate_ui, "Work").unwrap();
         assert_eq!(candidate_store.palettes.len(), 5);
+        assert_eq!(candidate_store.active.as_deref(), Some("p5"));
         assert_eq!(candidate_ui.selected_palette.as_deref(), Some("p5"));
 
         let result = persist_palette_candidate(candidate_store.clone(), |store| {
@@ -5335,6 +6033,14 @@ mod tests {
     fn general_arrows_navigate_groups_and_history_tiles() {
         assert_eq!(
             general_arrow_action(FOCUS_RECORDER, None, Arrow::Right, 0),
+            GeneralNav::MoveFocus(FOCUS_PALETTE_RECORDER)
+        );
+        assert_eq!(
+            general_arrow_action(FOCUS_PALETTE_RECORDER, None, Arrow::Right, 0),
+            GeneralNav::MoveFocus(FOCUS_PALETTE_DISABLE)
+        );
+        assert_eq!(
+            general_arrow_action(FOCUS_PALETTE_DISABLE, None, Arrow::Right, 0),
             GeneralNav::MoveFocus(FOCUS_FORMAT_HEX)
         );
         assert_eq!(
@@ -5362,6 +6068,9 @@ mod tests {
         assert_eq!(history_arrow(Some(0), Arrow::Down, 12), Some(5));
         assert_eq!(history_arrow(Some(7), Arrow::Down, 12), Some(11));
         assert_eq!(history_arrow(Some(9), Arrow::Up, 12), Some(4));
+        assert_eq!(history_arrow(Some(2), Arrow::Up, 12), Some(2));
+        assert_eq!(history_arrow(Some(4), Arrow::Up, 12), Some(4));
+        assert_eq!(history_arrow(Some(0), Arrow::Up, 12), Some(0));
         assert_eq!(history_arrow(None, Arrow::Right, 0), None);
         assert_eq!(sync_history_selection(None, 0), None);
         assert_eq!(sync_history_selection(Some(9), 3), Some(2));
@@ -5426,16 +6135,16 @@ mod tests {
             "No colours yet — press Alt+Shift+X to pick one."
         );
         assert_eq!(
-            palette_colors_title(Lang::En, "Material", true),
-            "Colours — Material (active)"
+            palette_colors_title(Lang::En, "Default"),
+            "Colours — Default (target)"
         );
         assert_eq!(
-            palette_colors_title(Lang::En, "Tailwind", false),
-            "Colours — Tailwind"
+            palette_colors_title(Lang::En, "Tailwind"),
+            "Colours — Tailwind (target)"
         );
         assert_eq!(
-            palette_colors_title(Lang::Es, "Material", true),
-            "Colores — Material (activa)"
+            palette_colors_title(Lang::Es, "Default"),
+            "Colores — Default (destino)"
         );
     }
 
@@ -5466,19 +6175,27 @@ mod tests {
             ),
             HitTarget::None
         );
-        let store = PaletteStore::defaults();
+        let store = custom_store(&["#000000", "#111111"]);
         let ui = PalettesUi::new(&store);
-        assert!(ui.selected_is_active(&store));
-        assert!(!palette_focus_enabled(PaletteFocus::SetActive, &store, &ui));
+        assert!(!palette_focus_enabled(PaletteFocus::PagePrev, &store, &ui));
+        assert!(!palette_focus_enabled(PaletteFocus::PageNext, &store, &ui));
         assert_eq!(
             palettes_hit_test(
-                palette_set_active_rect().left + 4,
-                palette_set_active_rect().top + 4,
+                color_page_prev_rect().left + 4,
+                color_page_prev_rect().top + 4,
                 &store,
                 &ui
             ),
-            HitTarget::None,
-            "Set active is disabled for the already-active palette"
+            HitTarget::None
+        );
+        assert_eq!(
+            palettes_hit_test(
+                color_page_next_rect().left + 4,
+                color_page_next_rect().top + 4,
+                &store,
+                &ui
+            ),
+            HitTarget::None
         );
     }
 
@@ -5489,16 +6206,19 @@ mod tests {
             ("tab general", tab_general_rect()),
             ("tab palettes", tab_palettes_rect()),
             ("recorder", recorder_rect()),
+            ("palette recorder", palette_recorder_rect()),
+            ("palette disable", palette_disable_rect()),
             ("autostart row", autostart_hit_rect()),
             ("autostart toggle", toggle_rect()),
             ("clear history", clear_history_rect()),
             ("palette new", palette_new_rect()),
             ("palette rename", palette_rename_rect()),
             ("palette delete", palette_delete_rect()),
-            ("palette set active", palette_set_active_rect()),
             ("palette name field", palette_name_field_rect()),
             ("palette name save", palette_name_save_rect()),
             ("palette name cancel", palette_name_cancel_rect()),
+            ("color page prev", color_page_prev_rect()),
+            ("color page next", color_page_next_rect()),
             ("hex field", hex_field_rect()),
             ("color primary", color_primary_rect()),
             ("color remove", color_remove_rect()),
@@ -5515,7 +6235,7 @@ mod tests {
         for index in 0..MAX_PALETTES {
             rects.push(("palette chip", palette_chip_rect(index)));
         }
-        for index in 0..VISIBLE_COLOR_SLOTS {
+        for index in 0..COLOR_PAGE_SIZE {
             rects.push(("color tile", color_tile_rect(index)));
         }
         for (label, rect) in rects {
@@ -5529,9 +6249,9 @@ mod tests {
         }
         assert!(clear_history_rect().width >= 140, "fits the confirm label");
         assert!(palette_delete_rect().width >= 140, "fits the confirm label");
-        assert!(palette_delete_rect().right() <= palette_set_active_rect().left);
-        assert!(palette_chip_active_rect(0).right() <= palette_chip_rect(0).right());
-        assert!(palette_chip_active_rect(0).bottom() <= palette_chip_rect(0).bottom());
+        assert!(palette_delete_rect().right() <= palettes_card_rect().right());
+        assert!(palette_chip_target_rect(0).right() <= palette_chip_rect(0).right());
+        assert!(palette_chip_target_rect(0).bottom() <= palette_chip_rect(0).bottom());
         assert!(history_title_rect().right() <= clear_history_rect().left);
         assert!(history_helper_rect().right() <= clear_history_rect().left);
     }
@@ -5572,9 +6292,10 @@ mod tests {
             PaletteFocus::New,
             PaletteFocus::Rename,
             PaletteFocus::Delete,
-            PaletteFocus::SetActive,
             PaletteFocus::PaletteList,
             PaletteFocus::ColorGrid,
+            PaletteFocus::PagePrev,
+            PaletteFocus::PageNext,
             PaletteFocus::Hex,
             PaletteFocus::Primary,
             PaletteFocus::Remove,
@@ -5593,7 +6314,7 @@ mod tests {
             HitTarget::Tab(SettingsTab::Palettes)
         );
 
-        let store = PaletteStore::defaults();
+        let mut store = PaletteStore::defaults();
         let mut ui = PalettesUi::new(&store);
         ui.focus = PaletteFocus::TabGeneral;
         let mut seen = Vec::new();
@@ -5607,7 +6328,7 @@ mod tests {
         }
         assert_eq!(seen.len(), 8, "empty default skips ColorGrid, Remove and Move controls");
 
-        assert!(select_palette_at(&mut ui, &store, 1));
+        assert!(select_palette_at(&mut ui, &mut store, 1));
         assert!(select_color_at(&mut ui, &store, 2));
         ui.focus = PaletteFocus::TabGeneral;
         let mut seen = Vec::new();
@@ -5621,7 +6342,7 @@ mod tests {
         }
         assert_eq!(
             seen.len(),
-            13,
+            12,
             "selected colour enables Remove, Move left and Move right for keyboard use"
         );
         for focus in [
@@ -5631,5 +6352,341 @@ mod tests {
         ] {
             assert!(seen.contains(&focus), "missing {focus:?} from tab order");
         }
+    }
+
+    #[test]
+    fn palette_selection_equals_target_and_syncs_to_external_target() {
+        let mut store = PaletteStore::defaults();
+        let mut ui = PalettesUi::new(&store);
+        assert_eq!(ui.selected_palette.as_deref(), Some("p1"));
+        assert!(select_palette_at(&mut ui, &mut store, 2));
+        assert_eq!(store.active.as_deref(), Some("p3"));
+        assert_eq!(ui.selected_palette.as_deref(), Some("p3"));
+        assert!(select_color_at(&mut ui, &store, 2));
+        assert!(!select_palette_at(&mut ui, &mut store, 2));
+        assert_eq!(ui.selected_palette.as_deref(), Some("p3"));
+        assert_eq!(ui.selected_color, Some(2));
+
+        store.set_active("p4").unwrap();
+        ui.page = 1;
+        ui.sync(&store);
+        assert_eq!(ui.selected_palette.as_deref(), Some("p4"));
+        assert_eq!(ui.selected_color, None);
+        assert_eq!(ui.page, 0);
+
+        let committed =
+            persist_palette_candidate(store.clone(), |candidate| {
+                assert_eq!(candidate.active.as_deref(), Some("p4"));
+                Ok(())
+            })
+            .expect("selection target persists atomically");
+        assert_eq!(committed.active.as_deref(), Some("p4"));
+
+        let mut failed = store.clone();
+        failed.set_active("p2").unwrap();
+        let result = persist_palette_candidate(failed, |_| {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "disk full",
+            ))
+        });
+        assert!(result.is_err());
+        assert_eq!(store.active.as_deref(), Some("p4"));
+    }
+
+    #[test]
+    fn palette_copy_formats_value_localizes_status_and_keeps_selection() {
+        let store = custom_store(&["#ff8000"]);
+        let mut ui = PalettesUi::new(&store);
+        assert_eq!(selected_color_copy_text(&ui, &store, ColorFormat::Hex), None);
+        assert!(select_color_at(&mut ui, &store, 0));
+        assert_eq!(ui.selected_color, Some(0));
+        assert_eq!(
+            palette_copy_value("#ff8000", ColorFormat::Hex).as_deref(),
+            Some("#ff8000")
+        );
+        assert_eq!(
+            palette_copy_value("#ff8000", ColorFormat::Rgb).as_deref(),
+            Some("rgb(255, 128, 0)")
+        );
+        assert_eq!(
+            palette_copy_value("#ff8000", ColorFormat::Hsl).as_deref(),
+            Some("hsl(30, 100%, 50%)")
+        );
+        assert_eq!(
+            selected_color_copy_text(&ui, &store, ColorFormat::Hex).as_deref(),
+            Some("#ff8000")
+        );
+        assert_eq!(ui.selected_color, Some(0), "copy keeps selection");
+        assert_eq!(palette_copy_value("bogus", ColorFormat::Hex), None);
+        assert_eq!(palette_copied_status(Lang::En, "#ff8000"), "Copied #ff8000");
+        assert_eq!(palette_copied_status(Lang::Es, "#ff8000"), "Copiado #ff8000");
+        assert_eq!(
+            palette_copy_failed_status(Lang::En),
+            "Could not copy the colour"
+        );
+        assert_eq!(
+            palette_copy_failed_status(Lang::Es),
+            "No se pudo copiar el color"
+        );
+    }
+
+    #[test]
+    fn color_paging_layout_hit_test_navigation_and_page_reset() {
+        assert_eq!(color_page_count(0), 1);
+        assert_eq!(color_page_count(32), 1);
+        assert_eq!(color_page_count(33), 2);
+        assert_eq!(color_page_count(64), 2);
+        assert_eq!(COLOR_COLUMNS, 8);
+        assert_eq!(COLOR_ROWS, 4);
+        assert_eq!(COLOR_PAGE_SIZE, 32);
+
+        let colors: Vec<String> = (0..64).map(|index| format!("#{index:06x}")).collect();
+        let refs: Vec<&str> = colors.iter().map(String::as_str).collect();
+        let mut store = custom_store(&refs);
+        let mut ui = PalettesUi::new(&store);
+
+        let tile0 = color_tile_rect(0);
+        let tile31 = color_tile_rect(31);
+        let prev = color_page_prev_rect();
+        let next = color_page_next_rect();
+        assert_eq!(
+            palettes_hit_test(tile0.left + 2, tile0.top + 2, &store, &ui),
+            HitTarget::ColorTile(0)
+        );
+        assert_eq!(
+            palettes_hit_test(tile31.left + 2, tile31.top + 2, &store, &ui),
+            HitTarget::ColorTile(31)
+        );
+        assert_eq!(
+            palettes_hit_test(prev.left + 2, prev.top + 2, &store, &ui),
+            HitTarget::None
+        );
+        assert_eq!(
+            palettes_hit_test(next.left + 2, next.top + 2, &store, &ui),
+            HitTarget::ColorPageNext
+        );
+        assert!(palette_focus_enabled(PaletteFocus::PageNext, &store, &ui));
+        assert!(!palette_focus_enabled(PaletteFocus::PagePrev, &store, &ui));
+        assert!(palette_page_next(&mut ui, &store));
+        assert_eq!(ui.page, 1);
+        assert!(!palette_focus_enabled(PaletteFocus::PageNext, &store, &ui));
+        assert!(palette_focus_enabled(PaletteFocus::PagePrev, &store, &ui));
+        assert_eq!(
+            palettes_hit_test(tile0.left + 2, tile0.top + 2, &store, &ui),
+            HitTarget::ColorTile(32),
+            "page two maps the same slots to global indices"
+        );
+        assert_eq!(
+            palettes_hit_test(tile31.left + 2, tile31.top + 2, &store, &ui),
+            HitTarget::ColorTile(63)
+        );
+        assert_eq!(
+            palettes_hit_test(prev.left + 2, prev.top + 2, &store, &ui),
+            HitTarget::ColorPagePrev
+        );
+        assert_eq!(
+            palettes_hit_test(next.left + 2, next.top + 2, &store, &ui),
+            HitTarget::None
+        );
+
+        let mut forty = store.clone();
+        forty.palettes[0].colors.truncate(40);
+        let mut ui40 = PalettesUi::new(&forty);
+        assert!(palette_page_next(&mut ui40, &forty));
+        let beyond = color_tile_rect(8);
+        assert_eq!(
+            palettes_hit_test(beyond.left + 2, beyond.top + 2, &forty, &ui40),
+            HitTarget::None,
+            "slots beyond the current page length are not hit-testable"
+        );
+
+        assert_eq!(palette_page_label(Lang::En, 1, 2), "Page 1/2");
+        assert_eq!(palette_page_label(Lang::Es, 2, 2), "Página 2/2");
+
+        let mut nav_ui = PalettesUi::new(&store);
+        nav_ui.focus = PaletteFocus::ColorGrid;
+        assert!(select_color_at(&mut nav_ui, &store, 31));
+        assert_eq!(nav_ui.page, 0);
+        assert_eq!(
+            palette_arrow(&mut nav_ui, &mut store, Arrow::Right),
+            PaletteNav::SelectionChanged
+        );
+        assert_eq!(nav_ui.selected_color, Some(32));
+        assert_eq!(nav_ui.page, 1);
+        assert_eq!(
+            palette_arrow(&mut nav_ui, &mut store, Arrow::Left),
+            PaletteNav::SelectionChanged
+        );
+        assert_eq!(nav_ui.selected_color, Some(31));
+        assert_eq!(nav_ui.page, 0);
+
+        assert!(select_color_at(&mut nav_ui, &store, 0));
+        assert_eq!(
+            palette_arrow(&mut nav_ui, &mut store, Arrow::Left),
+            PaletteNav::SelectionChanged
+        );
+        assert_eq!(nav_ui.selected_color, Some(63));
+        assert_eq!(nav_ui.page, 1);
+        assert_eq!(
+            palette_arrow(&mut nav_ui, &mut store, Arrow::Right),
+            PaletteNav::SelectionChanged
+        );
+        assert_eq!(nav_ui.selected_color, Some(0));
+        assert_eq!(nav_ui.page, 0);
+
+        assert!(select_color_at(&mut nav_ui, &store, 31));
+        assert_eq!(
+            palette_arrow(&mut nav_ui, &mut store, Arrow::Down),
+            PaletteNav::SelectionChanged
+        );
+        assert_eq!(nav_ui.selected_color, Some(39));
+        assert_eq!(nav_ui.page, 1);
+        assert_eq!(
+            palette_arrow(&mut nav_ui, &mut store, Arrow::Up),
+            PaletteNav::SelectionChanged
+        );
+        assert_eq!(nav_ui.selected_color, Some(31));
+        assert_eq!(nav_ui.page, 0);
+
+        assert!(palette_set_page(&mut nav_ui, &store, 1));
+        assert_eq!(nav_ui.page, 1);
+        let mut multi = PaletteStore::defaults();
+        multi.palettes[0].colors = colors.clone();
+        let mut multi_ui = PalettesUi::new(&multi);
+        assert!(palette_set_page(&mut multi_ui, &multi, 1));
+        assert!(select_palette_at(&mut multi_ui, &mut multi, 1));
+        assert_eq!(multi_ui.page, 0, "selecting another palette resets the page");
+
+        let mut move_store = custom_store(&refs[..33]);
+        let mut move_ui = PalettesUi::new(&move_store);
+        assert!(select_color_at(&mut move_ui, &move_store, 32));
+        assert_eq!(move_ui.page, 1);
+        assert_eq!(ui_move_color(&mut move_store, &mut move_ui, -1), Ok(31));
+        assert_eq!(move_ui.selected_color, Some(31));
+        assert_eq!(move_ui.page, 0);
+
+        let head32: Vec<&str> = refs.iter().take(32).copied().collect();
+        let mut add_store = custom_store(&head32);
+        let mut add_ui = PalettesUi::new(&add_store);
+        assert_eq!(ui_add_color(&mut add_store, &mut add_ui, "#ffffff"), Ok(32));
+        assert_eq!(add_ui.selected_color, Some(32));
+        assert_eq!(add_ui.page, 1, "adding a colour jumps to its page");
+        assert_eq!(ui_remove_color(&mut add_store, &mut add_ui), Ok(32));
+        assert_eq!(add_store.palette_by_id("p1").unwrap().colors.len(), 32);
+        assert_eq!(add_ui.selected_color, Some(31));
+        assert_eq!(add_ui.page, 0);
+    }
+
+    #[test]
+    fn quick_palette_hotkey_validation_disable_and_commit_path() {
+        use crate::hotkey::{
+            ChordError, Hotkey, MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN,
+        };
+
+        assert_eq!(
+            validate_palette_chord(MOD_CONTROL | MOD_ALT, b'P' as u32, "Ctrl+Alt+C")
+                .unwrap()
+                .format(),
+            "Ctrl+Alt+P"
+        );
+        assert_eq!(
+            validate_palette_chord(MOD_CONTROL | MOD_ALT, b'C' as u32, "Ctrl+Alt+C"),
+            Err(PaletteChordError::PickConflict)
+        );
+        assert_eq!(
+            validate_palette_chord(0, b'C' as u32, "Ctrl+Alt+C"),
+            Err(PaletteChordError::Chord(ChordError::MissingModifier))
+        );
+        assert_eq!(
+            validate_palette_chord(MOD_CONTROL, 0x11, "Ctrl+Alt+C"),
+            Err(PaletteChordError::Chord(ChordError::ModifierOnly))
+        );
+        assert_eq!(
+            validate_palette_chord(MOD_CONTROL, 0x1B, "Ctrl+Alt+C"),
+            Err(PaletteChordError::Chord(ChordError::ReservedKey))
+        );
+        assert_eq!(
+            validate_palette_chord(MOD_CONTROL, 0xBF, "Ctrl+Alt+C"),
+            Err(PaletteChordError::Chord(ChordError::UnsupportedKey))
+        );
+        assert_eq!(
+            palette_chord_error_text(Lang::En, PaletteChordError::PickConflict),
+            "That hotkey is already used by the pick hotkey."
+        );
+        assert_eq!(
+            palette_chord_error_text(Lang::Es, PaletteChordError::PickConflict),
+            "Ese atajo ya lo usa el atajo de captura."
+        );
+        assert_eq!(
+            palette_chord_error_text(
+                Lang::En,
+                PaletteChordError::Chord(ChordError::ReservedKey)
+            ),
+            i18n::tr(Lang::En, i18n::HOTKEY_ERROR_RESERVED_KEY)
+        );
+
+        let base = crate::config::Config::default();
+        let enabled = palette_hotkey_config(
+            &base,
+            Some(Hotkey::new(MOD_CONTROL | MOD_SHIFT | MOD_WIN, b'H' as u32)),
+        );
+        assert_eq!(enabled.palette_hotkey, "Ctrl+Shift+Win+H");
+        assert_eq!(enabled.hotkey, base.hotkey);
+        let disabled = palette_hotkey_config(&enabled, None);
+        assert_eq!(disabled.palette_hotkey, "");
+        let text = crate::config::serialize_config(&disabled);
+        assert!(text.contains("palette_hotkey = \"\""));
+        assert_eq!(
+            crate::config::parse_config(&text)
+                .expect("valid saved config")
+                .palette_hotkey,
+            ""
+        );
+
+        assert_eq!(
+            palette_hotkey_label(false, Lang::En, "Ctrl+Alt+P"),
+            "Ctrl+Alt+P"
+        );
+        assert_eq!(palette_hotkey_label(false, Lang::En, ""), "Disabled");
+        assert_eq!(palette_hotkey_label(false, Lang::Es, ""), "Desactivado");
+        assert_eq!(
+            palette_hotkey_label(true, Lang::En, "Ctrl+Alt+P"),
+            i18n::tr(Lang::En, i18n::HOTKEY_RECORDING)
+        );
+    }
+
+    #[test]
+    fn advisory_repeat_guard_and_disarm_timer_do_not_rearm_when_disarmed() {
+        assert!(!key_press_is_repeat(0));
+        assert!(!key_press_is_repeat(1 << 29));
+        assert!(key_press_is_repeat(1 << 30));
+        assert!(key_press_is_repeat(0x4000_0001));
+        assert!(activation_blocked_by_repeat(true, true));
+        assert!(!activation_blocked_by_repeat(true, false));
+        assert!(!activation_blocked_by_repeat(false, true));
+
+        let mut confirm = DestructiveConfirm::default();
+        assert_eq!(
+            disarm_timer_step(&mut confirm, 1_000),
+            DisarmTimerAction::Stop,
+            "a disarmed confirmation must not reinstall a timer"
+        );
+        assert_eq!(confirm.armed(), DestructiveKind::None);
+        confirm.arm(DestructiveKind::ClearHistory, 1_000);
+        assert_eq!(
+            disarm_timer_step(&mut confirm, 1_500),
+            DisarmTimerAction::Reschedule
+        );
+        assert!(confirm.is_armed(DestructiveKind::ClearHistory));
+        assert_eq!(
+            disarm_timer_step(&mut confirm, 5_000),
+            DisarmTimerAction::DisarmAndStop
+        );
+        assert_eq!(confirm.armed(), DestructiveKind::None);
+        assert_eq!(
+            disarm_timer_step(&mut confirm, 6_000),
+            DisarmTimerAction::Stop
+        );
     }
 }

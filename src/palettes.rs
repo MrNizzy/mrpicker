@@ -593,7 +593,7 @@ mod tests {
     }
 
     #[test]
-    fn defaults_seed_three_named_palettes_with_valid_unique_colors() {
+    fn defaults_seed_default_and_three_named_palettes_with_valid_unique_colors() {
         let store = PaletteStore::defaults();
         assert_eq!(store, PaletteStore::default());
         assert!(store.palettes[0].colors.is_empty());
