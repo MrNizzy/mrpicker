@@ -72,6 +72,11 @@ uninstall target checks); `cargo test` and `cargo clippy` green before each work
 | T7b | Picker overlay polish: larger modern loupe panel, cleaner grid, centre highlight, formatted value, hint and Copied state, balanced dim | S11, S3, S7 | gentle-ai-worker | 3501717 |
 | T7c | Settings window polish: spacious layout, logo header, custom-drawn controls, segmented format/language, toggle, history tiles, focus/hover states | S11, S9, S10 | gentle-ai-worker | 9d5bb96 |
 | T7d | Anti-aliased custom-drawn shapes in the settings window + glyph-only transparent logo (regenerate assets, drop header tile) | S12, S11, S10 | gentle-ai-worker | bce6b51 |
+| T8a | Colorful fmicon logo: assets from color-swatch SVG, reproducible rasterisation, runtime icons, attribution notices | S13, S10 | gentle-ai-worker | 09e6d2a |
+| T8b | Palettes model + persistence: named palettes, colours, active id, defaults, atomic JSON, tests | S14, S10 | gentle-ai-worker | af76996 |
+| T8c | Settings Palettes management UI: tabs, CRUD palettes, HEX add/edit/remove/reorder colours | S14, S9, S10 | gentle-ai-worker | pending |
+| T8d | Overlay palette strip, Left/Right/wheel switching, swatch click copy, S save on pick | S14, S3, S7, S10 | gentle-ai-worker | pending |
+| T8e | Release 0.2.0: docs/screenshots, tag, VT scans, upstream addons.json update PR | S13, S14, S1, S6 | deferred | pending |
 
 ## Log
 
@@ -127,3 +132,26 @@ L14 (user): "[Image #1] Los bordes de las opciones se ven aserruchadas como si n
 L15 (evidence): T7d commit above: software AA raster (src/raster.rs) for all custom-drawn shapes in the settings window, glyph-only transparent accent-blue logo in assets (PNG/ICO/BGRA) and header tile removed. Visual smokes: 3x zoom of format cards shows smooth anti-aliased rounded corners/circles with crisp ClearType text; header/window title show the blue pipette alone. Checks: 161 tests pass, clippy clean, release exe 1,104,384 bytes, zip/entry refreshed.
 
 L16 (user): "Deja el icono en blanco". Logo glyph stroke switched from accent blue to white (transparent background unchanged); PNG/ICO/BGRA regenerated, appicon test updated, zip/entry refreshed.
+
+S13 Colorful app logo and attribution: user request verbatim: "me gustaría cambiar el icono de la app por este:" followed by the fmicon
+`color-swatch-glass` SVG and "por lo que tocaría darle atribución a: https://github.com/Kakahaja07/fmicon#licence ¿no es así?"; then chose the
+colorful variant `fmicon-color:color-swatch` (packages/svg/icons/color/color-swatch.svg from Kakahaja07/fmicon). Use it as the app logo in
+store PNG/ICO, tray, window and settings header (transparent background), and keep the attribution required by CC BY 4.0: the icon artwork is
+adapted from "7000 Free UI Icons" by Cristian Muñoz (CC BY 4.0), shared via fmicon by Prashant Sharma; keep a notice file with the icon files
+(assets/ICON-LICENSE.md or equivalent) and THIRD-PARTY-NOTICES.md + README credit, stating the changes (rasterized/resized for the app icon).
+
+S14 Colour palettes: create, edit, rename, delete and switch between named colour palettes ("para que se pueda intercambiar entre paletas
+dependiendo del uso"). User's chosen design: manage palettes in Settings (list, + New, rename, delete, edit colours, set active); the overlay
+shows a strip of the active palette's swatches; change palette with Left/Right arrow keys or the mouse wheel while the overlay is open; click
+a palette swatch copies its colour; after a pick the confirmation offers `S` to save the picked colour to the active palette; Settings also
+adds/edits/removes/reorders colours manually by HEX; fresh state seeds 2-3 editable/deletable example palettes (Material, Tailwind, Web).
+Limits/rules: colours normalized `#rrggbb` lowercase with validation; dedupe within a palette; up to 16 colours per palette and 20 palettes;
+names trimmed 1-32 chars; deleting the active palette makes another remaining one active (or none when empty); palette state lives in its own
+JSON file in the same directory as the history state file (`mrpicker-palettes.json`), written atomically, tolerant to missing/corrupt files;
+all existing behaviour and S7 budgets stay intact.
+
+L17 (user): "Vale, entiendo, me gustaría cambiar el icono de la app por este: <SVG fmicon color-swatch-glass> [Image #1] por lo que tocaría darle atribución a: https://github.com/Kakahaja07/fmicon#licence ¿no es así?, ¿te parece bien esa versión o la colorida también? y otra feature que me gustaría agregarle a mrpicker, es que se puedan crear paletas de colores, editarlos y borrarlos, para que se pueda intercambiar entre paletas dependiendo del uso"
+
+L18 (answers): icon = "Colorida (fmicon-color:color-swatch)"; palettes UX = "Ajustes + tira en el overlay" (Ajustes › Paletas: lista, + Nueva, renombrar, editar colores, borrar, marcar activa; Overlay: tira de swatches de la paleta activa; cambiar paleta con ←/→ o rueda; click copia); adding colours = "Tras capturar + manual" (Pick → confirmación: Copied · [S] Save to palette (opcional); Ajustes: campo HEX para agregar/editar; quitar y reordenar); initial palettes = "Incluir 2–3 paletas de ejemplo" (Material, Tailwind, Web, editables/borrables).
+
+L19 (evidence): T8a (colorful fmicon logo) and T8b (palettes model/persistence): icon SVG matches fmicon color-swatch verbatim, transparent PNG/ICO/BGRA rendered via headless Edge script, attribution in THIRD-PARTY-NOTICES.md + assets/ICON-LICENSE.md; palettes module with Material/Tailwind/Web seeded defaults, CRUD/reorder/cycle, atomic mrpicker-palettes.json in the state directory. Checks: cargo test --locked 185 passed, clippy clean, release build ok.
