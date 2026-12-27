@@ -1168,7 +1168,8 @@ pub fn hit_test(x: i32, y: i32, history_len: usize) -> HitTarget {
             return HitTarget::Control(FOCUS_LANG_SYSTEM + index);
         }
     }
-    if history_len > 0 && clear_history_rect().contains(x, y) {
+    // Clear stays reachable even with an empty history so a failed clear save can be retried.
+    if clear_history_rect().contains(x, y) {
         return HitTarget::Control(FOCUS_CLEAR_HISTORY);
     }
     let visible = history_len.min(HISTORY_LIMIT);
@@ -1260,7 +1261,8 @@ pub fn general_focus_enabled(focus: usize, history_len: usize) -> bool {
         | FOCUS_LANG_ENGLISH
         | FOCUS_LANG_SPANISH => true,
         FOCUS_HISTORY_GRID => history_len > 0,
-        FOCUS_CLEAR_HISTORY => history_len > 0,
+        // Clearing an empty history retries saving the cleared state.
+        FOCUS_CLEAR_HISTORY => true,
         _ => false,
     }
 }
@@ -2183,9 +2185,11 @@ mod platform {
 
     fn begin_or_confirm_clear(ctx: &mut SettingsContext) {
         if ctx.host().history.is_empty() {
-            if disarm_destructive(ctx) {
-                ctx.repaint();
-            }
+            // Nothing to lose: retry persisting the cleared state (e.g. after a failed save).
+            let _ = disarm_destructive(ctx);
+            stop_disarm_timer(ctx);
+            clear_history(ctx);
+            ctx.repaint();
             return;
         }
         let now = ctx.now_ms();
@@ -3315,7 +3319,7 @@ mod platform {
             scene,
             clear,
             &clear_label(clear_armed, ctx.lang),
-            has_history,
+            true,
             ctx.has_focus && ctx.focus == FOCUS_CLEAR_HISTORY,
             ctx.hover == HitTarget::Control(FOCUS_CLEAR_HISTORY),
             ctx.pressed == HitTarget::Control(FOCUS_CLEAR_HISTORY),
@@ -5258,8 +5262,8 @@ mod tests {
         );
         assert_eq!(
             next_general_focus(FOCUS_LANG_SPANISH, false, 0),
-            FOCUS_TAB_GENERAL,
-            "empty history skips the history grid and Clear"
+            FOCUS_CLEAR_HISTORY,
+            "empty history skips the history grid but keeps Clear retryable"
         );
         assert_eq!(
             next_general_focus(FOCUS_LANG_SPANISH, false, 3),
@@ -5275,11 +5279,11 @@ mod tests {
         );
         assert_eq!(
             next_general_focus(FOCUS_TAB_GENERAL, true, 0),
-            FOCUS_LANG_SPANISH
+            FOCUS_CLEAR_HISTORY
         );
         assert_eq!(
             sync_general_focus(FOCUS_CLEAR_HISTORY, 0),
-            FOCUS_TAB_GENERAL
+            FOCUS_CLEAR_HISTORY
         );
         assert_eq!(sync_general_focus(FOCUS_CLEAR_HISTORY, 1), FOCUS_CLEAR_HISTORY);
 
@@ -5293,7 +5297,7 @@ mod tests {
         seen.sort_unstable();
         assert_eq!(seen, (0..GENERAL_FOCUS_ORDER.len()).collect::<Vec<_>>());
 
-        assert!(!general_focus_enabled(FOCUS_CLEAR_HISTORY, 0));
+        assert!(general_focus_enabled(FOCUS_CLEAR_HISTORY, 0));
         assert!(general_focus_enabled(FOCUS_CLEAR_HISTORY, 1));
         assert!(!general_focus_enabled(FOCUS_HISTORY_GRID, 0));
         assert!(general_focus_enabled(FOCUS_HISTORY_GRID, 1));
@@ -5414,8 +5418,8 @@ mod tests {
         let clear = clear_history_rect();
         assert_eq!(
             hit_test(clear.left + 4, clear.top + 4, 0),
-            HitTarget::None,
-            "Clear is disabled when history is empty"
+            HitTarget::Control(FOCUS_CLEAR_HISTORY),
+            "Clear stays reachable with an empty history to retry saving"
         );
         assert_eq!(
             hit_test(clear.left + 4, clear.top + 4, 1),
