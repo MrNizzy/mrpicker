@@ -44,12 +44,12 @@ pub const LOUPE_GAP: i32 = 12;
 pub const DIM_PERCENT: u32 = 50;
 pub const FRAME_INTERVAL_MS: u32 = 16;
 pub const TIMER_ID: usize = 1;
-pub const CONFIRMATION_MS: u32 = 1400;
-pub const CONFIRMATION_RESULT_MS: u32 = 600;
+/// How long the Copied / pick result confirmation stays visible before the
+/// overlay closes.
+pub const CONFIRMATION_MS: u32 = 1200;
 pub const CONFIRM_TIMER_ID: usize = 2;
 pub const VK_LEFT_CODE: u32 = 0x25;
 pub const VK_RIGHT_CODE: u32 = 0x27;
-pub const VK_S_CODE: u32 = 0x53;
 pub const BAR_TILE_PX: i32 = 24;
 pub const BAR_TILE_GAP: i32 = 4;
 pub const BAR_TILE_PITCH: i32 = BAR_TILE_PX + BAR_TILE_GAP;
@@ -97,7 +97,7 @@ pub enum CopyStatus {
     CopyFailed,
 }
 
-/// Active palette snapshot used by the overlay strip and save hint.
+/// Active palette snapshot used by the overlay strip and pick confirmation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActivePaletteView {
     pub name: String,
@@ -115,21 +115,15 @@ impl ActivePaletteView {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ConfirmState {
     pub active: bool,
-    pub allow_save: bool,
-    pub resolved: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SaveAction {
-    Ignore,
-    Save,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveOutcome {
     Added,
     AlreadyPresent,
+    Full,
     Failed,
+    NoPalette,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -140,37 +134,12 @@ pub enum PaletteBarHit {
 }
 
 impl ConfirmState {
-    pub fn begin_screen_pick(&mut self) {
+    pub fn begin(&mut self) {
         self.active = true;
-        self.allow_save = true;
-        self.resolved = false;
-    }
-
-    pub fn begin_swatch_copy(&mut self) {
-        self.active = true;
-        self.allow_save = false;
-        self.resolved = false;
     }
 
     pub fn end(&mut self) {
         *self = Self::default();
-    }
-
-    pub fn mark_resolved(&mut self) {
-        self.resolved = true;
-    }
-
-    pub fn save_action(&self, is_s_key: bool, has_active_palette: bool) -> SaveAction {
-        if self.active
-            && self.allow_save
-            && !self.resolved
-            && is_s_key
-            && has_active_palette
-        {
-            SaveAction::Save
-        } else {
-            SaveAction::Ignore
-        }
     }
 }
 
@@ -694,7 +663,7 @@ pub fn clamp_loupe_position_avoiding_bar(
     clamp_loupe_position(cursor, loupe_size, bounds, gap)
 }
 
-/// Snapshot of the active palette for the strip and the S save hint.
+/// Snapshot of the active palette for the strip and pick confirmation.
 pub fn active_palette_view(
     store: &crate::palettes::PaletteStore,
 ) -> Option<ActivePaletteView> {
@@ -713,7 +682,9 @@ pub fn active_palette_view(
 }
 
 /// Adds the picked colour to the active palette and persists atomically. The
-/// in-memory store only changes when persistence succeeds.
+/// in-memory store only changes when persistence succeeds. A full palette is
+/// reported separately and never evicts existing colours; a missing active
+/// palette is reported as `NoPalette` so the confirmation can stay plain.
 pub fn save_picked_color<F>(
     store: &mut crate::palettes::PaletteStore,
     rgb: Rgb,
@@ -724,11 +695,11 @@ where
 {
     let Some(active_id) = store.active.clone() else {
         eprintln!("mrpicker: no active palette to save colour");
-        return SaveOutcome::Failed;
+        return SaveOutcome::NoPalette;
     };
     if store.palette_by_id(&active_id).is_none() {
         eprintln!("mrpicker: active palette is missing");
-        return SaveOutcome::Failed;
+        return SaveOutcome::NoPalette;
     }
     let mut candidate = store.clone();
     match candidate.add_color(&active_id, &rgb.to_hex()) {
@@ -743,10 +714,47 @@ where
                 SaveOutcome::Failed
             }
         },
+        Err(crate::palettes::PaletteError::TooManyColors) => SaveOutcome::Full,
         Err(error) => {
             eprintln!("mrpicker: could not add colour to palette: {error}");
             SaveOutcome::Failed
         }
+    }
+}
+
+/// Pure pick-confirmation copy: the copied value (in the configured format)
+/// plus the palette save outcome, localized in EN/ES. `copy_ok == false` keeps
+/// the copy failure visible while still reporting an independent palette save.
+pub fn pick_confirmation_text(
+    lang: Lang,
+    copied_value: &str,
+    copy_ok: bool,
+    outcome: SaveOutcome,
+    palette_name: Option<&str>,
+) -> String {
+    let prefix = if copy_ok {
+        crate::i18n::tr_fmt(lang, crate::i18n::OVERLAY_COPIED_VALUE_FORMAT, copied_value)
+    } else {
+        crate::i18n::tr(lang, crate::i18n::OVERLAY_COPY_FAILED).to_string()
+    };
+    let suffix = match outcome {
+        SaveOutcome::Added => palette_name.map(|name| {
+            crate::i18n::tr_fmt(lang, crate::i18n::OVERLAY_SAVE_ADDED_FORMAT, name)
+        }),
+        SaveOutcome::AlreadyPresent => palette_name.map(|name| {
+            crate::i18n::tr_fmt(lang, crate::i18n::OVERLAY_SAVE_ALREADY_FORMAT, name)
+        }),
+        SaveOutcome::Full => palette_name.map(|name| {
+            crate::i18n::tr_fmt(lang, crate::i18n::OVERLAY_SAVE_FULL_FORMAT, name)
+        }),
+        SaveOutcome::Failed => {
+            Some(crate::i18n::tr(lang, crate::i18n::OVERLAY_SAVE_FAILED).to_string())
+        }
+        SaveOutcome::NoPalette => None,
+    };
+    match suffix {
+        Some(suffix) => format!("{prefix} · {suffix}"),
+        None => prefix,
     }
 }
 
@@ -1262,8 +1270,6 @@ const WM_APP_OVERLAY_PICK: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP
 const WM_APP_OVERLAY_CANCEL: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 0x22;
 #[cfg(windows)]
 const WM_APP_OVERLAY_CYCLE: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 0x23;
-#[cfg(windows)]
-const WM_APP_OVERLAY_SAVE: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 0x24;
 
 #[cfg(windows)]
 pub use platform::pick_once;
@@ -1275,9 +1281,7 @@ mod platform {
     use crate::color::Rgb;
     use crate::format::{ColorFormat, format_color, format_overlay_value};
     use crate::i18n::{
-        Lang, OVERLAY_COPIED, OVERLAY_COPY_FAILED, OVERLAY_HINT, OVERLAY_PALETTE_SWITCH_HINT,
-        OVERLAY_SAVE_ADDED_FORMAT, OVERLAY_SAVE_ALREADY_FORMAT,
-        OVERLAY_SAVE_FAILED, OVERLAY_SAVE_HINT_FORMAT, tr, tr_fmt,
+        Lang, OVERLAY_COPIED, OVERLAY_COPY_FAILED, OVERLAY_HINT, OVERLAY_PALETTE_SWITCH_HINT, tr,
     };
     use crate::palettes::PaletteStore;
     use std::ffi::c_void;
@@ -1551,8 +1555,7 @@ mod platform {
 
     struct RenderState<'a> {
         copy_status: Option<CopyStatus>,
-        save_result: Option<(SaveOutcome, &'a str)>,
-        save_hint_palette: Option<&'a str>,
+        pick_result: Option<(SaveOutcome, Option<&'a str>)>,
     }
 
     struct LoupeSurface {
@@ -1573,7 +1576,7 @@ mod platform {
             let value_font = create_ui_font(-20, 700);
             let secondary_font = create_ui_font(-13, 400);
             let hint_font = create_ui_font(-12, 400);
-            let badge_font = create_ui_font(-13, 600);
+            let badge_font = create_ui_font(-12, 600);
             Ok(Self {
                 surface,
                 base,
@@ -1596,8 +1599,7 @@ mod platform {
         ) {
             let RenderState {
                 copy_status,
-                save_result,
-                save_hint_palette,
+                pick_result,
             } = state;
             let stride = PANEL_W as usize * 4;
             let pixels = self.surface.pixels();
@@ -1636,23 +1638,28 @@ mod platform {
 
             let (primary, secondary) = format_overlay_value(color, default_format);
             let mut badge_rect: Option<(Rect, String, Rgb)> = None;
-            if let Some((outcome, palette_name)) = save_result {
-                let (background, color_text, text) = match outcome {
-                    SaveOutcome::Added => (
-                        self.palette.accent,
-                        self.palette.accent_text,
-                        tr_fmt(self.lang, OVERLAY_SAVE_ADDED_FORMAT, palette_name),
-                    ),
-                    SaveOutcome::AlreadyPresent => (
+            if let Some((outcome, palette_name)) = pick_result {
+                let copy_ok = copy_status == Some(CopyStatus::Copied);
+                let copied_value = format_color(color, default_format);
+                let text = super::pick_confirmation_text(
+                    self.lang,
+                    &copied_value,
+                    copy_ok,
+                    outcome,
+                    palette_name,
+                );
+                let error = !copy_ok || outcome == SaveOutcome::Failed;
+                let muted = outcome == SaveOutcome::AlreadyPresent
+                    || outcome == SaveOutcome::Full;
+                let (background, color_text) = if error {
+                    (self.palette.error, self.palette.error_text)
+                } else if muted {
+                    (
                         mix_color(self.palette.accent, self.palette.card_bg, 0.35),
                         self.palette.accent_text,
-                        tr_fmt(self.lang, OVERLAY_SAVE_ALREADY_FORMAT, palette_name),
-                    ),
-                    SaveOutcome::Failed => (
-                        self.palette.error,
-                        self.palette.error_text,
-                        tr(self.lang, OVERLAY_SAVE_FAILED).to_string(),
-                    ),
+                    )
+                } else {
+                    (self.palette.accent, self.palette.accent_text)
                 };
                 let pill = Rect {
                     left: PANEL_PAD,
@@ -1777,29 +1784,6 @@ mod platform {
                 text_rects.push(hint_rect);
             }
 
-            // Save hint beside the Copied badge on eligible screen picks.
-            if save_result.is_none()
-                && copy_status.is_some()
-                && let Some(palette_name) = save_hint_palette
-            {
-                let badge = super::status_badge_rect().offset(card_offset.0, card_offset.1);
-                let hint_rect = (
-                    badge.right() + 6,
-                    dy + HINT_TOP,
-                    dx + CARD_W - PANEL_PAD,
-                    dy + HINT_TOP + HINT_HEIGHT,
-                );
-                let text = tr_fmt(self.lang, OVERLAY_SAVE_HINT_FORMAT, palette_name);
-                draw_text(
-                    hdc,
-                    self.hint_font,
-                    &text,
-                    hint_rect,
-                    self.palette.text,
-                    DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
-                );
-                text_rects.push(hint_rect);
-            }
             unsafe {
                 let _ = GdiFlush();
             }
@@ -2098,20 +2082,17 @@ mod platform {
                     reserved_top,
                 );
             }
-            let save_owned = self.save_result.clone();
-            let save_ref = save_owned
-                .as_ref()
-                .map(|(outcome, name)| (*outcome, name.as_str()));
-            let save_hint_name = if self.confirmation.active
-                && self.confirmation.allow_save
-                && !self.confirmation.resolved
-            {
-                self.palettes
-                    .active_palette()
-                    .map(|palette| palette.name.clone())
-            } else {
-                None
-            };
+            let pick_owned = self.save_result.clone();
+            let pick_ref = pick_owned.as_ref().map(|(outcome, name)| {
+                (
+                    *outcome,
+                    if name.is_empty() {
+                        None
+                    } else {
+                        Some(name.as_str())
+                    },
+                )
+            });
             self.loupe_surface.render(
                 &self.frame,
                 self.rendered_cursor,
@@ -2119,8 +2100,7 @@ mod platform {
                 self.default_format,
                 RenderState {
                     copy_status: self.copy_status,
-                    save_result: save_ref,
-                    save_hint_palette: save_hint_name.as_deref(),
+                    pick_result: pick_ref,
                 },
             );
             if !self.loupe_hwnd.0.is_null() {
@@ -2272,10 +2252,10 @@ mod platform {
                 CopyStatus::CopyFailed
             });
             self.save_result = None;
-            self.confirmation.begin_swatch_copy();
+            self.confirmation.begin();
             self.outcome = Some(PickOutcome::Picked(color));
             self.redraw(false);
-            self.arm_confirmation(CONFIRMATION_RESULT_MS);
+            self.arm_confirmation(CONFIRMATION_MS);
         }
 
         fn on_pick(&mut self, point: (i32, i32)) {
@@ -2321,6 +2301,19 @@ mod platform {
                 return;
             };
             let copied = self.copy_color(color);
+            let palette_name = self
+                .palettes
+                .active_palette()
+                .map(|palette| palette.name.clone());
+            let save_outcome = save_picked_color(&mut self.palettes, color, |store| {
+                store.save_to_env()
+            });
+            let saved_name = palette_name.unwrap_or_else(|| {
+                self.palettes
+                    .active_palette()
+                    .map(|palette| palette.name.clone())
+                    .unwrap_or_default()
+            });
             self.stop_timer();
             self.pending_cursor = point;
             self.rendered_cursor = point;
@@ -2330,17 +2323,15 @@ mod platform {
             } else {
                 CopyStatus::CopyFailed
             });
-            self.save_result = None;
-            self.confirmation.begin_screen_pick();
+            self.save_result = Some((save_outcome, saved_name));
+            self.confirmation.begin();
             self.outcome = Some(PickOutcome::Picked(color));
+            self.update_bar();
             self.redraw(true);
             self.arm_confirmation(CONFIRMATION_MS);
         }
 
         fn cycle_palette(&mut self, direction: i8) {
-            if self.confirmation.active && self.confirmation.resolved {
-                return;
-            }
             let changed =
                 cycle_active_palette(&mut self.palettes, direction, |store| store.save_to_env());
             if !changed {
@@ -2349,27 +2340,6 @@ mod platform {
             self.bar_hover.reset();
             self.update_bar();
             self.redraw(true);
-        }
-
-        fn on_save_key(&mut self) {
-            let has_palette = self.palettes.active_palette().is_some();
-            if self.confirmation.save_action(true, has_palette) != SaveAction::Save {
-                return;
-            }
-            self.confirmation.mark_resolved();
-            let palette_name = self
-                .palettes
-                .active_palette()
-                .map(|palette| palette.name.clone())
-                .unwrap_or_default();
-            let outcome = save_picked_color(&mut self.palettes, self.display_color, |store| {
-                store.save_to_env()
-            });
-            self.save_result = Some((outcome, palette_name));
-            self.copy_status = None;
-            self.update_bar();
-            self.redraw(true);
-            self.arm_confirmation(CONFIRMATION_RESULT_MS);
         }
 
         fn shutdown(&mut self) {
@@ -2449,10 +2419,6 @@ mod platform {
                 WM_APP_OVERLAY_CYCLE => {
                     let direction = if wparam.0 == 0 { -1 } else { 1 };
                     runtime.cycle_palette(direction);
-                    return LRESULT(0);
-                }
-                WM_APP_OVERLAY_SAVE => {
-                    runtime.on_save_key();
                     return LRESULT(0);
                 }
                 WM_APP_OVERLAY_CANCEL => {
@@ -2584,17 +2550,6 @@ mod platform {
                         }
                         return LRESULT(1);
                     }
-                    if info.vkCode == VK_S_CODE {
-                        unsafe {
-                            let _ = PostMessageW(
-                                target,
-                                WM_APP_OVERLAY_SAVE,
-                                WPARAM(0),
-                                LPARAM(0),
-                            );
-                        }
-                        return LRESULT(1);
-                    }
                 }
             }
         }
@@ -2714,8 +2669,7 @@ mod platform {
             default_format,
             RenderState {
                 copy_status: None,
-                save_result: None,
-                save_hint_palette: None,
+                pick_result: None,
             },
         );
         let initial_reserved = palette_bar_reserved_top(bar_monitor, initial_has_bar);
@@ -3345,7 +3299,7 @@ mod tests {
     fn palette_cycle_inputs_map_previous_for_left_and_wheel_up() {
         assert_eq!(cycle_direction_for_key(VK_LEFT_CODE), Some(-1));
         assert_eq!(cycle_direction_for_key(VK_RIGHT_CODE), Some(1));
-        assert_eq!(cycle_direction_for_key(VK_S_CODE), None);
+        assert_eq!(cycle_direction_for_key(0x53), None, "S is not a cycle key");
         assert_eq!(cycle_direction_for_key(0x0D), None);
 
         assert_eq!(cycle_direction_for_wheel(120), Some(-1));
@@ -3492,25 +3446,19 @@ mod tests {
     }
 
     #[test]
-    fn confirm_state_machine_saves_only_eligible_screen_picks_once() {
+    fn confirmation_state_tracks_active_only_and_s_key_does_nothing() {
         let mut state = ConfirmState::default();
-        assert_eq!(state.save_action(true, true), SaveAction::Ignore);
-        state.begin_swatch_copy();
-        assert_eq!(state.save_action(true, true), SaveAction::Ignore);
+        assert!(!state.active);
+        state.begin();
+        assert!(state.active);
         state.end();
+        assert_eq!(state, ConfirmState::default());
 
-        state.begin_screen_pick();
-        assert_eq!(state.save_action(false, true), SaveAction::Ignore);
-        assert_eq!(state.save_action(true, false), SaveAction::Ignore);
-        assert_eq!(state.save_action(true, true), SaveAction::Save);
-        state.mark_resolved();
-        assert_eq!(state.save_action(true, true), SaveAction::Ignore);
-        state.end();
-        assert!(!state.active && !state.allow_save && !state.resolved);
+        assert_eq!(cycle_direction_for_key(0x53), None, "S has no overlay action");
     }
 
     #[test]
-    fn save_picked_color_adds_dedupes_and_rolls_back_on_failure() {
+    fn save_picked_color_classifies_added_duplicate_full_failure_and_missing() {
         use crate::palettes::{MAX_COLORS, Palette, PaletteStore};
 
         let mut store = PaletteStore::defaults();
@@ -3557,9 +3505,18 @@ mod tests {
                 called = true;
                 Ok(())
             }),
-            SaveOutcome::Failed
+            SaveOutcome::NoPalette
         );
         assert!(!called);
+
+        let missing_active = PaletteStore {
+            palettes: Vec::new(),
+            active: Some("ghost".to_string()),
+        };
+        assert_eq!(
+            save_picked_color(&mut { missing_active }, rgb, |_| Ok(())),
+            SaveOutcome::NoPalette
+        );
 
         let colors: Vec<String> = (0..MAX_COLORS)
             .map(|index| format!("#{index:06x}"))
@@ -3573,18 +3530,118 @@ mod tests {
             active: Some("p1".to_string()),
         };
         let snapshot = full.clone();
+        let mut persisted = false;
         assert_eq!(
-            save_picked_color(&mut full, Rgb::new(1, 2, 3), |_| Ok(())),
-            SaveOutcome::Failed
+            save_picked_color(&mut full, Rgb::new(1, 2, 3), |_| {
+                persisted = true;
+                Ok(())
+            }),
+            SaveOutcome::Full
+        );
+        assert!(!persisted, "full palette rejects without touching disk");
+        assert_eq!(full, snapshot, "full palette never evicts");
+        assert_eq!(
+            save_picked_color(&mut full, crate::color::parse_hex("#000000").unwrap(), |_| Ok(())),
+            SaveOutcome::AlreadyPresent,
+            "existing colour stays a no-op when full"
         );
         assert_eq!(full, snapshot);
     }
 
     #[test]
-    fn confirmation_timings_allow_s_and_close_shortly_after_result() {
-        assert!((1200..=2500).contains(&CONFIRMATION_MS));
-        assert!((500..=700).contains(&CONFIRMATION_RESULT_MS));
-        const { assert!(CONFIRMATION_MS > CONFIRMATION_RESULT_MS) };
+    fn pick_confirmation_text_is_localized_for_every_outcome_and_copy_failure() {
+        use crate::i18n::Lang;
+        assert_eq!(
+            pick_confirmation_text(Lang::En, "#ff6a1a", true, SaveOutcome::Added, Some("Default")),
+            "Copied #ff6a1a · Saved to Default"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::Es, "#ff6a1a", true, SaveOutcome::Added, Some("Default")),
+            "Copiado #ff6a1a · Guardado en Default"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::En, "#ff6a1a", true, SaveOutcome::AlreadyPresent, Some("Default")),
+            "Copied #ff6a1a · Already in Default"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::Es, "#ff6a1a", true, SaveOutcome::AlreadyPresent, Some("Default")),
+            "Copiado #ff6a1a · Ya está en Default"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::En, "#ff6a1a", true, SaveOutcome::Full, Some("Default")),
+            "Copied #ff6a1a · Default is full"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::Es, "#ff6a1a", true, SaveOutcome::Full, Some("Default")),
+            "Copiado #ff6a1a · Default está llena"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::En, "#ff6a1a", true, SaveOutcome::Failed, Some("Default")),
+            "Copied #ff6a1a · Could not save palette"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::Es, "#ff6a1a", true, SaveOutcome::Failed, Some("Default")),
+            "Copiado #ff6a1a · No se pudo guardar la paleta"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::En, "#ff6a1a", true, SaveOutcome::NoPalette, None),
+            "Copied #ff6a1a"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::Es, "#ff6a1a", true, SaveOutcome::NoPalette, None),
+            "Copiado #ff6a1a"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::En, "rgb(255, 128, 0)", true, SaveOutcome::Added, Some("Default")),
+            "Copied rgb(255, 128, 0) · Saved to Default",
+            "uses the formatted copied value"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::En, "#ff6a1a", false, SaveOutcome::Added, Some("Default")),
+            "Copy failed · Saved to Default"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::Es, "#ff6a1a", false, SaveOutcome::Added, Some("Default")),
+            "Error al copiar · Guardado en Default"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::En, "#ff6a1a", false, SaveOutcome::AlreadyPresent, Some("Default")),
+            "Copy failed · Already in Default"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::Es, "#ff6a1a", false, SaveOutcome::AlreadyPresent, Some("Default")),
+            "Error al copiar · Ya está en Default"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::En, "#ff6a1a", false, SaveOutcome::Full, Some("Default")),
+            "Copy failed · Default is full"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::Es, "#ff6a1a", false, SaveOutcome::Full, Some("Default")),
+            "Error al copiar · Default está llena"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::En, "#ff6a1a", false, SaveOutcome::Failed, Some("Default")),
+            "Copy failed · Could not save palette"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::Es, "#ff6a1a", false, SaveOutcome::Failed, Some("Default")),
+            "Error al copiar · No se pudo guardar la paleta"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::En, "#ff6a1a", false, SaveOutcome::NoPalette, None),
+            "Copy failed"
+        );
+        assert_eq!(
+            pick_confirmation_text(Lang::Es, "#ff6a1a", false, SaveOutcome::NoPalette, None),
+            "Error al copiar"
+        );
+    }
+
+    #[test]
+    fn confirmation_timing_is_a_short_readable_window() {
+        assert_eq!(CONFIRMATION_MS, 1200);
+        assert!((900..=1500).contains(&CONFIRMATION_MS));
     }
 
     #[test]
