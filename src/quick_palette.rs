@@ -331,15 +331,36 @@ pub enum QuickPanelKey {
 /// palettes, arrows move the grid selection, Enter/Space copies the selection
 /// and digits `1`–`9`/`0` (top row or numpad) copy swatches #1–#10.
 pub fn map_quick_panel_key(vk: u32, shift: bool) -> Option<QuickPanelKey> {
+    map_quick_panel_key_with_modifiers(vk, shift, false, false, false)
+}
+
+/// Modifier-aware mapping used by the keyboard hook: keys carrying Ctrl, Alt
+/// or Win are never consumed, so the configured palette hotkey (even one that
+/// uses a mapped key such as Ctrl+Shift+9) and OS shortcuts like Alt+Tab or
+/// Win+arrow keep working while the panel is open. Shift is only meaningful
+/// for Tab (reverse palette cycle); other keys require no Shift.
+pub fn map_quick_panel_key_with_modifiers(
+    vk: u32,
+    shift: bool,
+    ctrl: bool,
+    alt: bool,
+    win: bool,
+) -> Option<QuickPanelKey> {
+    if ctrl || alt || win {
+        return None;
+    }
     match vk {
         0x1B => Some(QuickPanelKey::Close),
         0x09 => Some(QuickPanelKey::CyclePalette(if shift { -1 } else { 1 })),
-        0x0D | 0x20 => Some(QuickPanelKey::CopySelected),
-        0x25 => Some(QuickPanelKey::MoveSelection(SelectionMove::Left)),
-        0x26 => Some(QuickPanelKey::MoveSelection(SelectionMove::Up)),
-        0x27 => Some(QuickPanelKey::MoveSelection(SelectionMove::Right)),
-        0x28 => Some(QuickPanelKey::MoveSelection(SelectionMove::Down)),
-        other => crate::overlay::digit_swatch_index(other).map(QuickPanelKey::CopyIndex),
+        0x0D | 0x20 if !shift => Some(QuickPanelKey::CopySelected),
+        0x25 if !shift => Some(QuickPanelKey::MoveSelection(SelectionMove::Left)),
+        0x26 if !shift => Some(QuickPanelKey::MoveSelection(SelectionMove::Up)),
+        0x27 if !shift => Some(QuickPanelKey::MoveSelection(SelectionMove::Right)),
+        0x28 if !shift => Some(QuickPanelKey::MoveSelection(SelectionMove::Down)),
+        other if !shift => {
+            crate::overlay::digit_swatch_index(other).map(QuickPanelKey::CopyIndex)
+        }
+        _ => None,
     }
 }
 
@@ -624,7 +645,9 @@ mod platform {
         HFONT, HGDIOBJ,
     };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_SHIFT};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetAsyncKeyState, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{
         CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
         GetMessageW, GetSystemMetrics, GetWindowLongPtrW, HHOOK, HMENU, IDC_ARROW,
@@ -1426,10 +1449,16 @@ mod platform {
                 let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
                 let active = ACTIVE_PANEL.load(Ordering::SeqCst);
                 if active != 0 {
-                    let shift = unsafe {
-                        (GetAsyncKeyState(VK_SHIFT.0 as i32) as u16 & 0x8000) != 0
+                    let down = |vk: i32| unsafe {
+                        (GetAsyncKeyState(vk) as u16 & 0x8000) != 0
                     };
-                    if map_quick_panel_key(info.vkCode, shift).is_some() {
+                    let shift = down(VK_SHIFT.0 as i32);
+                    let ctrl = down(VK_CONTROL.0 as i32);
+                    let alt = down(VK_MENU.0 as i32);
+                    let win = down(VK_LWIN.0 as i32) || down(VK_RWIN.0 as i32);
+                    if map_quick_panel_key_with_modifiers(info.vkCode, shift, ctrl, alt, win)
+                        .is_some()
+                    {
                         let target = HWND(active as *mut c_void);
                         unsafe {
                             let _ = PostMessageW(
@@ -1940,6 +1969,45 @@ mod tests {
         for other in [0x41u32, 0x50, 0xBD, 0x70] {
             assert_eq!(map_quick_panel_key(other, false), None);
         }
+        // Modifier-aware matching never consumes modified keys: the configured
+        // palette hotkey and OS shortcuts must reach their normal targets.
+        assert_eq!(
+            map_quick_panel_key_with_modifiers(0x39, true, true, false, false),
+            None,
+            "Ctrl+Shift+9 is left for the palette hotkey toggle"
+        );
+        assert_eq!(
+            map_quick_panel_key_with_modifiers(0x09, false, false, true, false),
+            None,
+            "Alt+Tab is never swallowed"
+        );
+        assert_eq!(
+            map_quick_panel_key_with_modifiers(0x25, false, false, false, true),
+            None,
+            "Win+arrow is never swallowed"
+        );
+        assert_eq!(
+            map_quick_panel_key_with_modifiers(0x31, false, true, false, false),
+            None,
+            "Ctrl+1 is not copy swatch"
+        );
+        assert_eq!(
+            map_quick_panel_key_with_modifiers(0x31, true, false, false, false),
+            None,
+            "Shift+1 is not copy swatch"
+        );
+        assert_eq!(
+            map_quick_panel_key_with_modifiers(0x0D, true, false, false, false),
+            None
+        );
+        assert_eq!(
+            map_quick_panel_key_with_modifiers(0x25, true, false, false, false),
+            None
+        );
+        assert_eq!(
+            map_quick_panel_key_with_modifiers(0x39, false, false, false, false),
+            Some(QuickPanelKey::CopyIndex(8))
+        );
         assert_eq!(
             crate::overlay::cycle_direction_for_wheel(120),
             Some(-1),
