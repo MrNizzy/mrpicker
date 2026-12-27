@@ -15,8 +15,10 @@
 # Requirements:
 #   - Windows PowerShell 5.1+ (System.Drawing)
 #   - Microsoft Edge or Brave installed (pass -Browser <path> to override, or
-#     set MRPICKER_BROWSER); the current user profile is not touched because
-#     each render uses a throwaway --user-data-dir under the system temp dir
+#     set MRPICKER_BROWSER; an explicit -Browser or MRPICKER_BROWSER path must
+#     exist or the script fails instead of falling back to another browser);
+#     the current user profile is not touched because each render uses a
+#     throwaway --user-data-dir under the system temp dir
 #   - assets/mrpicker.svg present (source artwork, kept unchanged)
 #
 # Usage:
@@ -47,13 +49,20 @@ $svgText = Get-Content -LiteralPath $svgPath -Raw
 function Resolve-Browser {
     param([string]$Explicit)
 
-    $candidates = New-Object System.Collections.Generic.List[string]
+    # An explicit override must be honoured, never silently skipped.
     if (-not [string]::IsNullOrWhiteSpace($Explicit)) {
-        $candidates.Add($Explicit)
+        if (-not (Test-Path -LiteralPath $Explicit -PathType Leaf)) {
+            throw "Browser override not found: $Explicit"
+        }
+        return (Resolve-Path -LiteralPath $Explicit).Path
     }
     if (-not [string]::IsNullOrWhiteSpace($env:MRPICKER_BROWSER)) {
-        $candidates.Add($env:MRPICKER_BROWSER)
+        if (-not (Test-Path -LiteralPath $env:MRPICKER_BROWSER -PathType Leaf)) {
+            throw "MRPICKER_BROWSER not found: $($env:MRPICKER_BROWSER)"
+        }
+        return (Resolve-Path -LiteralPath $env:MRPICKER_BROWSER).Path
     }
+    $candidates = New-Object System.Collections.Generic.List[string]
     $roots = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LocalAppData) | Where-Object { $_ }
     # Prefer Microsoft Edge over Brave/Chrome when several are installed.
     $relativePaths = @(
@@ -329,7 +338,7 @@ if ($bgra16.Length -ne (16 * 16 * 4)) {
 [System.IO.File]::WriteAllBytes($bgra32Path, $bgra32)
 [System.IO.File]::WriteAllBytes($bgra16Path, $bgra16)
 
-Write-Host "Browser: $browserPath"
+Write-Verbose "Browser: $browserPath"
 Write-Host "PNG:  $pngPath"
 Write-Host "ICO:  $icoPath"
 Write-Host "BGRA: $bgra32Path ($($bgra32.Length) bytes)"
