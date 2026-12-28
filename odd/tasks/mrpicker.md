@@ -210,7 +210,7 @@ S18 Colour theory harmony menu + UI component kit + Tabler icons: user request v
 L36 (user): same request verbatim as S18 (research + design first; no coding until approved).
 | T12a | Colour engine: OKLCH/OKLab<->sRGB, gamut mapping, WCAG contrast, hue templates + mono/tonal/neutral/contrast helpers + tests | S18, S10 | deferred | abeb31c |
 | T12b | Overlay Harmony mode key H toggle, stationary panel, schemes, token navigation/copy/apply to target palette, i18n/tests | S18, S17, S10 | deferred | 2f0f79f |
-| T12c | UI component kit (buttons/switch/segmented/chip/tile/textfield/popover/slider/toast) + Tabler icons pipeline/licence + settings integration | S18, S15, S10 | deferred | pending |
+| T12c | UI component kit (buttons/switch/segmented/chip/tile/textfield/popover/slider/toast) + Tabler icons pipeline/licence + settings integration | S18, S15, S10 | deferred | d81a575 |
 | T12d | ColorPicker popover in Settings Palettes (2D field + hue rail + inputs + preview) integrated with add/edit colour | S18, S9, S15, S10 | deferred | pending |
 | T12e | Docs/screenshots, version/local release prep, review, manual test; deploy only after user OK | S18, S10 | deferred | pending |
 
@@ -221,3 +221,5 @@ L38 (user): "Ok, continua" — approved the harmony menu + UI kit design; implem
 L39 (evidence): T12a colour engine: OKLab/OKLCH conversions, chroma-reduction gamut mapping, WCAG luminance/contrast helpers, 10 harmony schemes (complementary, analogous, split, triadic, tetradic, square, monochromatic, tonal-ramp, neutral-accent, contrast-pairs) with roles/offsets/ratios; 18 new tests (260 total), clippy clean.
 
 L40 (evidence): T12b overlay Harmony mode with key H: 10 schemes (radial ring for hue schemes, rows/grids for mono/tonal/neutral/contrast with ratio badges), base resolution from live loupe/palette/confirmation, Tab/wheel scheme cycle, arrows token selection, Enter/Space/digits/click copy stay-open toast+history, A appends tokens to target (dedupe/cap/no-evict/save rollback, status `Added N colours to <palette> · M skipped`), H/Esc back; EN/ES strings; 272 tests pass, clippy clean, release 1,372,160 bytes. Visual smoke verified Complementary -> Split complementary, Copied toast and Add 2/skip 1.
+
+L41 (evidence): T12c icons + UI kit: 22 Tabler outline SVGs (MIT notice) + 66 alpha masks (16/20/24, render_icons.ps1 -Check), src/icons.rs tinted renderer, src/ui.rs Button/IconButton/Switch/SegmentedControl/Chip/SwatchTile/TextField/status kit; Settings General/Palettes refactored preserving layout/behaviour/tests; 285 tests pass, clippy clean, release 1,391,616 bytes; visual smoke verified icons/buttons/switch/pager/tiles.
