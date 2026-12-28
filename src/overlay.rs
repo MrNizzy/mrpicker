@@ -61,83 +61,106 @@ pub const VK_UP_CODE: u32 = 0x26;
 pub const VK_RIGHT_CODE: u32 = 0x27;
 pub const VK_DOWN_CODE: u32 = 0x28;
 
-// Unified stationary palette panel: 8 columns x 4 rows per page (32 swatches,
-// two pages for the 64-colour palette cap).
+// Unified stationary palette panel: expressive rounded card with an 8-column
+// x 4-row page grid (32 swatches, two pages for the 64-colour palette cap).
 pub const PANEL_COLUMNS: usize = 8;
 pub const PANEL_MAX_ROWS: usize = 4;
 pub const PANEL_PAGE_SIZE: usize = PANEL_COLUMNS * PANEL_MAX_ROWS;
 pub const PANEL_MAX_SWATCHES: usize = crate::palettes::MAX_COLORS;
-pub const PANEL_TILE_PX: i32 = 28;
-pub const PANEL_TILE_GAP: i32 = 6;
+pub const PANEL_TILE_PX: i32 = 48;
+pub const PANEL_TILE_GAP: i32 = 8;
 pub const PANEL_TILE_PITCH: i32 = PANEL_TILE_PX + PANEL_TILE_GAP;
-pub const PANEL_PAD_X: i32 = 18;
+pub const PANEL_PAD_X: i32 = 24;
 pub const PANEL_GRID_W: i32 =
     PANEL_COLUMNS as i32 * PANEL_TILE_PX + (PANEL_COLUMNS as i32 - 1) * PANEL_TILE_GAP;
 pub const PANEL_CARD_W: i32 = PANEL_GRID_W + PANEL_PAD_X * 2;
-pub const PANEL_PAD_TOP: i32 = 10;
-pub const PANEL_TITLE_H: i32 = 16;
-pub const PANEL_TITLE_GAP: i32 = 6;
+pub const PANEL_PAD_TOP: i32 = 16;
+pub const PANEL_TITLE_H: i32 = 26;
+pub const PANEL_TITLE_GAP: i32 = 10;
 pub const PANEL_GRID_TOP: i32 = PANEL_PAD_TOP + PANEL_TITLE_H + PANEL_TITLE_GAP;
-pub const PANEL_EMPTY_H: i32 = 22;
-pub const PANEL_STATUS_GAP: i32 = 8;
-pub const PANEL_STATUS_H: i32 = 18;
-pub const PANEL_HINT_GAP: i32 = 2;
-pub const PANEL_HINT_H: i32 = 14;
-pub const PANEL_PAD_BOTTOM: i32 = 10;
-pub const PANEL_CARD_RADIUS: i32 = 14;
+pub const PANEL_EMPTY_H: i32 = 28;
+pub const PANEL_STATUS_GAP: i32 = 10;
+pub const PANEL_STATUS_H: i32 = 24;
+pub const PANEL_HINT_GAP: i32 = 4;
+pub const PANEL_HINT_H: i32 = 18;
+pub const PANEL_PAD_BOTTOM: i32 = 14;
+pub const PANEL_CARD_RADIUS: i32 = 30;
 pub const PANEL_SHADOW_MARGIN: i32 = 10;
 pub const PANEL_DOCK_GAP: i32 = 24;
-pub const PANEL_TILE_RADIUS: i32 = 6;
-pub const PANEL_PAGE_INDICATOR_W: i32 = 64;
-pub const PANEL_PAGE_GAP: i32 = 6;
+pub const PANEL_TILE_RADIUS: i32 = 16;
+pub const PANEL_PAGE_INDICATOR_W: i32 = 84;
+pub const PANEL_PAGE_GAP: i32 = 8;
 
-// Harmony card: a larger stationary bottom panel replacing the palette panel
-// while Harmony mode is active. Fixed size for every scheme so the dock and
-// loupe reservation never jump when the scheme changes.
-pub const HARMONY_CARD_W: i32 = 452;
-pub const HARMONY_PAD_X: i32 = 18;
-pub const HARMONY_PAD_TOP: i32 = 10;
-pub const HARMONY_HEADER_H: i32 = 16;
-pub const HARMONY_STRIP_GAP: i32 = 6;
-pub const HARMONY_STRIP_H: i32 = 8;
-pub const HARMONY_STRIP_GAP_X: i32 = 4;
-pub const HARMONY_STRIP_WIDTH: i32 = HARMONY_CARD_W - HARMONY_PAD_X * 2;
-pub const HARMONY_STRIP_SEGMENT_W: i32 =
-    (HARMONY_STRIP_WIDTH - (HarmonyScheme::ALL.len() as i32 - 1) * HARMONY_STRIP_GAP_X)
-        / HarmonyScheme::ALL.len() as i32;
-pub const HARMONY_CONTENT_GAP: i32 = 10;
-pub const HARMONY_CONTENT_TOP: i32 =
-    HARMONY_PAD_TOP + HARMONY_HEADER_H + HARMONY_STRIP_GAP + HARMONY_STRIP_H + HARMONY_CONTENT_GAP;
-pub const HARMONY_CONTENT_H: i32 = 236;
-pub const HARMONY_MODULE_GAP: i32 = 8;
-pub const HARMONY_DETAILS_H: i32 = 18;
-pub const HARMONY_TOAST_GAP: i32 = 6;
-pub const HARMONY_TOAST_H: i32 = 18;
-pub const HARMONY_HINT_GAP: i32 = 4;
-pub const HARMONY_HINT_H: i32 = 14;
+// Harmony card: expressive orbit sheet replacing the palette panel while
+// Harmony mode is active. Fixed size for every scheme so the dock and loupe
+// reservation never jump when the scheme changes. Fits a 1024x768 work area.
+pub const HARMONY_CARD_W: i32 = 1000;
+pub const HARMONY_PAD_X: i32 = 24;
+pub const HARMONY_PAD_TOP: i32 = 14;
+pub const HARMONY_HEADER_H: i32 = 40;
+pub const HARMONY_HEADER_GAP: i32 = 4;
+pub const HARMONY_TITLE_LEFT: i32 = HARMONY_PAD_X;
+pub const HARMONY_BADGE_H: i32 = 22;
+pub const HARMONY_TARGET_BADGE_W: i32 = 196;
+pub const HARMONY_GAMUT_BADGE_W: i32 = 106;
+pub const HARMONY_BADGE_GAP: i32 = 8;
+pub const HARMONY_CHIP_H: i32 = 30;
+pub const HARMONY_CHIP_GAP_X: i32 = 8;
+pub const HARMONY_CHIP_GAP_Y: i32 = 4;
+pub const HARMONY_CHIP_COLUMNS: usize = 5;
+pub const HARMONY_CHIP_ROWS: usize = 2;
+pub const HARMONY_CHIP_W: i32 = (HARMONY_CARD_W
+    - HARMONY_PAD_X * 2
+    - (HARMONY_CHIP_COLUMNS as i32 - 1) * HARMONY_CHIP_GAP_X)
+    / HARMONY_CHIP_COLUMNS as i32;
+pub const HARMONY_CHIPS_H: i32 =
+    HARMONY_CHIP_H * HARMONY_CHIP_ROWS as i32 + HARMONY_CHIP_GAP_Y * (HARMONY_CHIP_ROWS as i32 - 1);
+pub const HARMONY_CHIPS_TOP: i32 = HARMONY_PAD_TOP + HARMONY_HEADER_H + HARMONY_HEADER_GAP;
+pub const HARMONY_CHIPS_GAP: i32 = 4;
+pub const HARMONY_STAGE_LEFT: i32 = HARMONY_PAD_X;
+pub const HARMONY_STAGE_W: i32 = HARMONY_CARD_W - HARMONY_PAD_X * 2;
+pub const HARMONY_STAGE_TOP: i32 = HARMONY_CHIPS_TOP + HARMONY_CHIPS_H + HARMONY_CHIPS_GAP;
+pub const HARMONY_STAGE_H: i32 = 328;
+pub const HARMONY_ORBIT_RESERVED_LEFT: i32 = 250;
+pub const HARMONY_RING_RADIUS_X: i32 = 300;
+pub const HARMONY_RING_RADIUS_Y: i32 = 124;
+pub const HARMONY_RING_RADIUS: i32 = HARMONY_RING_RADIUS_X;
+pub const HARMONY_ORBIT_RING_RADIUS: i32 = 88;
+pub const HARMONY_BASE_SIZE: i32 = 108;
+pub const HARMONY_RING_TOKEN_SIZE: i32 = 66;
+pub const HARMONY_TOKEN_LABEL_W: i32 = 88;
+pub const HARMONY_TOKEN_LABEL_H: i32 = 26;
+pub const HARMONY_TOKEN_LABEL_GAP: i32 = 4;
+pub const HARMONY_CAPSULE_W: i32 = 196;
+pub const HARMONY_CAPSULE_H: i32 = 68;
+pub const HARMONY_CAPSULE_LEFT: i32 = HARMONY_STAGE_LEFT + 8;
+pub const HARMONY_CAPSULE_TOP: i32 =
+    HARMONY_STAGE_TOP + HARMONY_STAGE_H - 8 - HARMONY_CAPSULE_H;
+pub const HARMONY_CAPSULE_RADIUS: i32 = 20;
+pub const HARMONY_ACTIONS_GAP: i32 = 4;
+pub const HARMONY_ACTIONS_TOP: i32 = HARMONY_STAGE_TOP + HARMONY_STAGE_H + HARMONY_ACTIONS_GAP;
+pub const HARMONY_ACTION_H: i32 = 36;
+pub const HARMONY_ACTION_GAP: i32 = 10;
+pub const HARMONY_ACTION_COPY_W: i32 = 150;
+pub const HARMONY_ACTION_ADD_REF_W: i32 = 138;
+pub const HARMONY_ACTION_ADD_ALL_W: i32 = 224;
+pub const HARMONY_ACTION_ADD_ALL_LEFT: i32 =
+    HARMONY_CARD_W - HARMONY_PAD_X - HARMONY_ACTION_ADD_ALL_W;
+pub const HARMONY_ACTION_ADD_REF_LEFT: i32 =
+    HARMONY_ACTION_ADD_ALL_LEFT - HARMONY_ACTION_GAP - HARMONY_ACTION_ADD_REF_W;
+pub const HARMONY_ACTION_COPY_LEFT: i32 =
+    HARMONY_ACTION_ADD_REF_LEFT - HARMONY_ACTION_GAP - HARMONY_ACTION_COPY_W;
+pub const HARMONY_HINT_LEFT: i32 = HARMONY_PAD_X;
+pub const HARMONY_HINT_RIGHT: i32 = HARMONY_ACTION_COPY_LEFT - 16;
+pub const HARMONY_TOAST_GAP: i32 = 4;
+pub const HARMONY_TOAST_TOP: i32 = HARMONY_ACTIONS_TOP + HARMONY_ACTION_H + HARMONY_TOAST_GAP;
+pub const HARMONY_TOAST_H: i32 = 22;
+pub const HARMONY_TOAST_W: i32 = 720;
 pub const HARMONY_PAD_BOTTOM: i32 = 10;
-pub const HARMONY_DETAILS_TOP: i32 =
-    HARMONY_CONTENT_TOP + HARMONY_CONTENT_H + HARMONY_MODULE_GAP;
-pub const HARMONY_TOAST_TOP: i32 =
-    HARMONY_DETAILS_TOP + HARMONY_DETAILS_H + HARMONY_TOAST_GAP;
-pub const HARMONY_HINT_TOP: i32 =
-    HARMONY_TOAST_TOP + HARMONY_TOAST_H + HARMONY_HINT_GAP;
-pub const HARMONY_CARD_H: i32 = HARMONY_HINT_TOP + HARMONY_HINT_H + HARMONY_PAD_BOTTOM;
-pub const HARMONY_CARD_RADIUS: i32 = 14;
+pub const HARMONY_CARD_H: i32 = HARMONY_TOAST_TOP + HARMONY_TOAST_H + HARMONY_PAD_BOTTOM;
+pub const HARMONY_CARD_RADIUS: i32 = 36;
 pub const HARMONY_SHADOW_MARGIN: i32 = 10;
 pub const HARMONY_DOCK_GAP: i32 = 24;
-pub const HARMONY_BASE_SIZE: i32 = 64;
-pub const HARMONY_RING_TOKEN_SIZE: i32 = 36;
-pub const HARMONY_RING_RADIUS: i32 = 88;
-pub const HARMONY_TILE_SIZE: i32 = 56;
-pub const HARMONY_TILE_GAP: i32 = 10;
-pub const HARMONY_TILE_LABEL_H: i32 = 28;
-pub const HARMONY_NEUTRAL_ROW_GAP: i32 = 14;
-pub const HARMONY_CONTRAST_TILE_W: i32 = 116;
-pub const HARMONY_CONTRAST_TILE_H: i32 = 64;
-pub const HARMONY_CONTRAST_GAP_X: i32 = 16;
-pub const HARMONY_CONTRAST_GAP_Y: i32 = 12;
-pub const HARMONY_CONTRAST_LABEL_H: i32 = 28;
 pub const HARMONY_SURFACE_W: i32 = HARMONY_CARD_W + HARMONY_SHADOW_MARGIN * 2;
 pub const HARMONY_SURFACE_H: i32 = HARMONY_CARD_H + HARMONY_SHADOW_MARGIN * 2;
 
@@ -155,16 +178,30 @@ const _: () = {
     assert!(PANEL_PAGE_SIZE == 32);
     assert!(PANEL_MAX_SWATCHES == 64);
     assert!(PANEL_MAX_SWATCHES == PANEL_PAGE_SIZE * 2);
-    assert!(PANEL_TILE_PX >= 26 && PANEL_TILE_PX <= 30);
+    assert!(PANEL_TILE_PX >= 40 && PANEL_TILE_PX <= 56);
     assert!(PANEL_TILE_PITCH == PANEL_TILE_PX + PANEL_TILE_GAP);
-    assert!(PANEL_GRID_W == 266);
-    assert!(PANEL_CARD_W == 302);
-    assert!(PANEL_GRID_TOP == 32);
+    assert!(PANEL_GRID_W == 440);
+    assert!(PANEL_CARD_W == 488);
+    assert!(PANEL_GRID_TOP == 52);
+    assert!(PANEL_CARD_RADIUS >= 28 && PANEL_CARD_RADIUS <= 40);
     assert!(PALETTE_TOAST_MS >= 900 && PALETTE_TOAST_MS <= 1500);
-    assert!(HARMONY_STRIP_SEGMENT_W > 0);
-    assert!(HARMONY_STRIP_WIDTH == HARMONY_STRIP_SEGMENT_W * 10 + HARMONY_STRIP_GAP_X * 9);
-    assert!(HARMONY_BASE_SIZE >= 28 && HARMONY_RING_TOKEN_SIZE >= 28);
-    assert!(HARMONY_TILE_SIZE >= 28 && HARMONY_CONTRAST_TILE_W >= 28);
+    assert!(HARMONY_CARD_W >= 1000 && HARMONY_CARD_W <= 1120);
+    assert!(HARMONY_SURFACE_W <= 1024);
+    assert!(HARMONY_SURFACE_H <= 560);
+    assert!(HARMONY_CARD_RADIUS >= 28 && HARMONY_CARD_RADIUS <= 40);
+    assert!(HARMONY_CHIP_W > 0 && HARMONY_CHIP_H >= 24);
+    assert!(HARMONY_CHIP_W * HARMONY_CHIP_COLUMNS as i32
+        + HARMONY_CHIP_GAP_X * (HARMONY_CHIP_COLUMNS as i32 - 1)
+        == HARMONY_STAGE_W);
+    assert!(HARMONY_CHIP_COLUMNS * HARMONY_CHIP_ROWS == HarmonyScheme::ALL.len());
+    assert!(HARMONY_BASE_SIZE >= 104 && HARMONY_BASE_SIZE <= 126);
+    assert!(HARMONY_RING_TOKEN_SIZE >= 64 && HARMONY_RING_TOKEN_SIZE <= 76);
+    assert!(HARMONY_ACTION_H >= 24);
+    assert!(HARMONY_ACTION_ADD_ALL_LEFT > HARMONY_ACTION_ADD_REF_LEFT);
+    assert!(HARMONY_ACTION_ADD_REF_LEFT > HARMONY_ACTION_COPY_LEFT);
+    assert!(HARMONY_HINT_RIGHT > HARMONY_HINT_LEFT);
+    assert!(HARMONY_CAPSULE_LEFT + HARMONY_CAPSULE_W
+        < HARMONY_STAGE_LEFT + HARMONY_ORBIT_RESERVED_LEFT);
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -264,22 +301,38 @@ pub fn mix_color(a: Rgb, b: Rgb, t: f32) -> Rgb {
     )
 }
 
-/// Dark card palette with the look accent; falls back to the blue accent.
+/// Picks black or white, whichever reaches the higher WCAG contrast against
+/// `background`, so overlay buttons and pills keep AA text contrast for any
+/// accent override.
+pub fn readable_overlay_text(background: Rgb) -> Rgb {
+    let black = Rgb::new(0, 0, 0);
+    let white = Rgb::new(255, 255, 255);
+    if crate::color_engine::contrast_ratio(background, black)
+        >= crate::color_engine::contrast_ratio(background, white)
+    {
+        black
+    } else {
+        white
+    }
+}
+
+/// Expressive warm plum card palette with the look accent; falls back to the
+/// Material 3 Expressive amber primary used by the settings window.
 pub fn overlay_palette(accent: Option<Rgb>) -> OverlayPalette {
-    let accent = accent.unwrap_or(Rgb::new(76, 194, 255));
-    let card_bg = Rgb::new(24, 25, 29);
-    let error = Rgb::new(255, 107, 107);
+    let accent = accent.unwrap_or(Rgb::new(255, 179, 92));
+    let card_bg = Rgb::new(51, 34, 43);
+    let error = Rgb::new(255, 143, 154);
     OverlayPalette {
         card_bg,
         card_border: mix_color(accent, card_bg, 0.55),
-        grid_separator: Rgb::new(44, 46, 53),
-        divider: Rgb::new(48, 50, 58),
-        text: Rgb::new(246, 247, 250),
-        muted_text: Rgb::new(154, 158, 170),
+        grid_separator: Rgb::new(74, 51, 62),
+        divider: Rgb::new(93, 67, 78),
+        text: Rgb::new(252, 235, 240),
+        muted_text: Rgb::new(230, 198, 209),
         accent,
-        accent_text: contrast_text(accent),
+        accent_text: readable_overlay_text(accent),
         error,
-        error_text: contrast_text(error),
+        error_text: readable_overlay_text(error),
     }
 }
 
@@ -967,6 +1020,11 @@ pub enum OverlayCommand {
     MoveSelection(SelectionMove),
     CopySelected,
     CopyIndex(usize),
+    SelectReference(usize),
+    SetScheme(usize),
+    CopyReference,
+    AddReference,
+    AddAll,
     AppendToPalette,
     Ignore,
 }
@@ -1009,9 +1067,10 @@ pub fn map_overlay_key(vk: u32, shift: bool) -> Option<OverlayKey> {
 }
 
 /// Modifier-aware mapping inside Harmony mode: Tab/Shift+Tab cycle schemes,
-/// arrows move token selection, Enter/Space copy the selected token, digits
-/// 1–9/0 copy derived token #1–#10 (base is token #0), A appends all tokens,
-/// H toggles back and Esc returns to the picker.
+/// arrows move the selection and make that colour the new reference, Enter or
+/// Space copy the reference colour, digits 1–9/0 select derived token #1–#10
+/// as the new reference (base is token #0), A appends all tokens, H toggles
+/// back and Esc returns to the picker.
 pub fn map_harmony_key_with_modifiers(
     vk: u32,
     shift: bool,
@@ -1084,7 +1143,10 @@ pub fn resolve_overlay_command(mode: OverlayMode, key: OverlayKey) -> OverlayCom
         },
         OverlayKey::MoveSelection(movement) => OverlayCommand::MoveSelection(movement),
         OverlayKey::CopySelected => OverlayCommand::CopySelected,
-        OverlayKey::CopyIndex(index) => OverlayCommand::CopyIndex(index),
+        OverlayKey::CopyIndex(index) => match mode {
+            OverlayMode::Harmony => OverlayCommand::SelectReference(index),
+            OverlayMode::Picker => OverlayCommand::CopyIndex(index),
+        },
         OverlayKey::AppendToPalette => match mode {
             OverlayMode::Harmony => OverlayCommand::AppendToPalette,
             OverlayMode::Picker => OverlayCommand::Ignore,
@@ -1146,9 +1208,9 @@ pub fn harmony_token_index_for_digit(vk: u32) -> Option<usize> {
     digit_swatch_index(vk).map(|index| index + 1)
 }
 
-/// Cached harmony state for one base colour and scheme. Tokens are only
-/// recomputed when the base or scheme actually changes; selection is clamped
-/// whenever the token list shrinks after a scheme/base change.
+/// Cached harmony state for one base (reference) colour and scheme. Tokens
+/// are only recomputed when the base or scheme actually changes; selecting a
+/// derived token promotes its colour to the new reference base.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HarmonyState {
     base: Rgb,
@@ -1159,11 +1221,13 @@ pub struct HarmonyState {
 
 impl HarmonyState {
     pub fn new(base: Rgb, scheme: HarmonyScheme) -> Self {
+        let tokens = harmony_tokens(base, scheme);
+        let selected = tokens.iter().position(|token| token.is_base).unwrap_or(0);
         Self {
             base,
             scheme,
-            tokens: harmony_tokens(base, scheme),
-            selected: 0,
+            tokens,
+            selected,
         }
     }
 
@@ -1177,6 +1241,14 @@ impl HarmonyState {
 
     pub fn tokens(&self) -> &[HarmonyToken] {
         &self.tokens
+    }
+
+    /// Index of the token that represents the current reference base, when the
+    /// scheme includes it in its token list.
+    pub fn reference_index(&self) -> Option<usize> {
+        self.tokens
+            .iter()
+            .position(|token| token.is_base || token.rgb == self.base)
     }
 
     pub fn selected_index(&self) -> Option<usize> {
@@ -1213,11 +1285,17 @@ impl HarmonyState {
         self.set_scheme(next);
     }
 
+    /// Selects a derived token as the new reference base. Selecting the
+    /// reference itself (or an invalid index) is a no-op.
     pub fn select(&mut self, index: usize) -> bool {
-        if index >= self.tokens.len() || index == self.selected {
+        let Some(token) = self.tokens.get(index) else {
+            return false;
+        };
+        if token.is_base || token.rgb == self.base {
             return false;
         }
-        self.selected = index;
+        let next = token.rgb;
+        self.set_base(next);
         true
     }
 
@@ -1229,222 +1307,154 @@ impl HarmonyState {
             self.scheme,
         );
         match next {
-            Some(index) if index != self.selected && index < self.tokens.len() => {
-                self.selected = index;
-                true
-            }
+            Some(index) if index < self.tokens.len() => self.select(index),
             _ => false,
         }
     }
 
     fn recompute(&mut self) {
         self.tokens = harmony_tokens(self.base, self.scheme);
-        if self.tokens.is_empty() {
-            self.selected = 0;
-        } else if self.selected >= self.tokens.len() {
-            self.selected = self.tokens.len() - 1;
-        }
+        self.selected = self.reference_index().unwrap_or(0);
     }
 }
 
-/// Visual layout family of a Harmony scheme.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HarmonyLayoutKind {
-    /// Hue-wheel schemes: base swatch centred, derived tokens on a ring at
-    /// their hue offsets.
-    RadialRing,
-    /// Single row of swatch tiles (monochromatic / tonal ramp).
-    Row,
-    /// Neutrals row (up to 4) plus a second row for accent tokens.
-    NeutralRows,
-    /// Contrast-pair tiles with ratio badges, up to 3 columns.
-    ContrastGrid,
-}
-
-pub fn harmony_layout_kind(scheme: HarmonyScheme) -> HarmonyLayoutKind {
-    match scheme {
-        HarmonyScheme::Complementary
-        | HarmonyScheme::Analogous
-        | HarmonyScheme::SplitComplementary
-        | HarmonyScheme::Triadic
-        | HarmonyScheme::Tetradic
-        | HarmonyScheme::Square => HarmonyLayoutKind::RadialRing,
-        HarmonyScheme::Monochromatic | HarmonyScheme::TonalRamp => HarmonyLayoutKind::Row,
-        HarmonyScheme::NeutralAccent => HarmonyLayoutKind::NeutralRows,
-        HarmonyScheme::ContrastPairs => HarmonyLayoutKind::ContrastGrid,
-    }
-}
-
-pub fn harmony_content_rect() -> Rect {
+pub fn harmony_stage_rect() -> Rect {
     Rect {
-        left: HARMONY_PAD_X,
-        top: HARMONY_CONTENT_TOP,
-        width: HARMONY_CARD_W - HARMONY_PAD_X * 2,
-        height: HARMONY_CONTENT_H,
+        left: HARMONY_STAGE_LEFT,
+        top: HARMONY_STAGE_TOP,
+        width: HARMONY_STAGE_W,
+        height: HARMONY_STAGE_H,
     }
 }
 
-fn harmony_ring_center() -> (i32, i32) {
-    let content = harmony_content_rect();
+/// Centre of the expressive orbit stage (card-local coordinates). The orbit is
+/// shifted right to leave room for the reference details capsule on the left.
+fn harmony_orbit_center() -> (i32, i32) {
+    let stage = harmony_stage_rect();
+    let reserved = HARMONY_ORBIT_RESERVED_LEFT;
     (
-        content.left + content.width / 2,
-        content.top + content.height / 2,
+        stage.left + reserved + (stage.width - reserved) / 2,
+        stage.top + stage.height / 2,
     )
 }
 
-fn harmony_ring_token_center(index: usize, token: &HarmonyToken) -> (i32, i32) {
-    let (cx, cy) = harmony_ring_center();
-    if index == 0 {
-        return (cx, cy);
-    }
-    let offset = f64::from(token.hue_offset_deg.unwrap_or(0.0));
-    let angle = (offset - 90.0).to_radians();
-    (
-        (f64::from(cx) + f64::from(HARMONY_RING_RADIUS) * angle.cos()).round() as i32,
-        (f64::from(cy) + f64::from(HARMONY_RING_RADIUS) * angle.sin()).round() as i32,
-    )
-}
-
-fn harmony_row_rects(
-    tokens: &[HarmonyToken],
-    scheme: HarmonyScheme,
-) -> Vec<Rect> {
-    let count = tokens.len();
-    if count == 0 {
-        return Vec::new();
-    }
-    let content = harmony_content_rect();
-    match harmony_layout_kind(scheme) {
-        HarmonyLayoutKind::Row => {
-            let total_w = count as i32 * HARMONY_TILE_SIZE
-                + (count as i32 - 1) * HARMONY_TILE_GAP;
-            let left = content.left + (content.width - total_w) / 2;
-            let top = content.top
-                + (content.height - (HARMONY_TILE_SIZE + HARMONY_TILE_LABEL_H)) / 2;
-            (0..count)
-                .map(|index| Rect {
-                    left: left + index as i32 * (HARMONY_TILE_SIZE + HARMONY_TILE_GAP),
-                    top,
-                    width: HARMONY_TILE_SIZE,
-                    height: HARMONY_TILE_SIZE,
-                })
-                .collect()
-        }
-        HarmonyLayoutKind::NeutralRows => {
-            let columns = 4usize;
-            let rows = count.div_ceil(columns);
-            let total_h = rows as i32 * (HARMONY_TILE_SIZE + HARMONY_TILE_LABEL_H)
-                + (rows as i32 - 1) * HARMONY_NEUTRAL_ROW_GAP;
-            let top0 = content.top + (content.height - total_h) / 2;
-            let mut rects = Vec::with_capacity(count);
-            for row in 0..rows {
-                let start = row * columns;
-                let row_len = (count - start).min(columns);
-                let row_w = row_len as i32 * HARMONY_TILE_SIZE
-                    + (row_len as i32 - 1) * HARMONY_TILE_GAP;
-                let left = content.left + (content.width - row_w) / 2;
-                let top = top0
-                    + row as i32
-                        * (HARMONY_TILE_SIZE + HARMONY_TILE_LABEL_H + HARMONY_NEUTRAL_ROW_GAP);
-                for col in 0..row_len {
-                    rects.push(Rect {
-                        left: left + col as i32 * (HARMONY_TILE_SIZE + HARMONY_TILE_GAP),
-                        top,
-                        width: HARMONY_TILE_SIZE,
-                        height: HARMONY_TILE_SIZE,
-                    });
-                }
-            }
-            rects
-        }
-        HarmonyLayoutKind::ContrastGrid => {
-            let columns = 3usize;
-            let rows = count.div_ceil(columns);
-            let total_h = rows as i32 * (HARMONY_CONTRAST_TILE_H + HARMONY_CONTRAST_LABEL_H)
-                + (rows as i32 - 1) * HARMONY_CONTRAST_GAP_Y;
-            let top0 = content.top + (content.height - total_h) / 2;
-            let mut rects = Vec::with_capacity(count);
-            for row in 0..rows {
-                let start = row * columns;
-                let row_len = (count - start).min(columns);
-                let row_w = row_len as i32 * HARMONY_CONTRAST_TILE_W
-                    + (row_len as i32 - 1) * HARMONY_CONTRAST_GAP_X;
-                let left = content.left + (content.width - row_w) / 2;
-                let top = top0
-                    + row as i32
-                        * (HARMONY_CONTRAST_TILE_H
-                            + HARMONY_CONTRAST_LABEL_H
-                            + HARMONY_CONTRAST_GAP_Y);
-                for col in 0..row_len {
-                    rects.push(Rect {
-                        left: left + col as i32 * (HARMONY_CONTRAST_TILE_W + HARMONY_CONTRAST_GAP_X),
-                        top,
-                        width: HARMONY_CONTRAST_TILE_W,
-                        height: HARMONY_CONTRAST_TILE_H,
-                    });
-                }
-            }
-            rects
-        }
-        HarmonyLayoutKind::RadialRing => Vec::new(),
+/// Card-local rectangle of the central reference swatch.
+pub fn harmony_reference_rect() -> Rect {
+    let (cx, cy) = harmony_orbit_center();
+    Rect {
+        left: cx - HARMONY_BASE_SIZE / 2,
+        top: cy - HARMONY_BASE_SIZE / 2,
+        width: HARMONY_BASE_SIZE,
+        height: HARMONY_BASE_SIZE,
     }
 }
 
-/// Card-local rectangles for every harmony token in token-vector order.
+/// Card-local pill caption under the reference swatch (`Reference #hex`).
+pub fn harmony_reference_caption_rect() -> Rect {
+    let base = harmony_reference_rect();
+    let cx = base.left + base.width / 2;
+    let width = 156;
+    Rect {
+        left: cx - width / 2,
+        top: base.bottom() + 8,
+        width,
+        height: 22,
+    }
+}
+
+/// Floating reference details capsule at the stage bottom-left.
+pub fn harmony_reference_capsule_rect() -> Rect {
+    Rect {
+        left: HARMONY_CAPSULE_LEFT,
+        top: HARMONY_CAPSULE_TOP,
+        width: HARMONY_CAPSULE_W,
+        height: HARMONY_CAPSULE_H,
+    }
+}
+
+fn harmony_orbit_start_degrees(count: usize) -> f64 {
+    if count <= 1 {
+        0.0
+    } else if count.is_multiple_of(2) {
+        -90.0 + 180.0 / count as f64
+    } else {
+        -90.0
+    }
+}
+
+/// Card-local rectangles for every harmony token in token-vector order. The
+/// base token (when the scheme includes it) sits on the central reference
+/// swatch; every derived token orbits around it on an organically sized
+/// ellipse kept clear of the capsule and the card edges.
 pub fn harmony_token_rects(tokens: &[HarmonyToken], scheme: HarmonyScheme) -> Vec<Rect> {
+    let _ = scheme;
     if tokens.is_empty() {
         return Vec::new();
     }
-    match harmony_layout_kind(scheme) {
-        HarmonyLayoutKind::RadialRing => tokens
-            .iter()
-            .enumerate()
-            .map(|(index, token)| {
-                let (cx, cy) = harmony_ring_token_center(index, token);
-                let size = if index == 0 {
-                    HARMONY_BASE_SIZE
-                } else {
-                    HARMONY_RING_TOKEN_SIZE
-                };
-                Rect {
-                    left: cx - size / 2,
-                    top: cy - size / 2,
-                    width: size,
-                    height: size,
-                }
-            })
-            .collect(),
-        _ => harmony_row_rects(tokens, scheme),
+    let (cx, cy) = harmony_orbit_center();
+    let reference = harmony_reference_rect();
+    let mut rects = vec![reference; tokens.len()];
+    let derived: Vec<usize> = tokens
+        .iter()
+        .enumerate()
+        .filter(|(_, token)| !token.is_base)
+        .map(|(index, _)| index)
+        .collect();
+    let count = derived.len();
+    if count == 0 {
+        return rects;
     }
+    let start = harmony_orbit_start_degrees(count);
+    for (slot, &index) in derived.iter().enumerate() {
+        let angle = (start + slot as f64 * 360.0 / count as f64).to_radians();
+        let tx = (f64::from(cx) + f64::from(HARMONY_RING_RADIUS_X) * angle.cos()).round() as i32;
+        let ty = (f64::from(cy) + f64::from(HARMONY_RING_RADIUS_Y) * angle.sin()).round() as i32;
+        rects[index] = Rect {
+            left: tx - HARMONY_RING_TOKEN_SIZE / 2,
+            top: ty - HARMONY_RING_TOKEN_SIZE / 2,
+            width: HARMONY_RING_TOKEN_SIZE,
+            height: HARMONY_RING_TOKEN_SIZE,
+        };
+    }
+    rects
 }
 
-/// Card-local label rectangle under a non-ring token tile (role + hex).
+/// Card-local label rectangle (role + hex) for a derived orbit token; labels
+/// sit above lower-half tokens so they never collide with the stage edge.
 pub fn harmony_token_label_rect(
     tokens: &[HarmonyToken],
     scheme: HarmonyScheme,
     index: usize,
 ) -> Option<Rect> {
-    if harmony_layout_kind(scheme) == HarmonyLayoutKind::RadialRing {
+    let token = tokens.get(index)?;
+    if token.is_base {
         return None;
     }
     let tile = harmony_token_rects(tokens, scheme).into_iter().nth(index)?;
+    let (_, cy) = harmony_orbit_center();
+    let center_y = tile.top + tile.height / 2;
+    let top = if center_y > cy {
+        tile.top - HARMONY_TOKEN_LABEL_H - HARMONY_TOKEN_LABEL_GAP
+    } else {
+        tile.bottom() + HARMONY_TOKEN_LABEL_GAP
+    };
     Some(Rect {
-        left: tile.left,
-        top: tile.bottom() + 1,
-        width: tile.width,
-        height: HARMONY_TILE_LABEL_H - 2,
+        left: tile.left + tile.width / 2 - HARMONY_TOKEN_LABEL_W / 2,
+        top,
+        width: HARMONY_TOKEN_LABEL_W,
+        height: HARMONY_TOKEN_LABEL_H,
     })
 }
 
-/// Moves token selection consistently per layout: ring wraps around token
-/// order in every direction; rows/grids move left/right linearly with wrap
-/// and up/down across rows (clamping to the last row's length).
+/// Moves token selection around the orbit, wrapping in every direction.
+/// Selecting a token immediately promotes its colour to the reference base.
 pub fn move_harmony_selection(
     current: Option<usize>,
     movement: SelectionMove,
     token_count: usize,
     scheme: HarmonyScheme,
 ) -> Option<usize> {
+    let _ = scheme;
     if token_count == 0 {
         return None;
     }
@@ -1452,77 +1462,41 @@ pub fn move_harmony_selection(
         return Some(0);
     };
     let last = token_count - 1;
-    let kind = harmony_layout_kind(scheme);
-    if kind == HarmonyLayoutKind::RadialRing {
-        return Some(match movement {
-            SelectionMove::Left | SelectionMove::Up => {
-                if current == 0 {
-                    last
-                } else {
-                    current - 1
-                }
-            }
-            SelectionMove::Right | SelectionMove::Down => {
-                if current == last {
-                    0
-                } else {
-                    current + 1
-                }
-            }
-        });
-    }
-    let columns = match kind {
-        HarmonyLayoutKind::Row => token_count,
-        HarmonyLayoutKind::NeutralRows => 4,
-        HarmonyLayoutKind::ContrastGrid => 3,
-        HarmonyLayoutKind::RadialRing => unreachable!(),
-    };
     Some(match movement {
-        SelectionMove::Left => {
+        SelectionMove::Left | SelectionMove::Up => {
             if current == 0 {
                 last
             } else {
                 current - 1
             }
         }
-        SelectionMove::Right => {
+        SelectionMove::Right | SelectionMove::Down => {
             if current == last {
                 0
             } else {
                 current + 1
             }
         }
-        SelectionMove::Up => {
-            let row = current / columns;
-            if row == 0 {
-                current
-            } else {
-                let target_row = row - 1;
-                let row_start = target_row * columns;
-                let row_len = (token_count - row_start).min(columns);
-                row_start + (current % columns).min(row_len - 1)
-            }
-        }
-        SelectionMove::Down => {
-            let row = current / columns;
-            let last_row = last / columns;
-            if row >= last_row {
-                current
-            } else {
-                let target_row = row + 1;
-                let row_start = target_row * columns;
-                let row_len = (token_count - row_start).min(columns);
-                row_start + (current % columns).min(row_len - 1)
-            }
-        }
     })
 }
 
-/// Hover/pressed state for Harmony token tiles.
+/// Clickable action pills at the bottom of the Harmony card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HarmonyAction {
+    CopyReference,
+    AddReference,
+    AddAll,
+}
+
+/// Hover/pressed state for Harmony tokens, scheme chips and action pills.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct HarmonyHover {
     pub hovered: Option<usize>,
     pub pressed: Option<usize>,
+    pub hovered_scheme: Option<usize>,
+    pub pressed_scheme: Option<usize>,
+    pub hovered_action: Option<HarmonyAction>,
+    pub pressed_action: Option<HarmonyAction>,
 }
 
 impl HarmonyHover {
@@ -1533,11 +1507,22 @@ impl HarmonyHover {
         tokens: &[HarmonyToken],
         scheme: HarmonyScheme,
     ) -> bool {
-        let next = harmony_token_at(point, position, tokens, scheme);
-        let mut changed = next != self.hovered;
-        self.hovered = next;
-        if self.pressed.is_some() && self.pressed != next {
+        let next_token = harmony_token_at(point, position, tokens, scheme);
+        let next_scheme = harmony_scheme_at(point, position);
+        let next_action = harmony_action_at(point, position);
+        let mut changed = next_token != self.hovered
+            || next_scheme != self.hovered_scheme
+            || next_action != self.hovered_action;
+        self.hovered = next_token;
+        self.hovered_scheme = next_scheme;
+        self.hovered_action = next_action;
+        let stale_token = self.pressed.is_some() && self.pressed != next_token;
+        let stale_scheme = self.pressed_scheme.is_some() && self.pressed_scheme != next_scheme;
+        let stale_action = self.pressed_action.is_some() && self.pressed_action != next_action;
+        if stale_token || stale_scheme || stale_action {
             self.pressed = None;
+            self.pressed_scheme = None;
+            self.pressed_action = None;
             changed = true;
         }
         changed
@@ -1550,9 +1535,27 @@ impl HarmonyHover {
         changed
     }
 
+    pub fn on_click_scheme(&mut self, index: usize) -> bool {
+        let changed = self.hovered_scheme.is_some() || self.pressed_scheme != Some(index);
+        self.hovered_scheme = None;
+        self.pressed_scheme = Some(index);
+        changed
+    }
+
+    pub fn on_click_action(&mut self, action: HarmonyAction) -> bool {
+        let changed = self.hovered_action.is_some() || self.pressed_action != Some(action);
+        self.hovered_action = None;
+        self.pressed_action = Some(action);
+        changed
+    }
+
     pub fn clear_pressed(&mut self) -> bool {
-        let changed = self.pressed.is_some();
+        let changed = self.pressed.is_some()
+            || self.pressed_scheme.is_some()
+            || self.pressed_action.is_some();
         self.pressed = None;
+        self.pressed_scheme = None;
+        self.pressed_action = None;
         changed
     }
 
@@ -1566,13 +1569,18 @@ impl HarmonyHover {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HarmonyPanelHit {
     Token(usize),
+    Reference,
+    Scheme(usize),
+    Action(HarmonyAction),
     Empty,
     Outside,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HarmonyClickAction {
-    CopyToken(usize),
+    SelectReference(usize),
+    SelectScheme(usize),
+    Action(HarmonyAction),
     Consume,
 }
 
@@ -1583,11 +1591,16 @@ impl HarmonyClickAction {
 }
 
 /// Inside Harmony mode clicks never sample the screen or close the overlay:
-/// clicking a token copies it; clicking the card background or anywhere else
-/// on screen is consumed as a no-op.
+/// derived tokens and digits promote a colour to the reference base, the
+/// reference itself is a consumed no-op, scheme chips switch the layout and
+/// action pills copy/add colours. Card background and outside clicks are
+/// consumed as no-ops.
 pub fn classify_harmony_click(hit: HarmonyPanelHit) -> HarmonyClickAction {
     match hit {
-        HarmonyPanelHit::Token(index) => HarmonyClickAction::CopyToken(index),
+        HarmonyPanelHit::Token(index) => HarmonyClickAction::SelectReference(index),
+        HarmonyPanelHit::Reference => HarmonyClickAction::Consume,
+        HarmonyPanelHit::Scheme(index) => HarmonyClickAction::SelectScheme(index),
+        HarmonyPanelHit::Action(action) => HarmonyClickAction::Action(action),
         HarmonyPanelHit::Empty | HarmonyPanelHit::Outside => HarmonyClickAction::Consume,
     }
 }
@@ -1624,6 +1637,125 @@ pub fn harmony_panel_reservation(work_area: Rect) -> PanelReservation {
     }
 }
 
+pub fn harmony_title_rect() -> Rect {
+    Rect {
+        left: HARMONY_TITLE_LEFT,
+        top: HARMONY_PAD_TOP - 2,
+        width: 140,
+        height: 26,
+    }
+}
+
+pub fn harmony_scheme_header_rect() -> Rect {
+    Rect {
+        left: HARMONY_TITLE_LEFT + 146,
+        top: HARMONY_PAD_TOP - 2,
+        width: 340,
+        height: 26,
+    }
+}
+
+pub fn harmony_subtitle_rect() -> Rect {
+    Rect {
+        left: HARMONY_PAD_X,
+        top: HARMONY_PAD_TOP + 24,
+        width: 600,
+        height: 16,
+    }
+}
+
+pub fn harmony_header_target_rect() -> Rect {
+    let gamut = harmony_gamut_badge_rect();
+    Rect {
+        left: gamut.left - HARMONY_BADGE_GAP - HARMONY_TARGET_BADGE_W,
+        top: gamut.top,
+        width: HARMONY_TARGET_BADGE_W,
+        height: HARMONY_BADGE_H,
+    }
+}
+
+pub fn harmony_gamut_badge_rect() -> Rect {
+    Rect {
+        left: HARMONY_CARD_W - HARMONY_PAD_X - HARMONY_GAMUT_BADGE_W,
+        top: HARMONY_PAD_TOP + (HARMONY_HEADER_H - HARMONY_BADGE_H) / 2,
+        width: HARMONY_GAMUT_BADGE_W,
+        height: HARMONY_BADGE_H,
+    }
+}
+
+pub fn harmony_hint_rect() -> Rect {
+    Rect {
+        left: HARMONY_HINT_LEFT,
+        top: HARMONY_ACTIONS_TOP,
+        width: HARMONY_HINT_RIGHT - HARMONY_HINT_LEFT,
+        height: HARMONY_ACTION_H,
+    }
+}
+
+pub fn harmony_toast_rect() -> Rect {
+    Rect {
+        left: (HARMONY_CARD_W - HARMONY_TOAST_W) / 2,
+        top: HARMONY_TOAST_TOP,
+        width: HARMONY_TOAST_W,
+        height: HARMONY_TOAST_H,
+    }
+}
+
+pub fn harmony_scheme_chip_rect(index: usize) -> Option<Rect> {
+    if index >= HarmonyScheme::ALL.len() {
+        return None;
+    }
+    let row = index / HARMONY_CHIP_COLUMNS;
+    let col = index % HARMONY_CHIP_COLUMNS;
+    Some(Rect {
+        left: HARMONY_PAD_X + col as i32 * (HARMONY_CHIP_W + HARMONY_CHIP_GAP_X),
+        top: HARMONY_CHIPS_TOP + row as i32 * (HARMONY_CHIP_H + HARMONY_CHIP_GAP_Y),
+        width: HARMONY_CHIP_W,
+        height: HARMONY_CHIP_H,
+    })
+}
+
+pub fn harmony_action_rect(action: HarmonyAction) -> Rect {
+    let (left, width) = match action {
+        HarmonyAction::CopyReference => (HARMONY_ACTION_COPY_LEFT, HARMONY_ACTION_COPY_W),
+        HarmonyAction::AddReference => (HARMONY_ACTION_ADD_REF_LEFT, HARMONY_ACTION_ADD_REF_W),
+        HarmonyAction::AddAll => (HARMONY_ACTION_ADD_ALL_LEFT, HARMONY_ACTION_ADD_ALL_W),
+    };
+    Rect {
+        left,
+        top: HARMONY_ACTIONS_TOP,
+        width,
+        height: HARMONY_ACTION_H,
+    }
+}
+
+fn card_screen_rect(position: (i32, i32), rect: Rect) -> Rect {
+    Rect {
+        left: position.0.saturating_add(HARMONY_SHADOW_MARGIN + rect.left),
+        top: position.1.saturating_add(HARMONY_SHADOW_MARGIN + rect.top),
+        width: rect.width,
+        height: rect.height,
+    }
+}
+
+pub fn harmony_scheme_at(point: (i32, i32), position: (i32, i32)) -> Option<usize> {
+    (0..HarmonyScheme::ALL.len()).find(|&index| {
+        harmony_scheme_chip_rect(index)
+            .map(|rect| card_screen_rect(position, rect).contains(point.0, point.1))
+            .unwrap_or(false)
+    })
+}
+
+pub fn harmony_action_at(point: (i32, i32), position: (i32, i32)) -> Option<HarmonyAction> {
+    [
+        HarmonyAction::CopyReference,
+        HarmonyAction::AddReference,
+        HarmonyAction::AddAll,
+    ]
+    .into_iter()
+    .find(|&action| card_screen_rect(position, harmony_action_rect(action)).contains(point.0, point.1))
+}
+
 pub fn harmony_token_screen_rect(
     position: (i32, i32),
     tokens: &[HarmonyToken],
@@ -1631,12 +1763,7 @@ pub fn harmony_token_screen_rect(
     index: usize,
 ) -> Option<Rect> {
     let rect = harmony_token_rects(tokens, scheme).into_iter().nth(index)?;
-    Some(Rect {
-        left: position.0.saturating_add(HARMONY_SHADOW_MARGIN + rect.left),
-        top: position.1.saturating_add(HARMONY_SHADOW_MARGIN + rect.top),
-        width: rect.width,
-        height: rect.height,
-    })
+    Some(card_screen_rect(position, rect))
 }
 
 pub fn harmony_token_at(
@@ -1647,15 +1774,7 @@ pub fn harmony_token_at(
 ) -> Option<usize> {
     harmony_token_rects(tokens, scheme)
         .into_iter()
-        .position(|rect| {
-            let screen = Rect {
-                left: position.0.saturating_add(HARMONY_SHADOW_MARGIN + rect.left),
-                top: position.1.saturating_add(HARMONY_SHADOW_MARGIN + rect.top),
-                width: rect.width,
-                height: rect.height,
-            };
-            screen.contains(point.0, point.1)
-        })
+        .position(|rect| card_screen_rect(position, rect).contains(point.0, point.1))
 }
 
 pub fn harmony_panel_hit_test(
@@ -1664,6 +1783,15 @@ pub fn harmony_panel_hit_test(
     tokens: &[HarmonyToken],
     scheme: HarmonyScheme,
 ) -> HarmonyPanelHit {
+    if let Some(action) = harmony_action_at(point, position) {
+        return HarmonyPanelHit::Action(action);
+    }
+    if let Some(index) = harmony_scheme_at(point, position) {
+        return HarmonyPanelHit::Scheme(index);
+    }
+    if card_screen_rect(position, harmony_reference_rect()).contains(point.0, point.1) {
+        return HarmonyPanelHit::Reference;
+    }
     if let Some(index) = harmony_token_at(point, position, tokens, scheme) {
         return HarmonyPanelHit::Token(index);
     }
@@ -1861,6 +1989,104 @@ pub fn harmony_append_toast(lang: Lang, outcome: &HarmonyAppendOutcome) -> Palet
             name,
         ))
     }
+}
+
+/// Token representation of the current reference colour, used by the Add
+/// reference action so only the base is appended to the target palette.
+pub fn harmony_reference_token(base: Rgb) -> HarmonyToken {
+    HarmonyToken {
+        hex: base.to_hex(),
+        rgb: base,
+        role: "Base",
+        hue_offset_deg: None,
+        contrast_ratio: None,
+        is_base: true,
+        in_gamut: true,
+    }
+}
+
+/// Appends only the reference base colour to the active target palette
+/// through the shared add/rollback path.
+pub fn append_harmony_reference<F>(
+    store: &mut crate::palettes::PaletteStore,
+    base: Rgb,
+    persist: F,
+) -> HarmonyAppendOutcome
+where
+    F: FnOnce(&crate::palettes::PaletteStore) -> std::io::Result<()>,
+{
+    let token = harmony_reference_token(base);
+    append_harmony_tokens(store, &[token], persist)
+}
+
+/// Localized status for the Add reference action.
+pub fn harmony_reference_append_toast(
+    lang: Lang,
+    base: Rgb,
+    outcome: &HarmonyAppendOutcome,
+) -> PaletteToast {
+    if outcome.no_palette || outcome.save_failed {
+        return PaletteToast::Failed(
+            crate::i18n::tr(lang, crate::i18n::OVERLAY_SAVE_FAILED).to_string(),
+        );
+    }
+    let hex = base.to_hex();
+    let name = outcome.palette_name.as_str();
+    if outcome.added > 0 {
+        PaletteToast::Copied(crate::i18n::tr_fmt2(
+            lang,
+            crate::i18n::OVERLAY_HARMONY_REFERENCE_ADDED_FORMAT,
+            &hex,
+            name,
+        ))
+    } else if outcome.full_skipped > 0 {
+        PaletteToast::Copied(crate::i18n::tr_fmt(
+            lang,
+            crate::i18n::OVERLAY_HARMONY_REFERENCE_FULL_FORMAT,
+            name,
+        ))
+    } else {
+        PaletteToast::Copied(crate::i18n::tr_fmt2(
+            lang,
+            crate::i18n::OVERLAY_HARMONY_REFERENCE_ALREADY_FORMAT,
+            &hex,
+            name,
+        ))
+    }
+}
+
+/// Localized label for the Add all action pill, falling back to the generic
+/// wording when no target palette is active.
+pub fn harmony_add_all_label(lang: Lang, target_name: &str) -> String {
+    let name = target_name.trim();
+    if name.is_empty() {
+        crate::i18n::tr(lang, crate::i18n::OVERLAY_HARMONY_ADD_ALL).to_string()
+    } else {
+        crate::i18n::tr_fmt(lang, crate::i18n::OVERLAY_HARMONY_ADD_ALL_FORMAT, name)
+    }
+}
+
+/// Whether any derived token required gamut mapping to fit sRGB.
+pub fn harmony_is_gamut_mapped(tokens: &[HarmonyToken]) -> bool {
+    tokens.iter().any(|token| !token.in_gamut)
+}
+
+/// Localized gamut badge text for the Harmony header.
+pub fn harmony_gamut_badge_text(lang: Lang, mapped: bool) -> &'static str {
+    if mapped {
+        crate::i18n::tr(lang, crate::i18n::OVERLAY_HARMONY_GAMUT_MAPPED)
+    } else {
+        crate::i18n::tr(lang, crate::i18n::OVERLAY_HARMONY_GAMUT_OK)
+    }
+}
+
+/// Caption pill text under the central reference swatch.
+pub fn harmony_reference_caption_text(lang: Lang, base: Rgb) -> String {
+    format!(
+        "{} {}",
+        crate::i18n::tr(lang, crate::i18n::OVERLAY_HARMONY_REFERENCE),
+        base.to_hex()
+    )
 }
 
 /// Contrast-ratio badge text: `7.2:1 AAA` / `4.8:1 AA` / `2.1:1`, localized
@@ -2336,6 +2562,198 @@ pub(crate) fn draw_line_bgra(
             blend_premultiplied_bgra(&mut pixels[offset..offset + 4], color, coverage);
         }
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn paint_coverage_bgra<F>(
+    pixels: &mut [u8],
+    stride: usize,
+    x_min: f32,
+    y_min: f32,
+    x_max: f32,
+    y_max: f32,
+    color: Rgb,
+    alpha: f32,
+    mut coverage: F,
+) where
+    F: FnMut(f32, f32) -> f32,
+{
+    if stride < 4 || alpha <= 0.0 || pixels.len() < stride {
+        return;
+    }
+    let rows = pixels.len() / stride;
+    let cols = stride / 4;
+    let x0 = (x_min.floor().max(0.0) as usize).min(cols);
+    let y0 = (y_min.floor().max(0.0) as usize).min(rows);
+    let x1 = (x_max.ceil().max(0.0) as usize).min(cols);
+    let y1 = (y_max.ceil().max(0.0) as usize).min(rows);
+    if x0 >= x1 || y0 >= y1 {
+        return;
+    }
+    for row in y0..y1 {
+        let row_start = row * stride;
+        let py = row as f32 + 0.5;
+        for col in x0..x1 {
+            let px = col as f32 + 0.5;
+            let cov = coverage(px, py) * alpha;
+            if cov <= 0.0 {
+                continue;
+            }
+            let offset = row_start + col * 4;
+            blend_premultiplied_bgra(&mut pixels[offset..offset + 4], color, cov);
+        }
+    }
+}
+
+/// Anti-aliased filled circle.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_circle_bgra(
+    pixels: &mut [u8],
+    stride: usize,
+    cx: f32,
+    cy: f32,
+    radius: f32,
+    color: Rgb,
+    alpha: f32,
+) {
+    if radius <= 0.0 || alpha <= 0.0 {
+        return;
+    }
+    let reach = radius + 2.0;
+    paint_coverage_bgra(
+        pixels,
+        stride,
+        cx - reach,
+        cy - reach,
+        cx + reach,
+        cy + reach,
+        color,
+        alpha,
+        |px, py| crate::raster::circle_coverage(px, py, cx, cy, radius),
+    );
+}
+
+/// Anti-aliased filled organic blob for expressive swatches.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_blob_bgra(
+    pixels: &mut [u8],
+    stride: usize,
+    cx: f32,
+    cy: f32,
+    radius: f32,
+    phase: f32,
+    color: Rgb,
+    alpha: f32,
+) {
+    if radius <= 0.0 || alpha <= 0.0 {
+        return;
+    }
+    let reach = radius * 1.1 + 2.0;
+    paint_coverage_bgra(
+        pixels,
+        stride,
+        cx - reach,
+        cy - reach,
+        cx + reach,
+        cy + reach,
+        color,
+        alpha,
+        |px, py| crate::raster::blob_coverage(px, py, cx, cy, radius, phase),
+    );
+}
+
+/// Anti-aliased stroked circle ring.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_ring_bgra(
+    pixels: &mut [u8],
+    stride: usize,
+    cx: f32,
+    cy: f32,
+    radius: f32,
+    thickness: f32,
+    color: Rgb,
+    alpha: f32,
+) {
+    if radius <= 0.0 || thickness <= 0.0 || alpha <= 0.0 {
+        return;
+    }
+    let reach = radius + thickness * 0.5 + 2.0;
+    paint_coverage_bgra(
+        pixels,
+        stride,
+        cx - reach,
+        cy - reach,
+        cx + reach,
+        cy + reach,
+        color,
+        alpha,
+        |px, py| crate::raster::ring_coverage(px, py, cx, cy, radius, thickness),
+    );
+}
+
+/// Anti-aliased dashed circle ring used as the Harmony orbit guide.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_dashed_ring_bgra(
+    pixels: &mut [u8],
+    stride: usize,
+    cx: f32,
+    cy: f32,
+    radius: f32,
+    thickness: f32,
+    dash_count: u32,
+    duty: f32,
+    rotation: f32,
+    color: Rgb,
+    alpha: f32,
+) {
+    if radius <= 0.0 || thickness <= 0.0 || alpha <= 0.0 {
+        return;
+    }
+    let reach = radius + thickness * 0.5 + 2.0;
+    paint_coverage_bgra(
+        pixels,
+        stride,
+        cx - reach,
+        cy - reach,
+        cx + reach,
+        cy + reach,
+        color,
+        alpha,
+        |px, py| {
+            crate::raster::dashed_ring_coverage(
+                px, py, cx, cy, radius, thickness, dash_count, duty, rotation,
+            )
+        },
+    );
+}
+
+/// Anti-aliased check mark used on reference and selected swatch badges.
+pub(crate) fn draw_check_bgra(
+    pixels: &mut [u8],
+    stride: usize,
+    center: (f32, f32),
+    size: f32,
+    color: Rgb,
+    thickness: f32,
+) {
+    let cx = center.0;
+    let cy = center.1;
+    let start = (cx - size * 0.42, cy + size * 0.02);
+    let elbow = (cx - size * 0.1, cy + size * 0.34);
+    let end = (cx + size * 0.46, cy - size * 0.34);
+    draw_line_bgra(pixels, stride, start, elbow, thickness, color, 1.0);
+    draw_line_bgra(pixels, stride, elbow, end, thickness, color, 1.0);
+}
+
+/// Contrast-friendly border for interactive overlay controls (tonal cards).
+pub(crate) fn control_border(palette: OverlayPalette) -> Rgb {
+    mix_color(palette.muted_text, palette.card_bg, 0.35)
+}
+
+/// Tonal surface derived from the existing overlay palette fields so theme
+/// accent overrides stay consistent without introducing new palette state.
+pub(crate) fn surface_tint(palette: OverlayPalette, amount: f32) -> Rgb {
+    mix_color(palette.card_bg, palette.text, amount)
 }
 
 pub(crate) fn draw_card_chrome(
@@ -3270,7 +3688,7 @@ pub(crate) mod platform {
             let (surface_w, surface_h) = palette_panel_surface_size(color_count);
             let surface = LayeredSurface::create(surface_w, surface_h)?;
             let base = super::build_palette_panel_base(surface_w, surface_h, color_count, palette);
-            let title_font = create_ui_font(-12, 600);
+            let title_font = create_ui_font(-16, 700);
             let toast_font = create_ui_font(-12, 600);
             let hint_font = create_ui_font(-11, 400);
             Ok(Self {
@@ -3301,6 +3719,44 @@ pub(crate) mod platform {
             self.surface.pixels().copy_from_slice(&self.base);
             {
                 let pixels = self.surface.pixels();
+                if let Some(page_rect) = palette_panel_page_rect(count) {
+                    let rect = page_rect.offset(card_offset.0, card_offset.1);
+                    draw_rounded_rect_bgra(
+                        pixels,
+                        stride,
+                        rect,
+                        PANEL_TITLE_H / 2,
+                        surface_tint(palette, 0.07),
+                        1.0,
+                    );
+                    draw_rounded_frame_bgra(
+                        pixels,
+                        stride,
+                        rect,
+                        PANEL_TITLE_H / 2,
+                        1,
+                        palette.card_border,
+                    );
+                }
+                if count == 0 {
+                    let empty = palette_panel_empty_rect().offset(card_offset.0, card_offset.1);
+                    draw_rounded_rect_bgra(
+                        pixels,
+                        stride,
+                        empty,
+                        16,
+                        surface_tint(palette, 0.05),
+                        1.0,
+                    );
+                    draw_rounded_frame_bgra(
+                        pixels,
+                        stride,
+                        empty,
+                        16,
+                        1,
+                        palette.card_border,
+                    );
+                }
                 let start = page.saturating_mul(PANEL_PAGE_SIZE);
                 let end = (start + PANEL_PAGE_SIZE).min(count);
                 for index in start..end {
@@ -3370,6 +3826,38 @@ pub(crate) mod platform {
                             ring_color,
                         );
                     }
+                    if is_selected {
+                        let center = (
+                            rect.right() as f32 - 12.0,
+                            rect.top as f32 + 12.0,
+                        );
+                        draw_circle_bgra(
+                            pixels,
+                            stride,
+                            center.0,
+                            center.1,
+                            11.0,
+                            palette.card_bg,
+                            0.85,
+                        );
+                        draw_circle_bgra(
+                            pixels,
+                            stride,
+                            center.0,
+                            center.1,
+                            9.0,
+                            palette.accent,
+                            1.0,
+                        );
+                        draw_check_bgra(
+                            pixels,
+                            stride,
+                            center,
+                            9.0,
+                            palette.accent_text,
+                            2.2,
+                        );
+                    }
                 }
                 if let Some(toast) = toast {
                     let pill =
@@ -3419,7 +3907,7 @@ pub(crate) mod platform {
                 let bounds = (rect.left, rect.top, rect.right(), rect.bottom());
                 draw_text(
                     hdc,
-                    self.title_font,
+                    self.toast_font,
                     &page_text,
                     bounds,
                     palette.muted_text,
@@ -3522,9 +4010,13 @@ pub(crate) mod platform {
         palette: OverlayPalette,
         lang: Lang,
         title_font: HFONT,
-        detail_font: HFONT,
-        small_font: HFONT,
+        subtitle_font: HFONT,
+        chip_font: HFONT,
         badge_font: HFONT,
+        detail_font: HFONT,
+        role_font: HFONT,
+        small_font: HFONT,
+        button_font: HFONT,
         hint_font: HFONT,
     }
 
@@ -3532,20 +4024,28 @@ pub(crate) mod platform {
         fn new(palette: OverlayPalette, lang: Lang) -> Result<Self, OverlayError> {
             let surface = LayeredSurface::create(HARMONY_SURFACE_W, HARMONY_SURFACE_H)?;
             let base = super::build_harmony_panel_base(palette);
-            let title_font = create_ui_font(-12, 700);
-            let detail_font = create_ui_font(-12, 600);
-            let small_font = create_ui_font(-10, 400);
+            let title_font = create_ui_font(-22, 700);
+            let subtitle_font = create_ui_font(-11, 400);
+            let chip_font = create_ui_font(-11, 600);
             let badge_font = create_ui_font(-10, 700);
-            let hint_font = create_ui_font(-11, 400);
+            let detail_font = create_ui_font(-12, 600);
+            let role_font = create_ui_font(-10, 600);
+            let small_font = create_ui_font(-10, 400);
+            let button_font = create_ui_font(-12, 700);
+            let hint_font = create_ui_font(-10, 400);
             Ok(Self {
                 surface,
                 base,
                 palette,
                 lang,
                 title_font,
-                detail_font,
-                small_font,
+                subtitle_font,
+                chip_font,
                 badge_font,
+                detail_font,
+                role_font,
+                small_font,
+                button_font,
                 hint_font,
             })
         }
@@ -3561,163 +4061,475 @@ pub(crate) mod platform {
             let stride = HARMONY_SURFACE_W as usize * 4;
             let card_offset = (HARMONY_SHADOW_MARGIN, HARMONY_SHADOW_MARGIN);
             let palette = self.palette;
+            let lang = self.lang;
             let scheme = state.scheme();
             let tokens = state.tokens();
+            let base = state.base();
             let scheme_index = HarmonyScheme::ALL
                 .iter()
                 .position(|&candidate| candidate == scheme)
                 .unwrap_or(0);
             let rects = harmony_token_rects(tokens, scheme);
-            let selected = state.selected_index();
-            let mut badge_jobs: Vec<(String, Rect)> = Vec::new();
+            let gamut_mapped = harmony_is_gamut_mapped(tokens);
+            let surface_tone = surface_tint(palette, 0.08);
+            let surface_raised = surface_tint(palette, 0.11);
+            let control_edge = control_border(palette);
+            let hovered_token = hover.hovered.and_then(|index| tokens.get(index));
+            let capsule_rgb = hovered_token.map(|token| token.rgb).unwrap_or(base);
+            let capsule_hex = hovered_token
+                .map(|token| token.hex.clone())
+                .unwrap_or_else(|| base.to_hex());
+            let capsule_title = hovered_token
+                .map(|token| harmony_role_label(lang, token.role).to_string())
+                .unwrap_or_else(|| {
+                    crate::i18n::tr(lang, crate::i18n::OVERLAY_HARMONY_REFERENCE).to_string()
+                });
+            let capsule_note = hovered_token
+                .and_then(|token| token.contrast_ratio)
+                .map(|ratio| harmony_contrast_badge(ratio, lang))
+                .unwrap_or_else(|| {
+                    crate::i18n::tr(lang, crate::i18n::OVERLAY_HARMONY_REFERENCE_HINT).to_string()
+                });
             let mut label_jobs: Vec<(String, String, Rect)> = Vec::new();
             self.surface.pixels().copy_from_slice(&self.base);
             {
                 let pixels = self.surface.pixels();
-                // Scheme selector strip (decorative position indicator;
-                // Tab/wheel change the scheme).
-                let strip_top = HARMONY_PAD_TOP + HARMONY_HEADER_H + HARMONY_STRIP_GAP;
-                for segment in 0..HarmonyScheme::ALL.len() {
-                    let rect = Rect {
-                        left: HARMONY_PAD_X
-                            + segment as i32
-                                * (HARMONY_STRIP_SEGMENT_W + HARMONY_STRIP_GAP_X),
-                        top: strip_top,
-                        width: HARMONY_STRIP_SEGMENT_W,
-                        height: HARMONY_STRIP_H,
-                    }
-                    .offset(card_offset.0, card_offset.1);
-                    let color = if segment == scheme_index {
+                // Expressive scheme chips: all ten clickable, selected pill + dot.
+                for index in 0..HarmonyScheme::ALL.len() {
+                    let Some(rect) = harmony_scheme_chip_rect(index) else {
+                        continue;
+                    };
+                    let rect = rect.offset(card_offset.0, card_offset.1);
+                    let is_selected = index == scheme_index;
+                    let is_hovered = hover.hovered_scheme == Some(index);
+                    let is_pressed = hover.pressed_scheme == Some(index);
+                    let fill = if is_selected {
+                        let amount = if is_pressed {
+                            0.42
+                        } else if is_hovered {
+                            0.38
+                        } else {
+                            0.32
+                        };
+                        mix_color(palette.card_bg, palette.accent, amount)
+                    } else if is_pressed {
+                        surface_tint(palette, 0.16)
+                    } else if is_hovered {
+                        surface_tint(palette, 0.12)
+                    } else {
+                        surface_tone
+                    };
+                    let border = if is_selected {
                         palette.accent
                     } else {
-                        palette.grid_separator
+                        control_edge
                     };
-                    draw_rounded_rect_bgra(pixels, stride, rect, 4, color, 1.0);
-                }
-
-                // Ring arc + connector spokes behind the tokens.
-                if harmony_layout_kind(scheme) == HarmonyLayoutKind::RadialRing
-                    && tokens.len() > 1
-                {
-                    let (rx, ry) = harmony_ring_center();
-                    let center = (
-                        card_offset.0 as f32 + rx as f32,
-                        card_offset.1 as f32 + ry as f32,
+                    draw_rounded_rect_bgra(
+                        pixels,
+                        stride,
+                        rect,
+                        HARMONY_CHIP_H / 2,
+                        fill,
+                        1.0,
                     );
-                    let radius = HARMONY_RING_RADIUS as f32;
-                    const SEGMENTS: usize = 64;
-                    for step in 0..SEGMENTS {
-                        let a0 = std::f32::consts::TAU * step as f32 / SEGMENTS as f32;
-                        let a1 = std::f32::consts::TAU * (step + 1) as f32 / SEGMENTS as f32;
-                        let from = (center.0 + radius * a0.cos(), center.1 + radius * a0.sin());
-                        let to = (center.0 + radius * a1.cos(), center.1 + radius * a1.sin());
-                        draw_line_bgra(
-                            pixels,
-                            stride,
-                            from,
-                            to,
-                            1.0,
-                            palette.divider,
-                            0.55,
-                        );
-                    }
-                    for (index, token) in tokens.iter().enumerate().skip(1) {
-                        let (tx, ty) = harmony_ring_token_center(index, token);
-                        let to = (
-                            card_offset.0 as f32 + tx as f32,
-                            card_offset.1 as f32 + ty as f32,
-                        );
-                        draw_line_bgra(
-                            pixels,
-                            stride,
-                            center,
-                            to,
-                            1.0,
-                            palette.divider,
-                            0.65,
-                        );
-                    }
+                    draw_rounded_frame_bgra(
+                        pixels,
+                        stride,
+                        rect,
+                        HARMONY_CHIP_H / 2,
+                        1,
+                        border,
+                    );
+                    let dot_color = if is_selected {
+                        palette.accent
+                    } else {
+                        mix_color(palette.muted_text, palette.card_bg, 0.45)
+                    };
+                    draw_circle_bgra(
+                        pixels,
+                        stride,
+                        rect.left as f32 + 15.0,
+                        rect.top as f32 + rect.height as f32 / 2.0,
+                        4.5,
+                        dot_color,
+                        1.0,
+                    );
                 }
 
-                // Token swatches + contrast badges.
+                // Dashed orbit guide around the central reference swatch.
+                let (orbit_cx, orbit_cy) = harmony_orbit_center();
+                let center = (
+                    card_offset.0 as f32 + orbit_cx as f32,
+                    card_offset.1 as f32 + orbit_cy as f32,
+                );
+                draw_dashed_ring_bgra(
+                    pixels,
+                    stride,
+                    center.0,
+                    center.1,
+                    HARMONY_ORBIT_RING_RADIUS as f32,
+                    1.6,
+                    32,
+                    0.55,
+                    0.0,
+                    mix_color(palette.muted_text, palette.card_bg, 0.6),
+                    0.75,
+                );
+                draw_ring_bgra(
+                    pixels,
+                    stride,
+                    center.0,
+                    center.1,
+                    (HARMONY_ORBIT_RING_RADIUS - 14) as f32,
+                    1.0,
+                    palette.card_border,
+                    0.6,
+                );
+
+                // Central reference swatch with primary ring and check badge.
+                let base_radius = HARMONY_BASE_SIZE as f32 / 2.0;
+                draw_circle_bgra(
+                    pixels,
+                    stride,
+                    center.0,
+                    center.1 + 4.0,
+                    base_radius + 8.0,
+                    Rgb::new(0, 0, 0),
+                    0.26,
+                );
+                draw_blob_bgra(
+                    pixels,
+                    stride,
+                    center.0,
+                    center.1,
+                    base_radius + 4.0,
+                    0.45,
+                    surface_raised,
+                    1.0,
+                );
+                draw_blob_bgra(
+                    pixels,
+                    stride,
+                    center.0,
+                    center.1,
+                    base_radius,
+                    0.45,
+                    base,
+                    1.0,
+                );
+                draw_ring_bgra(
+                    pixels,
+                    stride,
+                    center.0,
+                    center.1,
+                    base_radius + 6.5,
+                    3.0,
+                    palette.accent,
+                    1.0,
+                );
+                draw_ring_bgra(
+                    pixels,
+                    stride,
+                    center.0,
+                    center.1,
+                    base_radius + 1.0,
+                    1.5,
+                    contrast_text(base),
+                    0.3,
+                );
+                let check_center = (
+                    center.0 + base_radius * 0.62,
+                    center.1 + base_radius * 0.62,
+                );
+                draw_circle_bgra(
+                    pixels,
+                    stride,
+                    check_center.0,
+                    check_center.1,
+                    15.0,
+                    surface_raised,
+                    1.0,
+                );
+                draw_circle_bgra(
+                    pixels,
+                    stride,
+                    check_center.0,
+                    check_center.1,
+                    12.5,
+                    palette.accent,
+                    1.0,
+                );
+                draw_check_bgra(
+                    pixels,
+                    stride,
+                    check_center,
+                    12.0,
+                    palette.accent_text,
+                    2.4,
+                );
+
+                let caption =
+                    harmony_reference_caption_rect().offset(card_offset.0, card_offset.1);
+                draw_rounded_rect_bgra(
+                    pixels,
+                    stride,
+                    caption,
+                    caption.height / 2,
+                    surface_tone,
+                    1.0,
+                );
+                draw_rounded_frame_bgra(
+                    pixels,
+                    stride,
+                    caption,
+                    caption.height / 2,
+                    1,
+                    palette.card_border,
+                );
+
+                // Derived tokens orbit the reference with organic rounded shapes.
                 for (index, token) in tokens.iter().enumerate() {
+                    if token.is_base {
+                        continue;
+                    }
                     let Some(rect) = rects.get(index).copied() else {
                         continue;
                     };
                     let surface_rect = rect.offset(card_offset.0, card_offset.1);
+                    let token_cx = surface_rect.left as f32 + surface_rect.width as f32 / 2.0;
+                    let token_cy = surface_rect.top as f32 + surface_rect.height as f32 / 2.0;
+                    let radius = HARMONY_RING_TOKEN_SIZE as f32 / 2.0;
                     let is_hovered = hover.hovered == Some(index);
                     let is_pressed = hover.pressed == Some(index);
-                    let is_selected = selected == Some(index);
-                    let radius = if harmony_layout_kind(scheme) == HarmonyLayoutKind::RadialRing
-                        && index == 0
-                    {
-                        16
-                    } else {
-                        10
-                    };
                     let fill = palette_panel_swatch_fill(token.rgb, is_hovered, is_pressed);
-                    draw_rounded_rect_bgra(pixels, stride, surface_rect, radius, fill, 1.0);
-                    let border = mix_color(contrast_text(token.rgb), palette.card_bg, 0.55);
-                    draw_rounded_frame_bgra(pixels, stride, surface_rect, radius, 1, border);
-                    if is_selected {
-                        let (accent_ring, contrast_ring) =
-                            palette_panel_selection_ring(palette.accent, token.rgb);
-                        draw_rounded_frame_bgra(
+                    let phase = 0.35 + index as f32 * 0.7;
+                    draw_circle_bgra(
+                        pixels,
+                        stride,
+                        token_cx,
+                        token_cy + 3.0,
+                        radius + 4.0,
+                        Rgb::new(0, 0, 0),
+                        0.22,
+                    );
+                    draw_blob_bgra(
+                        pixels,
+                        stride,
+                        token_cx,
+                        token_cy,
+                        radius + 3.0,
+                        phase,
+                        surface_raised,
+                        1.0,
+                    );
+                    draw_blob_bgra(
+                        pixels,
+                        stride,
+                        token_cx,
+                        token_cy,
+                        radius,
+                        phase,
+                        fill,
+                        1.0,
+                    );
+                    if is_hovered || is_pressed {
+                        let width = if is_pressed { 3.0 } else { 2.0 };
+                        draw_ring_bgra(
                             pixels,
                             stride,
-                            surface_rect.inflate(1),
-                            radius + 1,
-                            2,
-                            accent_ring,
+                            token_cx,
+                            token_cy,
+                            radius + 5.5,
+                            width,
+                            palette.accent,
+                            1.0,
                         );
-                        draw_rounded_frame_bgra(
-                            pixels,
-                            stride,
-                            surface_rect,
-                            radius,
-                            1,
-                            contrast_ring,
-                        );
-                    }
-                    if let Some((ring_color, ring_width)) =
-                        palette_panel_swatch_ring(palette.accent, is_hovered, is_pressed)
-                    {
-                        draw_rounded_frame_bgra(
-                            pixels,
-                            stride,
-                            surface_rect,
-                            radius,
-                            ring_width,
-                            ring_color,
-                        );
-                    }
-                    if let Some(ratio) = token.contrast_ratio {
-                        let badge = Rect {
-                            left: surface_rect.left + 6,
-                            top: surface_rect.bottom() - 23,
-                            width: surface_rect.width - 12,
-                            height: 17,
-                        };
-                        draw_rounded_rect_bgra(pixels, stride, badge, 8, palette.card_bg, 0.88);
-                        badge_jobs.push((harmony_contrast_badge(ratio, self.lang), badge));
                     }
                     if let Some(label_rect) = harmony_token_label_rect(tokens, scheme, index) {
+                        let label = label_rect.offset(card_offset.0, card_offset.1);
+                        draw_rounded_rect_bgra(
+                            pixels,
+                            stride,
+                            label,
+                            8,
+                            surface_tone,
+                            1.0,
+                        );
+                        draw_rounded_frame_bgra(
+                            pixels,
+                            stride,
+                            label,
+                            8,
+                            1,
+                            palette.card_border,
+                        );
                         label_jobs.push((
-                            harmony_role_label(self.lang, token.role).to_string(),
+                            harmony_role_label(lang, token.role).to_string(),
                             token.hex.clone(),
-                            label_rect.offset(card_offset.0, card_offset.1),
+                            label,
                         ));
                     }
                 }
 
-                if let Some(toast) = toast {
-                    let pill = Rect {
-                        left: HARMONY_PAD_X,
-                        top: HARMONY_TOAST_TOP,
-                        width: HARMONY_CARD_W - HARMONY_PAD_X * 2,
-                        height: HARMONY_TOAST_H,
+                // Floating reference details capsule (bottom-left of the stage).
+                let capsule =
+                    harmony_reference_capsule_rect().offset(card_offset.0, card_offset.1);
+                draw_rounded_rect_bgra(
+                    pixels,
+                    stride,
+                    capsule,
+                    HARMONY_CAPSULE_RADIUS,
+                    surface_tone,
+                    1.0,
+                );
+                draw_rounded_frame_bgra(
+                    pixels,
+                    stride,
+                    capsule,
+                    HARMONY_CAPSULE_RADIUS,
+                    1,
+                    palette.card_border,
+                );
+                let capsule_swatch = Rect {
+                    left: capsule.left + 10,
+                    top: capsule.top + 22,
+                    width: 24,
+                    height: 24,
+                };
+                draw_rounded_rect_bgra(
+                    pixels,
+                    stride,
+                    capsule_swatch,
+                    8,
+                    capsule_rgb,
+                    1.0,
+                );
+                draw_rounded_frame_bgra(
+                    pixels,
+                    stride,
+                    capsule_swatch,
+                    8,
+                    1,
+                    mix_color(contrast_text(capsule_rgb), palette.card_bg, 0.5),
+                );
+
+                // Action pills.
+                for action in [
+                    HarmonyAction::CopyReference,
+                    HarmonyAction::AddReference,
+                    HarmonyAction::AddAll,
+                ] {
+                    let rect = harmony_action_rect(action).offset(card_offset.0, card_offset.1);
+                    let is_hovered = hover.hovered_action == Some(action);
+                    let is_pressed = hover.pressed_action == Some(action);
+                    match action {
+                        HarmonyAction::CopyReference => {
+                            let fill = if is_pressed {
+                                surface_tint(palette, 0.16)
+                            } else if is_hovered {
+                                surface_tint(palette, 0.10)
+                            } else {
+                                palette.card_bg
+                            };
+                            draw_rounded_rect_bgra(
+                                pixels,
+                                stride,
+                                rect,
+                                HARMONY_ACTION_H / 2,
+                                fill,
+                                1.0,
+                            );
+                            draw_rounded_frame_bgra(
+                                pixels,
+                                stride,
+                                rect,
+                                HARMONY_ACTION_H / 2,
+                                1,
+                                control_edge,
+                            );
+                        }
+                        HarmonyAction::AddReference => {
+                            let amount = if is_pressed {
+                                0.34
+                            } else if is_hovered {
+                                0.28
+                            } else {
+                                0.22
+                            };
+                            draw_rounded_rect_bgra(
+                                pixels,
+                                stride,
+                                rect,
+                                HARMONY_ACTION_H / 2,
+                                mix_color(palette.card_bg, palette.accent, amount),
+                                1.0,
+                            );
+                            draw_rounded_frame_bgra(
+                                pixels,
+                                stride,
+                                rect,
+                                HARMONY_ACTION_H / 2,
+                                1,
+                                control_edge,
+                            );
+                        }
+                        HarmonyAction::AddAll => {
+                            let fill = if is_pressed {
+                                mix_color(palette.accent, palette.card_bg, 0.20)
+                            } else if is_hovered {
+                                mix_color(palette.accent, palette.text, 0.12)
+                            } else {
+                                palette.accent
+                            };
+                            draw_rounded_rect_bgra(
+                                pixels,
+                                stride,
+                                rect,
+                                HARMONY_ACTION_H / 2,
+                                fill,
+                                1.0,
+                            );
+                        }
                     }
-                    .offset(card_offset.0, card_offset.1);
+                }
+
+                // Header chips: target palette + gamut badge.
+                let target_badge =
+                    harmony_header_target_rect().offset(card_offset.0, card_offset.1);
+                draw_rounded_rect_bgra(
+                    pixels,
+                    stride,
+                    target_badge,
+                    HARMONY_BADGE_H / 2,
+                    surface_tone,
+                    1.0,
+                );
+                draw_rounded_frame_bgra(
+                    pixels,
+                    stride,
+                    target_badge,
+                    HARMONY_BADGE_H / 2,
+                    1,
+                    palette.card_border,
+                );
+                let gamut_badge =
+                    harmony_gamut_badge_rect().offset(card_offset.0, card_offset.1);
+                let gamut_fill = if gamut_mapped {
+                    mix_color(palette.card_bg, palette.error, 0.26)
+                } else {
+                    mix_color(palette.card_bg, palette.accent, 0.24)
+                };
+                draw_rounded_rect_bgra(
+                    pixels,
+                    stride,
+                    gamut_badge,
+                    HARMONY_BADGE_H / 2,
+                    gamut_fill,
+                    1.0,
+                );
+
+                if let Some(toast) = toast {
+                    let pill = harmony_toast_rect().offset(card_offset.0, card_offset.1);
                     let background = if toast.is_error() {
                         palette.error
                     } else {
@@ -3737,86 +4549,137 @@ pub(crate) mod platform {
             let hdc = self.surface.hdc;
             let dx = card_offset.0;
             let dy = card_offset.1;
-            let mut text_rects: Vec<(i32, i32, i32, i32)> = Vec::new();
+            let mut text_rects: Vec<(i32, i32, i32, i32)> = Vec::with_capacity(32);
 
-            let scheme_rect = (
-                dx + HARMONY_PAD_X,
-                dy + HARMONY_PAD_TOP,
-                dx + HARMONY_PAD_X + 240,
-                dy + HARMONY_PAD_TOP + HARMONY_HEADER_H,
-            );
+            let title = harmony_title_rect().offset(dx, dy);
+            let title_bounds = (title.left, title.top, title.right(), title.bottom());
             draw_text(
                 hdc,
                 self.title_font,
-                &harmony_scheme_header_text(self.lang, scheme),
-                scheme_rect,
+                tr(lang, crate::i18n::OVERLAY_HARMONY_TITLE),
+                title_bounds,
                 palette.text,
                 DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
             );
-            text_rects.push(scheme_rect);
+            text_rects.push(title_bounds);
 
+            let scheme_header = harmony_scheme_header_rect().offset(dx, dy);
+            let scheme_bounds = (
+                scheme_header.left,
+                scheme_header.top,
+                scheme_header.right(),
+                scheme_header.bottom(),
+            );
+            draw_text(
+                hdc,
+                self.role_font,
+                &harmony_scheme_header_text(lang, scheme),
+                scheme_bounds,
+                palette.muted_text,
+                DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+            );
+            text_rects.push(scheme_bounds);
+
+            let subtitle = harmony_subtitle_rect().offset(dx, dy);
+            let subtitle_bounds = (
+                subtitle.left,
+                subtitle.top,
+                subtitle.right(),
+                subtitle.bottom(),
+            );
+            draw_text(
+                hdc,
+                self.subtitle_font,
+                tr(lang, crate::i18n::OVERLAY_HARMONY_SUBTITLE),
+                subtitle_bounds,
+                palette.muted_text,
+                DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+            );
+            text_rects.push(subtitle_bounds);
+
+            let target_badge =
+                harmony_header_target_rect().offset(dx, dy);
+            let target_bounds = (
+                target_badge.left,
+                target_badge.top,
+                target_badge.right(),
+                target_badge.bottom(),
+            );
             let target_text = crate::i18n::tr_fmt(
-                self.lang,
+                lang,
                 crate::i18n::OVERLAY_PALETTE_TARGET_FORMAT,
                 target_name,
             );
-            let target_rect = (
-                dx + HARMONY_PAD_X + 248,
-                dy + HARMONY_PAD_TOP,
-                dx + HARMONY_CARD_W - HARMONY_PAD_X,
-                dy + HARMONY_PAD_TOP + HARMONY_HEADER_H,
-            );
             draw_text(
                 hdc,
-                self.hint_font,
+                self.small_font,
                 &target_text,
-                target_rect,
+                target_bounds,
                 palette.muted_text,
-                DT_RIGHT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+                DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
             );
-            text_rects.push(target_rect);
+            text_rects.push(target_bounds);
 
-            let detail_index = hover.hovered.or(selected);
-            let details = detail_index
-                .and_then(|index| tokens.get(index))
-                .map(|token| harmony_details_text(self.lang, token))
-                .unwrap_or_default();
-            let detail_rect = (
-                dx + HARMONY_PAD_X,
-                dy + HARMONY_DETAILS_TOP,
-                dx + HARMONY_CARD_W - HARMONY_PAD_X,
-                dy + HARMONY_DETAILS_TOP + HARMONY_DETAILS_H,
+            let gamut_badge = harmony_gamut_badge_rect().offset(dx, dy);
+            let gamut_bounds = (
+                gamut_badge.left,
+                gamut_badge.top,
+                gamut_badge.right(),
+                gamut_badge.bottom(),
             );
             draw_text(
                 hdc,
-                self.detail_font,
-                &details,
-                detail_rect,
+                self.badge_font,
+                harmony_gamut_badge_text(lang, gamut_mapped),
+                gamut_bounds,
                 palette.text,
-                DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+                DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
             );
-            text_rects.push(detail_rect);
+            text_rects.push(gamut_bounds);
 
-            for (text, badge) in &badge_jobs {
-                let bounds = (badge.left, badge.top, badge.right(), badge.bottom());
+            for index in 0..HarmonyScheme::ALL.len() {
+                let Some(chip) = harmony_scheme_chip_rect(index) else {
+                    continue;
+                };
+                let chip = chip.offset(dx, dy);
+                let bounds = (
+                    chip.left + 26,
+                    chip.top,
+                    chip.right() - 8,
+                    chip.bottom(),
+                );
                 draw_text(
                     hdc,
-                    self.badge_font,
-                    text,
+                    self.chip_font,
+                    crate::i18n::harmony_scheme_name(lang, HarmonyScheme::ALL[index]),
                     bounds,
                     palette.text,
-                    DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+                    DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
                 );
                 text_rects.push(bounds);
             }
+
+            let caption = harmony_reference_caption_rect().offset(dx, dy);
+            let caption_bounds = (
+                caption.left + 8,
+                caption.top,
+                caption.right() - 8,
+                caption.bottom(),
+            );
+            let caption_text = harmony_reference_caption_text(lang, base);
+            draw_text(
+                hdc,
+                self.role_font,
+                &caption_text,
+                caption_bounds,
+                palette.text,
+                DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+            );
+            text_rects.push(caption_bounds);
+
             for (role, hex, label) in &label_jobs {
                 let half = (label.height / 2).max(1);
-                let line1 = (
-                    label.left,
-                    label.top,
-                    label.right(),
-                    label.top + half,
-                );
+                let line1 = (label.left, label.top, label.right(), label.top + half);
                 let line2 = (
                     label.left,
                     label.top + half,
@@ -3825,7 +4688,7 @@ pub(crate) mod platform {
                 );
                 draw_text(
                     hdc,
-                    self.small_font,
+                    self.role_font,
                     role,
                     line1,
                     palette.text,
@@ -3843,15 +4706,105 @@ pub(crate) mod platform {
                 text_rects.push(line2);
             }
 
+            let capsule = harmony_reference_capsule_rect().offset(dx, dy);
+            let capsule_title_bounds = (
+                capsule.left + 10,
+                capsule.top + 4,
+                capsule.right() - 10,
+                capsule.top + 18,
+            );
+            draw_text(
+                hdc,
+                self.role_font,
+                &capsule_title,
+                capsule_title_bounds,
+                palette.muted_text,
+                DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+            );
+            text_rects.push(capsule_title_bounds);
+            let capsule_hex_bounds = (
+                capsule.left + 40,
+                capsule.top + 22,
+                capsule.right() - 10,
+                capsule.top + 46,
+            );
+            draw_text(
+                hdc,
+                self.detail_font,
+                &capsule_hex,
+                capsule_hex_bounds,
+                palette.text,
+                DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+            );
+            text_rects.push(capsule_hex_bounds);
+            let capsule_note_bounds = (
+                capsule.left + 10,
+                capsule.top + 46,
+                capsule.right() - 10,
+                capsule.bottom() - 4,
+            );
+            draw_text(
+                hdc,
+                self.hint_font,
+                &capsule_note,
+                capsule_note_bounds,
+                palette.muted_text,
+                DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+            );
+            text_rects.push(capsule_note_bounds);
+
+            let hint = harmony_hint_rect().offset(dx, dy);
+            let hint_bounds = (hint.left, hint.top, hint.right(), hint.bottom());
+            draw_text(
+                hdc,
+                self.hint_font,
+                tr(lang, crate::i18n::OVERLAY_HARMONY_HINT),
+                hint_bounds,
+                palette.muted_text,
+                DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+            );
+            text_rects.push(hint_bounds);
+
+            for (action, label, color) in [
+                (
+                    HarmonyAction::CopyReference,
+                    crate::i18n::tr(lang, crate::i18n::OVERLAY_HARMONY_COPY_REFERENCE)
+                        .to_string(),
+                    palette.text,
+                ),
+                (
+                    HarmonyAction::AddReference,
+                    crate::i18n::tr(lang, crate::i18n::OVERLAY_HARMONY_ADD_REFERENCE)
+                        .to_string(),
+                    palette.text,
+                ),
+                (
+                    HarmonyAction::AddAll,
+                    harmony_add_all_label(lang, target_name),
+                    palette.accent_text,
+                ),
+            ] {
+                let rect = harmony_action_rect(action).offset(dx, dy);
+                let bounds = (rect.left + 12, rect.top, rect.right() - 12, rect.bottom());
+                draw_text(
+                    hdc,
+                    self.button_font,
+                    &label,
+                    bounds,
+                    color,
+                    DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+                );
+                text_rects.push(bounds);
+            }
+
             if let Some(toast) = toast {
-                let pill = Rect {
-                    left: HARMONY_PAD_X,
-                    top: HARMONY_TOAST_TOP,
-                    width: HARMONY_CARD_W - HARMONY_PAD_X * 2,
-                    height: HARMONY_TOAST_H,
-                }
-                .offset(dx, dy);
-                let bounds = (pill.left, pill.top, pill.right(), pill.bottom());
+                let pill = harmony_toast_rect().offset(dx, dy);
+                let bounds = (
+                    pill.left + 12,
+                    pill.top,
+                    pill.right() - 12,
+                    pill.bottom(),
+                );
                 let foreground = if toast.is_error() {
                     palette.error_text
                 } else {
@@ -3867,22 +4820,6 @@ pub(crate) mod platform {
                 );
                 text_rects.push(bounds);
             }
-
-            let hint_rect = (
-                dx + HARMONY_PAD_X,
-                dy + HARMONY_HINT_TOP,
-                dx + HARMONY_CARD_W - HARMONY_PAD_X,
-                dy + HARMONY_HINT_TOP + HARMONY_HINT_H,
-            );
-            draw_text(
-                hdc,
-                self.hint_font,
-                tr(self.lang, crate::i18n::OVERLAY_HARMONY_HINT),
-                hint_rect,
-                palette.muted_text,
-                DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
-            );
-            text_rects.push(hint_rect);
 
             unsafe {
                 let _ = GdiFlush();
@@ -3915,9 +4852,13 @@ pub(crate) mod platform {
         fn drop(&mut self) {
             for font in [
                 self.title_font,
-                self.detail_font,
-                self.small_font,
+                self.subtitle_font,
+                self.chip_font,
                 self.badge_font,
+                self.detail_font,
+                self.role_font,
+                self.small_font,
+                self.button_font,
                 self.hint_font,
             ] {
                 if !font.0.is_null() {
@@ -4100,10 +5041,18 @@ pub(crate) mod platform {
                     },
                 )
             });
+            let loupe_color = if self.mode == OverlayMode::Harmony {
+                self.harmony_state
+                    .as_ref()
+                    .map(|state| state.base())
+                    .unwrap_or(self.display_color)
+            } else {
+                self.display_color
+            };
             self.loupe_surface.render(
                 &self.frame,
                 self.rendered_cursor,
-                self.display_color,
+                loupe_color,
                 self.default_format,
                 RenderState {
                     copy_status: self.copy_status,
@@ -4490,14 +5439,48 @@ pub(crate) mod platform {
             self.redraw(true);
         }
 
-        fn cycle_harmony_scheme(&mut self, direction: i8) {
-            if let Some(state) = self.harmony_state.as_mut() {
-                state.cycle_scheme(direction);
+        fn set_harmony_scheme(&mut self, scheme: HarmonyScheme) {
+            let changed = self
+                .harmony_state
+                .as_mut()
+                .map(|state| {
+                    let before = state.scheme();
+                    state.set_scheme(scheme);
+                    state.scheme() != before
+                })
+                .unwrap_or(false);
+            if !changed {
+                return;
             }
             self.harmony_hover.reset();
             self.palette_toast = None;
             self.stop_toast_timer();
             self.update_panel();
+        }
+
+        fn cycle_harmony_scheme(&mut self, direction: i8) {
+            let next = self
+                .harmony_state
+                .as_ref()
+                .map(|state| cycle_harmony_scheme(state.scheme(), direction))
+                .unwrap_or(HarmonyScheme::Complementary);
+            self.set_harmony_scheme(next);
+        }
+
+        fn select_harmony_token(&mut self, index: usize) {
+            let changed = self
+                .harmony_state
+                .as_mut()
+                .map(|state| state.select(index))
+                .unwrap_or(false);
+            if !changed {
+                return;
+            }
+            self.harmony_hover.reset();
+            self.stop_toast_timer();
+            self.palette_toast = None;
+            self.update_panel();
+            self.redraw(false);
         }
 
         fn move_harmony_selection(&mut self, movement: SelectionMove) {
@@ -4508,21 +5491,18 @@ pub(crate) mod platform {
                 .unwrap_or(false);
             if changed {
                 self.harmony_hover.reset();
+                self.stop_toast_timer();
+                self.palette_toast = None;
                 self.update_panel();
+                self.redraw(false);
             }
         }
 
-        fn copy_harmony_token(&mut self, index: usize, select: bool) {
-            let Some(state) = self.harmony_state.as_mut() else {
+        fn copy_harmony_reference(&mut self) {
+            let Some(base) = self.harmony_state.as_ref().map(|state| state.base()) else {
                 return;
             };
-            let Some(token) = state.tokens.get(index).cloned() else {
-                return;
-            };
-            if select {
-                state.select(index);
-            }
-            let label = format_color(token.rgb, self.default_format);
+            let label = format_color(base, self.default_format);
             let copied = match crate::clipboard::write_text(&label) {
                 Ok(()) => true,
                 Err(error) => {
@@ -4534,7 +5514,7 @@ pub(crate) mod platform {
             let outcome = apply_palette_copy(
                 &mut self.history,
                 copied,
-                token.rgb,
+                base,
                 self.default_format,
                 lang,
                 crate::history::save,
@@ -4543,6 +5523,19 @@ pub(crate) mod platform {
                 eprintln!("mrpicker: could not save history");
             }
             self.palette_toast = Some(outcome.toast);
+            self.arm_toast_timer();
+            self.update_panel();
+        }
+
+        fn add_harmony_reference(&mut self) {
+            let Some(base) = self.harmony_state.as_ref().map(|state| state.base()) else {
+                return;
+            };
+            let outcome = append_harmony_reference(&mut self.palettes, base, |candidate| {
+                candidate.save_to_env()
+            });
+            let lang = self.loupe_surface.lang;
+            self.palette_toast = Some(harmony_reference_append_toast(lang, base, &outcome));
             self.arm_toast_timer();
             self.update_panel();
         }
@@ -4571,7 +5564,30 @@ pub(crate) mod platform {
                 return;
             }
             self.harmony_hover.on_click_token(index);
-            self.copy_harmony_token(index, true);
+            self.select_harmony_token(index);
+            if self.harmony_hover.clear_pressed() {
+                self.update_panel();
+            }
+        }
+
+        fn on_harmony_scheme_click(&mut self, index: usize) {
+            let Some(scheme) = HarmonyScheme::ALL.get(index).copied() else {
+                return;
+            };
+            self.harmony_hover.on_click_scheme(index);
+            self.set_harmony_scheme(scheme);
+            if self.harmony_hover.clear_pressed() {
+                self.update_panel();
+            }
+        }
+
+        fn on_harmony_action_click(&mut self, action: HarmonyAction) {
+            self.harmony_hover.on_click_action(action);
+            match action {
+                HarmonyAction::CopyReference => self.copy_harmony_reference(),
+                HarmonyAction::AddReference => self.add_harmony_reference(),
+                HarmonyAction::AddAll => self.append_harmony_to_palette(),
+            }
             if self.harmony_hover.clear_pressed() {
                 self.update_panel();
             }
@@ -4614,35 +5630,37 @@ pub(crate) mod platform {
                             self.copy_palette_index(index, false);
                         }
                     }
-                    OverlayMode::Harmony => {
-                        if let Some(index) = self
-                            .harmony_state
-                            .as_ref()
-                            .and_then(|state| state.selected_index())
-                        {
-                            self.copy_harmony_token(index, false);
-                        }
-                    }
+                    OverlayMode::Harmony => self.copy_harmony_reference(),
                 },
-                OverlayCommand::CopyIndex(index) => match self.mode {
-                    OverlayMode::Picker => {
+                OverlayCommand::CopyIndex(index) => {
+                    if self.mode == OverlayMode::Picker {
                         let count = self.panel_view.colors.len().min(PANEL_MAX_SWATCHES);
                         if index < count {
                             self.copy_palette_index(index, true);
                         }
                     }
-                    OverlayMode::Harmony => {
-                        let valid = self
-                            .harmony_state
-                            .as_ref()
-                            .map(|state| index < state.tokens.len())
-                            .unwrap_or(false);
-                        if valid {
-                            self.copy_harmony_token(index, true);
-                        }
+                }
+                OverlayCommand::SelectReference(index) => {
+                    if self.mode == OverlayMode::Harmony {
+                        self.select_harmony_token(index);
                     }
-                },
-                OverlayCommand::AppendToPalette => {
+                }
+                OverlayCommand::SetScheme(index) => {
+                    if self.mode == OverlayMode::Harmony {
+                        self.on_harmony_scheme_click(index);
+                    }
+                }
+                OverlayCommand::CopyReference => {
+                    if self.mode == OverlayMode::Harmony {
+                        self.copy_harmony_reference();
+                    }
+                }
+                OverlayCommand::AddReference => {
+                    if self.mode == OverlayMode::Harmony {
+                        self.add_harmony_reference();
+                    }
+                }
+                OverlayCommand::AddAll | OverlayCommand::AppendToPalette => {
                     if self.mode == OverlayMode::Harmony {
                         self.append_harmony_to_palette();
                     }
@@ -4676,11 +5694,17 @@ pub(crate) mod platform {
                     None => HarmonyPanelHit::Outside,
                 };
                 match classify_harmony_click(hit) {
-                    HarmonyClickAction::CopyToken(index) => {
+                    HarmonyClickAction::SelectReference(index) => {
                         self.on_harmony_token_click(index);
                     }
+                    HarmonyClickAction::SelectScheme(index) => {
+                        self.on_harmony_scheme_click(index);
+                    }
+                    HarmonyClickAction::Action(action) => {
+                        self.on_harmony_action_click(action);
+                    }
                     HarmonyClickAction::Consume => {
-                        if self.harmony_hover.pressed.take().is_some() {
+                        if self.harmony_hover.clear_pressed() {
                             self.update_panel();
                         }
                     }
@@ -5509,11 +6533,13 @@ mod tests {
     }
 
     #[test]
-    fn palette_uses_look_accent_and_falls_back_to_blue() {
+    fn palette_uses_look_accent_and_falls_back_to_expressive_amber() {
         let fallback = overlay_palette(None);
-        assert_eq!(fallback.accent, Rgb::new(76, 194, 255));
-        assert_eq!(fallback.accent_text, contrast_text(fallback.accent));
-        assert_eq!(fallback.error_text, contrast_text(fallback.error));
+        assert_eq!(fallback.accent, Rgb::new(255, 179, 92));
+        assert_eq!(fallback.accent_text, readable_overlay_text(fallback.accent));
+        assert_eq!(fallback.error_text, readable_overlay_text(fallback.error));
+        assert!(crate::color_engine::contrast_ratio(fallback.accent_text, fallback.accent) >= 4.5);
+        assert!(crate::color_engine::contrast_ratio(fallback.error_text, fallback.error) >= 4.5);
         let card_luma = u16::from(fallback.card_bg.r)
             + u16::from(fallback.card_bg.g)
             + u16::from(fallback.card_bg.b);
@@ -5531,7 +6557,7 @@ mod tests {
 
         let accented = overlay_palette(Some(Rgb::new(255, 128, 0)));
         assert_eq!(accented.accent, Rgb::new(255, 128, 0));
-        assert_eq!(accented.accent_text, contrast_text(accented.accent));
+        assert_eq!(accented.accent_text, readable_overlay_text(accented.accent));
         assert_ne!(accented.card_border, fallback.card_border);
 
         let style = overlay_style(Some("#ff8000"), Lang::Es);
@@ -5732,7 +6758,7 @@ mod tests {
         assert_eq!(PANEL_MAX_ROWS, 4);
         assert_eq!(PANEL_PAGE_SIZE, 32);
         assert_eq!(PANEL_MAX_SWATCHES, MAX_COLORS);
-        assert!((26..=30).contains(&PANEL_TILE_PX));
+        assert!((40..=56).contains(&PANEL_TILE_PX));
         assert_eq!(palette_panel_rows(0), 0);
         assert_eq!(palette_panel_rows(1), 1);
         assert_eq!(palette_panel_rows(8), 1);
@@ -5769,7 +6795,7 @@ mod tests {
                     < palette_panel_hint_rect(count).top
             );
         }
-        assert!(palette_panel_card_height(64) < 260, "panel stays compact");
+        assert!(palette_panel_card_height(64) < 380, "panel stays compact");
 
         let first = palette_panel_tile_rect(12, 0).unwrap();
         assert_eq!((first.left, first.top), (PANEL_PAD_X, PANEL_GRID_TOP));
@@ -6843,7 +7869,7 @@ mod tests {
     }
 
     #[test]
-    fn harmony_selection_navigation_matches_ring_and_row_layouts() {
+    fn harmony_selection_navigation_wraps_and_promotes_tokens_to_reference() {
         assert_eq!(
             move_harmony_selection(None, SelectionMove::Right, 0, HarmonyScheme::Complementary),
             None
@@ -6854,44 +7880,63 @@ mod tests {
         assert_eq!(move_harmony_selection(Some(0), SelectionMove::Left, 2, ring), Some(1));
         assert_eq!(move_harmony_selection(Some(0), SelectionMove::Down, 2, ring), Some(1));
         assert_eq!(move_harmony_selection(Some(1), SelectionMove::Up, 2, ring), Some(0));
-
-        let row = HarmonyScheme::Monochromatic;
-        assert_eq!(move_harmony_selection(Some(0), SelectionMove::Right, 5, row), Some(1));
-        assert_eq!(move_harmony_selection(Some(0), SelectionMove::Left, 5, row), Some(4));
-        assert_eq!(move_harmony_selection(Some(2), SelectionMove::Up, 5, row), Some(2));
-        assert_eq!(move_harmony_selection(Some(2), SelectionMove::Down, 5, row), Some(2));
-
-        let neutral = HarmonyScheme::NeutralAccent;
-        assert_eq!(move_harmony_selection(Some(0), SelectionMove::Down, 6, neutral), Some(4));
-        assert_eq!(move_harmony_selection(Some(4), SelectionMove::Down, 6, neutral), Some(4));
-        assert_eq!(move_harmony_selection(Some(4), SelectionMove::Up, 6, neutral), Some(0));
-        assert_eq!(move_harmony_selection(Some(2), SelectionMove::Down, 6, neutral), Some(5));
-        assert_eq!(move_harmony_selection(Some(1), SelectionMove::Right, 6, neutral), Some(2));
-        assert_eq!(move_harmony_selection(Some(3), SelectionMove::Right, 6, neutral), Some(4));
-        assert_eq!(move_harmony_selection(Some(5), SelectionMove::Right, 6, neutral), Some(0));
-
-        let pairs = HarmonyScheme::ContrastPairs;
-        assert_eq!(move_harmony_selection(Some(0), SelectionMove::Down, 5, pairs), Some(3));
-        assert_eq!(move_harmony_selection(Some(3), SelectionMove::Down, 5, pairs), Some(3));
-        assert_eq!(move_harmony_selection(Some(2), SelectionMove::Down, 5, pairs), Some(4));
-        assert_eq!(move_harmony_selection(Some(4), SelectionMove::Up, 5, pairs), Some(1));
+        for scheme in HarmonyScheme::ALL {
+            assert_eq!(move_harmony_selection(None, SelectionMove::Right, 4, scheme), Some(0));
+            assert_eq!(move_harmony_selection(Some(0), SelectionMove::Left, 4, scheme), Some(3));
+            assert_eq!(move_harmony_selection(Some(3), SelectionMove::Right, 4, scheme), Some(0));
+            assert_eq!(move_harmony_selection(Some(1), SelectionMove::Up, 4, scheme), Some(0));
+            assert_eq!(move_harmony_selection(Some(1), SelectionMove::Down, 4, scheme), Some(2));
+        }
 
         let base = Rgb::new(51, 102, 204);
-        let mut state = HarmonyState::new(base, HarmonyScheme::NeutralAccent);
-        assert_eq!(state.tokens().len(), 6);
-        assert!(state.select(5));
-        assert_eq!(state.selected_index(), Some(5));
-        state.set_scheme(HarmonyScheme::Complementary);
-        assert_eq!(state.selected_index(), Some(state.tokens().len() - 1));
-        assert!(state.selected_index().unwrap() < state.tokens().len());
+        let mut state = HarmonyState::new(base, HarmonyScheme::Triadic);
+        let derived = state.tokens()[1].clone();
+        assert!(state.select(1));
+        assert_eq!(
+            state.base(), derived.rgb,
+            "selecting a derived token promotes it to the reference base"
+        );
+        assert_eq!(
+            state.tokens(),
+            harmony_tokens(derived.rgb, HarmonyScheme::Triadic).as_slice(),
+            "tokens regenerate around the new reference"
+        );
+        assert_eq!(state.selected_index(), state.reference_index());
+        assert_eq!(state.selected_index(), Some(0));
+        assert!(!state.select(0), "clicking the reference itself is a no-op");
+        assert_eq!(state.base(), derived.rgb);
+        assert!(!state.select(99), "out-of-range tokens are a no-op");
+
+        let next = state.tokens()[1].rgb;
+        assert!(state.move_selection(SelectionMove::Right));
+        assert_eq!(state.base(), next, "arrow navigation sets a new reference");
+        assert_eq!(state.tokens(), harmony_tokens(next, HarmonyScheme::Triadic).as_slice());
+
+        let neutral = HarmonyState::new(base, HarmonyScheme::NeutralAccent);
+        assert_eq!(neutral.reference_index(), Some(4));
+        assert_eq!(neutral.selected_index(), Some(4));
+
         let gray = HarmonyState::new(Rgb::new(128, 128, 128), HarmonyScheme::Complementary);
         assert_eq!(gray.tokens().len(), 1);
         assert_eq!(gray.selected_index(), Some(0));
         assert!(gray.tokens()[0].is_base);
+        let mut gray_mut = gray;
+        assert!(!gray_mut.move_selection(SelectionMove::Right));
+        assert!(!gray_mut.select(0));
     }
 
     #[test]
     fn harmony_layout_rects_stay_inside_card_and_targets_are_large_enough() {
+        let stage = harmony_stage_rect();
+        let (center_x, center_y) = harmony_orbit_center();
+        let reference = harmony_reference_rect();
+        assert!((104..=126).contains(&HARMONY_BASE_SIZE));
+        assert_eq!(reference.width, HARMONY_BASE_SIZE);
+        assert_eq!(reference.left + reference.width / 2, center_x);
+        assert_eq!(reference.top + reference.height / 2, center_y);
+        assert!((64..=76).contains(&HARMONY_RING_TOKEN_SIZE));
+        assert_eq!(reference, harmony_token_rects(&harmony_tokens(Rgb::new(1, 2, 3), HarmonyScheme::Complementary), HarmonyScheme::Complementary)[0]);
+
         for base in [
             Rgb::new(51, 102, 204),
             Rgb::new(128, 128, 128),
@@ -6900,71 +7945,144 @@ mod tests {
             for scheme in HarmonyScheme::ALL {
                 let tokens = harmony_tokens(base, scheme);
                 let rects = harmony_token_rects(&tokens, scheme);
+                let mut labels: Vec<(usize, Rect)> = Vec::new();
                 assert_eq!(rects.len(), tokens.len(), "{}", scheme.id());
-                let content = harmony_content_rect();
-                for (index, rect) in rects.iter().enumerate() {
-                    assert!(
-                        rect.width >= 28 && rect.height >= 28,
-                        "{} token {index} too small: {rect:?}",
-                        scheme.id()
-                    );
-                    assert!(
-                        rect.left >= content.left
-                            && rect.top >= content.top
-                            && rect.right() <= content.right()
-                            && rect.bottom() <= content.bottom(),
-                        "{} token {index} outside content {content:?}: {rect:?}",
-                        scheme.id()
-                    );
+                for (index, token) in tokens.iter().enumerate() {
+                    let rect = rects[index];
+                    assert!(rect.width >= 24 && rect.height >= 24);
                     assert!(rect.left >= 0 && rect.top >= 0);
                     assert!(rect.right() <= HARMONY_CARD_W);
                     assert!(rect.bottom() <= HARMONY_CARD_H);
-                }
-                match harmony_layout_kind(scheme) {
-                    HarmonyLayoutKind::RadialRing => {
-                        let center_x = content.left + content.width / 2;
-                        let center_y = content.top + content.height / 2;
-                        let base_rect = rects[0];
-                        assert_eq!(base_rect.left + base_rect.width / 2, center_x);
-                        assert_eq!(base_rect.top + base_rect.height / 2, center_y);
-                        for (index, rect) in rects.iter().enumerate().skip(1) {
-                            let cx = rect.left + rect.width / 2;
-                            let cy = rect.top + rect.height / 2;
-                            let distance = (((cx - center_x).pow(2)
-                                + (cy - center_y).pow(2)) as f64)
-                                .sqrt();
-                            assert!(
-                                (distance - f64::from(HARMONY_RING_RADIUS)).abs() <= 1.5,
-                                "{} token {index} ring distance {distance}",
-                                scheme.id()
-                            );
-                            let token_offset = tokens[index].hue_offset_deg.unwrap() as f64;
-                            let angle = (token_offset - 90.0).to_radians();
-                            let expected_x =
-                                f64::from(center_x) + f64::from(HARMONY_RING_RADIUS) * angle.cos();
-                            let expected_y =
-                                f64::from(center_y) + f64::from(HARMONY_RING_RADIUS) * angle.sin();
-                            assert!((cx as f64 - expected_x).abs() <= 1.5, "{} x", scheme.id());
-                            assert!((cy as f64 - expected_y).abs() <= 1.5, "{} y", scheme.id());
-                        }
+                    if token.is_base {
+                        assert_eq!(rect, reference, "{} base uses reference rect", scheme.id());
+                        assert!(harmony_token_label_rect(&tokens, scheme, index).is_none());
+                        continue;
                     }
-                    _ => {
-                        for pair in rects.windows(2) {
-                            let (a, b) = (pair[0], pair[1]);
-                            assert!(
-                                b.top > a.top || (b.top == a.top && b.left > a.left),
-                                "{} tokens must follow vector order: {a:?} then {b:?}",
-                                scheme.id()
-                            );
-                        }
+                    assert!(
+                        rect.left >= stage.left
+                            && rect.top >= stage.top
+                            && rect.right() <= stage.right()
+                            && rect.bottom() <= stage.bottom(),
+                        "{} token {index} outside stage {stage:?}: {rect:?}",
+                        scheme.id()
+                    );
+                    assert_eq!(rect.width, HARMONY_RING_TOKEN_SIZE);
+                    let cx = rect.left + rect.width / 2;
+                    let cy = rect.top + rect.height / 2;
+                    let dx = f64::from(cx - center_x) / f64::from(HARMONY_RING_RADIUS_X);
+                    let dy = f64::from(cy - center_y) / f64::from(HARMONY_RING_RADIUS_Y);
+                    let ellipse = dx * dx + dy * dy;
+                    assert!(
+                        (ellipse - 1.0).abs() <= 0.02,
+                        "{} token {index} orbit ellipse value {ellipse}",
+                        scheme.id()
+                    );
+                    let label = harmony_token_label_rect(&tokens, scheme, index)
+                        .unwrap_or_else(|| panic!("{} token {index} label", scheme.id()));
+                    assert!(
+                        label.left >= stage.left
+                            && label.top >= stage.top
+                            && label.right() <= stage.right()
+                            && label.bottom() <= stage.bottom(),
+                        "{} token {index} label outside stage {stage:?}: {label:?}",
+                        scheme.id()
+                    );
+                    if cy > center_y {
+                        assert!(label.bottom() <= rect.top, "{} lower token label sits above", scheme.id());
+                    } else {
+                        assert!(label.top >= rect.bottom(), "{} upper token label sits below", scheme.id());
+                    }
+                    let capsule = harmony_reference_capsule_rect();
+                    let overlap_rect = |a: Rect, b: Rect| {
+                        a.left < b.right()
+                            && b.left < a.right()
+                            && a.top < b.bottom()
+                            && b.top < a.bottom()
+                    };
+                    assert!(
+                        !overlap_rect(label, capsule),
+                        "{} token {index} label overlaps capsule",
+                        scheme.id()
+                    );
+                    assert!(
+                        !overlap_rect(label, reference),
+                        "{} token {index} label overlaps reference: {label:?}",
+                        scheme.id()
+                    );
+                    assert!(
+                        !overlap_rect(label, harmony_reference_caption_rect()),
+                        "{} token {index} label overlaps caption: {label:?}",
+                        scheme.id()
+                    );
+                    labels.push((index, label));
+                }
+                for (i, (a_index, a)) in labels.iter().enumerate() {
+                    for (b_index, b) in labels.iter().skip(i + 1) {
+                        let overlap = a.left < b.right()
+                            && b.left < a.right()
+                            && a.top < b.bottom()
+                            && b.top < a.bottom();
+                        assert!(
+                            !overlap,
+                            "{} labels for tokens {a_index}/{b_index} overlap: {a:?} {b:?}",
+                            scheme.id()
+                        );
+                    }
+                }
+                for (a_index, a) in rects.iter().enumerate() {
+                    for (b_index, b) in rects.iter().enumerate().skip(a_index + 1) {
+                        let overlap = a.left < b.right()
+                            && b.left < a.right()
+                            && a.top < b.bottom()
+                            && b.top < a.bottom();
+                        assert!(
+                            !overlap,
+                            "{} overlapping token rects {a_index}/{b_index}: {a:?} {b:?}",
+                            scheme.id()
+                        );
                     }
                 }
             }
         }
+
+        for index in 0..HarmonyScheme::ALL.len() {
+            let chip = harmony_scheme_chip_rect(index).expect("chip");
+            assert!(chip.width >= 24 && chip.height >= 24);
+            assert!(chip.left >= 0 && chip.top >= 0);
+            assert!(chip.right() <= HARMONY_CARD_W && chip.bottom() <= HARMONY_CARD_H);
+        }
+        assert!(harmony_scheme_chip_rect(HarmonyScheme::ALL.len()).is_none());
+        for action in [
+            HarmonyAction::CopyReference,
+            HarmonyAction::AddReference,
+            HarmonyAction::AddAll,
+        ] {
+            let rect = harmony_action_rect(action);
+            assert!(rect.width >= 24 && rect.height >= 24);
+            assert!(rect.right() <= HARMONY_CARD_W - HARMONY_PAD_X);
+            assert!(rect.bottom() <= HARMONY_CARD_H);
+        }
+        let capsule = harmony_reference_capsule_rect();
+        assert!(capsule.width >= 24 && capsule.height >= 24);
+        assert!(capsule.left >= stage.left && capsule.top >= stage.top);
+        assert!(capsule.right() <= stage.right() && capsule.bottom() <= stage.bottom());
+        let caption = harmony_reference_caption_rect();
+        assert!(caption.bottom() <= stage.bottom());
+        assert!(harmony_header_target_rect().right() < harmony_gamut_badge_rect().left);
+        assert!(harmony_gamut_badge_rect().right() <= HARMONY_CARD_W - HARMONY_PAD_X);
+        assert!(harmony_title_rect().bottom() <= HARMONY_CHIPS_TOP);
+        assert!(harmony_hint_rect().right() < HARMONY_ACTION_COPY_LEFT);
+
+        let work = Rect::new(0, 0, 1024, 768).unwrap();
+        let position = harmony_panel_surface_position(work);
+        let card = harmony_panel_card_screen_rect(position);
+        assert_eq!(card.left + card.width / 2, work.left + work.width / 2);
+        assert!(card.left >= work.left && card.right() <= work.right());
+        assert!(card.top >= work.top && card.bottom() <= work.bottom());
     }
 
     #[test]
-    fn harmony_hit_testing_and_click_classification_cover_tokens_card_and_screen() {
+    fn harmony_hit_testing_and_click_classification_cover_controls_card_and_screen() {
         let work = Rect::new(0, 0, 1920, 1040).unwrap();
         let position = harmony_panel_surface_position(work);
         let card = harmony_panel_card_screen_rect(position);
@@ -6974,17 +8092,51 @@ mod tests {
 
         let tokens = harmony_tokens(Rgb::new(51, 102, 204), HarmonyScheme::Triadic);
         let rects = harmony_token_rects(&tokens, HarmonyScheme::Triadic);
-        for (index, rect) in rects.iter().enumerate() {
+        for (index, token) in tokens.iter().enumerate() {
+            let rect = rects[index];
+            let point = (
+                position.0 + HARMONY_SHADOW_MARGIN + rect.left + rect.width / 2,
+                position.1 + HARMONY_SHADOW_MARGIN + rect.top + rect.height / 2,
+            );
+            let expected = if token.is_base {
+                HarmonyPanelHit::Reference
+            } else {
+                HarmonyPanelHit::Token(index)
+            };
+            assert_eq!(
+                harmony_panel_hit_test(point, position, &tokens, HarmonyScheme::Triadic),
+                expected
+            );
+        }
+        for index in 0..HarmonyScheme::ALL.len() {
+            let rect = harmony_scheme_chip_rect(index).unwrap();
             let point = (
                 position.0 + HARMONY_SHADOW_MARGIN + rect.left + rect.width / 2,
                 position.1 + HARMONY_SHADOW_MARGIN + rect.top + rect.height / 2,
             );
             assert_eq!(
                 harmony_panel_hit_test(point, position, &tokens, HarmonyScheme::Triadic),
-                HarmonyPanelHit::Token(index)
+                HarmonyPanelHit::Scheme(index)
             );
+            assert_eq!(harmony_scheme_at(point, position), Some(index));
         }
-        let empty = (card.left + 4, card.top + 4);
+        for action in [
+            HarmonyAction::CopyReference,
+            HarmonyAction::AddReference,
+            HarmonyAction::AddAll,
+        ] {
+            let rect = harmony_action_rect(action);
+            let point = (
+                position.0 + HARMONY_SHADOW_MARGIN + rect.left + rect.width / 2,
+                position.1 + HARMONY_SHADOW_MARGIN + rect.top + rect.height / 2,
+            );
+            assert_eq!(
+                harmony_panel_hit_test(point, position, &tokens, HarmonyScheme::Triadic),
+                HarmonyPanelHit::Action(action)
+            );
+            assert_eq!(harmony_action_at(point, position), Some(action));
+        }
+        let empty = (card.left + 12, card.top + 12);
         assert_eq!(
             harmony_panel_hit_test(empty, position, &tokens, HarmonyScheme::Triadic),
             HarmonyPanelHit::Empty
@@ -6996,7 +8148,20 @@ mod tests {
         );
         assert_eq!(
             classify_harmony_click(HarmonyPanelHit::Token(2)),
-            HarmonyClickAction::CopyToken(2)
+            HarmonyClickAction::SelectReference(2)
+        );
+        assert_eq!(
+            classify_harmony_click(HarmonyPanelHit::Reference),
+            HarmonyClickAction::Consume,
+            "clicking the reference itself is a no-op"
+        );
+        assert_eq!(
+            classify_harmony_click(HarmonyPanelHit::Scheme(3)),
+            HarmonyClickAction::SelectScheme(3)
+        );
+        assert_eq!(
+            classify_harmony_click(HarmonyPanelHit::Action(HarmonyAction::CopyReference)),
+            HarmonyClickAction::Action(HarmonyAction::CopyReference)
         );
         assert_eq!(
             classify_harmony_click(HarmonyPanelHit::Empty),
@@ -7007,7 +8172,9 @@ mod tests {
             HarmonyClickAction::Consume,
             "screen clicks are no-ops in Harmony mode"
         );
-        assert!(HarmonyClickAction::CopyToken(0).keeps_overlay_open());
+        assert!(HarmonyClickAction::SelectReference(0).keeps_overlay_open());
+        assert!(HarmonyClickAction::SelectScheme(0).keeps_overlay_open());
+        assert!(HarmonyClickAction::Action(HarmonyAction::AddReference).keeps_overlay_open());
         assert!(HarmonyClickAction::Consume.keeps_overlay_open());
 
         let bounds = Rect::new(0, 0, 1920, 1080).unwrap();
@@ -7023,9 +8190,9 @@ mod tests {
     }
 
     #[test]
-    fn harmony_copy_mapping_formats_tokens_and_records_history() {
+    fn harmony_copy_mapping_selects_reference_and_copies_base() {
         let base = Rgb::new(51, 102, 204);
-        let state = HarmonyState::new(base, HarmonyScheme::Triadic);
+        let mut state = HarmonyState::new(base, HarmonyScheme::Triadic);
         assert_eq!(state.tokens().len(), 3);
         assert!(state.tokens()[0].is_base);
         assert_eq!(harmony_token_index_for_digit(0x31), Some(1));
@@ -7041,6 +8208,15 @@ mod tests {
             Some(OverlayKey::CopyIndex(10))
         );
         assert_eq!(
+            resolve_overlay_command(OverlayMode::Harmony, OverlayKey::CopyIndex(1)),
+            OverlayCommand::SelectReference(1),
+            "digits select the token as the new reference in Harmony mode"
+        );
+        assert_eq!(
+            resolve_overlay_command(OverlayMode::Picker, OverlayKey::CopyIndex(1)),
+            OverlayCommand::CopyIndex(1)
+        );
+        assert_eq!(
             map_harmony_key(VK_ENTER_CODE, false),
             Some(OverlayKey::CopySelected)
         );
@@ -7051,24 +8227,28 @@ mod tests {
         assert_eq!(state.token_for_digit(0x32), Some(2));
         assert_eq!(state.token_for_digit(0x33), None);
 
-        let token = state.tokens()[1].clone();
-        let formatted = format_color(token.rgb, ColorFormat::Rgb);
+        let digit_target = state.tokens()[1].clone();
+        assert!(state.select(1));
+        assert_eq!(state.base(), digit_target.rgb);
+
+        let reference = state.base();
+        let formatted = format_color(reference, ColorFormat::Rgb);
         let mut history = History::default();
         let outcome = apply_palette_copy(
             &mut history,
             true,
-            token.rgb,
+            reference,
             ColorFormat::Rgb,
             Lang::En,
             |_| Ok(()),
         );
         assert!(outcome.keeps_overlay_open);
         assert!(outcome.recorded_history);
-        assert_eq!(history.entries(), vec![token.hex.clone()]);
+        assert_eq!(history.entries(), vec![reference.to_hex()]);
         assert_eq!(outcome.toast.text(), format!("Copied {formatted}"));
         assert_eq!(
-            format_color(token.rgb, ColorFormat::Hex),
-            token.hex,
+            format_color(reference, ColorFormat::Hex),
+            reference.to_hex(),
             "history keeps canonical lowercase hex"
         );
     }
@@ -7207,6 +8387,124 @@ mod tests {
     }
 
     #[test]
+    fn harmony_add_reference_appends_only_base_with_localized_toast() {
+        let base = Rgb::new(0x7c, 0x5c, 0xff);
+        let tokens = harmony_tokens(base, HarmonyScheme::Triadic);
+        assert_eq!(tokens.len(), 3, "derived tokens stay unrelated to the base-only add");
+
+        let mut store = color_store(&[]);
+        let outcome = append_harmony_reference(&mut store, base, |candidate| {
+            let palette = candidate.active_palette().expect("active");
+            assert_eq!(palette.colors, vec![base.to_hex()]);
+            Ok(())
+        });
+        assert_eq!(outcome.added, 1);
+        assert_eq!(outcome.duplicates, 0);
+        assert_eq!(outcome.full_skipped, 0);
+        assert_eq!(store.active_palette().unwrap().colors, vec![base.to_hex()]);
+        assert_eq!(
+            harmony_reference_append_toast(Lang::En, base, &outcome),
+            PaletteToast::Copied(format!("Added {} to Test", base.to_hex()))
+        );
+        assert_eq!(
+            harmony_reference_append_toast(Lang::Es, base, &outcome),
+            PaletteToast::Copied(format!("Añadido {} a Test", base.to_hex()))
+        );
+
+        let again = append_harmony_reference(&mut store, base, |_| {
+            panic!("duplicate reference must not write to disk")
+        });
+        assert_eq!(again.added, 0);
+        assert_eq!(again.duplicates, 1);
+        assert_eq!(
+            harmony_reference_append_toast(Lang::En, base, &again),
+            PaletteToast::Copied(format!("{} is already in Test", base.to_hex()))
+        );
+
+        let mut full = PaletteStore {
+            palettes: vec![Palette {
+                id: "p1".into(),
+                name: "Full".into(),
+                colors: (0..MAX_COLORS).map(|index| format!("#{index:06x}")).collect(),
+            }],
+            active: Some("p1".into()),
+        };
+        let snapshot = full.clone();
+        let full_outcome = append_harmony_reference(&mut full, base, |_| {
+            panic!("full palette must not write to disk")
+        });
+        assert_eq!(full_outcome.added, 0);
+        assert_eq!(full_outcome.full_skipped, 1);
+        assert_eq!(full, snapshot);
+        assert_eq!(
+            harmony_reference_append_toast(Lang::En, base, &full_outcome),
+            PaletteToast::Copied("Full is full".to_string())
+        );
+
+        let mut failing = color_store(&[]);
+        let snapshot = failing.clone();
+        let failed = append_harmony_reference(&mut failing, base, |_| {
+            Err(std::io::Error::other("disk"))
+        });
+        assert!(failed.save_failed);
+        assert_eq!(failing, snapshot, "failed persistence rolls memory back");
+        assert_eq!(
+            harmony_reference_append_toast(Lang::En, base, &failed),
+            PaletteToast::Failed("Could not save palette".to_string())
+        );
+    }
+
+    #[test]
+    fn expressive_harmony_labels_gamut_and_contrast_stay_localized_and_aa() {
+        assert_eq!(harmony_add_all_label(Lang::En, "Default"), "Add all to Default");
+        assert_eq!(harmony_add_all_label(Lang::Es, "Default"), "Añadir todo a Default");
+        assert_eq!(harmony_add_all_label(Lang::En, "  "), "Add all to palette");
+        assert_eq!(harmony_add_all_label(Lang::Es, ""), "Añadir todo a la paleta");
+        assert_eq!(
+            harmony_reference_caption_text(Lang::En, Rgb::new(0x7c, 0x5c, 0xff)),
+            "Reference #7c5cff"
+        );
+        assert_eq!(
+            harmony_reference_caption_text(Lang::Es, Rgb::new(0x7c, 0x5c, 0xff)),
+            "Referencia #7c5cff"
+        );
+        assert_eq!(harmony_gamut_badge_text(Lang::En, false), "sRGB gamut");
+        assert_eq!(harmony_gamut_badge_text(Lang::Es, true), "Gama ajustada");
+        let base = Rgb::new(0x7c, 0x5c, 0xff);
+        let tokens = harmony_tokens(base, HarmonyScheme::NeutralAccent);
+        let unmapped = vec![HarmonyToken {
+            in_gamut: true,
+            ..tokens[0].clone()
+        }];
+        assert!(!harmony_is_gamut_mapped(&unmapped));
+        let mapped = vec![HarmonyToken {
+            in_gamut: false,
+            ..tokens[0].clone()
+        }];
+        assert!(harmony_is_gamut_mapped(&mapped));
+
+        for accent in [None, Some(Rgb::new(255, 128, 0)), Some(Rgb::new(0, 120, 255))] {
+            let palette = overlay_palette(accent);
+            for (foreground, label) in [(palette.text, "text"), (palette.muted_text, "muted")] {
+                let ratio = crate::color_engine::contrast_ratio(foreground, palette.card_bg);
+                assert!(ratio >= 4.5, "{label} on card contrast {ratio}");
+            }
+            for surface in [surface_tint(palette, 0.08), surface_tint(palette, 0.11)] {
+                let ratio = crate::color_engine::contrast_ratio(palette.text, surface);
+                assert!(ratio >= 4.5, "text on tonal surface contrast {ratio}");
+                let muted_ratio = crate::color_engine::contrast_ratio(palette.muted_text, surface);
+                assert!(muted_ratio >= 4.5, "muted on tonal surface contrast {muted_ratio}");
+            }
+            let border_ratio = crate::color_engine::contrast_ratio(control_border(palette), palette.card_bg);
+            assert!(border_ratio >= 3.0, "control border contrast {border_ratio}");
+            let accent_ratio = crate::color_engine::contrast_ratio(palette.accent_text, palette.accent);
+            assert!(accent_ratio >= 4.5, "accent button text contrast {accent_ratio}");
+            let error_ratio = crate::color_engine::contrast_ratio(palette.error_text, palette.error);
+            assert!(error_ratio >= 4.5, "error text contrast {error_ratio}");
+        }
+    }
+
+    #[test]
     fn harmony_contrast_badges_details_and_header_text_are_localized() {
         assert_eq!(harmony_contrast_badge(7.2, Lang::En), "7.2:1 AAA");
         assert_eq!(harmony_contrast_badge(7.2, Lang::Es), "7.2:1 AAA");
@@ -7250,11 +8548,11 @@ mod tests {
         );
         assert_eq!(
             crate::i18n::tr(Lang::En, crate::i18n::OVERLAY_HARMONY_HINT),
-            "Tab: scheme · arrows: select · Enter: copy · A: add to palette · H/Esc: back"
+            "Tab scheme · arrows reference · Enter copy · A add all · H/Esc back"
         );
         assert_eq!(
             crate::i18n::tr(Lang::Es, crate::i18n::OVERLAY_HARMONY_HINT),
-            "Tab: esquema · flechas: elegir · Intro: copiar · A: añadir a paleta · H/Esc: volver"
+            "Tab esquema · flechas referencia · Intro copiar · A añadir · H/Esc volver"
         );
     }
 

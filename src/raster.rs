@@ -59,8 +59,91 @@ fn blend_premultiplied(
 }
 
 /// Maps a signed distance (negative inside) to pixel coverage in `0..=1`.
-fn coverage(distance: f32) -> f32 {
+pub fn coverage(distance: f32) -> f32 {
     (0.5 - distance).clamp(0.0, 1.0)
+}
+
+/// Anti-aliased coverage of a circle centred at `(cx, cy)`.
+pub fn circle_coverage(px: f32, py: f32, cx: f32, cy: f32, radius: f32) -> f32 {
+    if radius <= 0.0 {
+        return 0.0;
+    }
+    let distance = ((px - cx).powi(2) + (py - cy).powi(2)).sqrt() - radius;
+    coverage(distance)
+}
+
+/// Anti-aliased coverage of an organic, slightly asymmetric circular blob.
+///
+/// `phase` rotates the two low-frequency lobes so neighbouring tokens can use
+/// distinct shapes while staying deterministic.
+pub fn blob_coverage(
+    px: f32,
+    py: f32,
+    cx: f32,
+    cy: f32,
+    radius: f32,
+    phase: f32,
+) -> f32 {
+    if radius <= 0.0 {
+        return 0.0;
+    }
+    let dx = px - cx;
+    let dy = py - cy;
+    let distance = (dx * dx + dy * dy).sqrt();
+    let angle = dy.atan2(dx);
+    let wobble = 1.0 + 0.055 * (2.0 * angle + phase).sin() + 0.03 * (3.0 * angle - phase).cos();
+    coverage(distance - radius * wobble)
+}
+
+/// Anti-aliased coverage of a stroked circle ring.
+pub fn ring_coverage(
+    px: f32,
+    py: f32,
+    cx: f32,
+    cy: f32,
+    radius: f32,
+    thickness: f32,
+) -> f32 {
+    if radius <= 0.0 || thickness <= 0.0 {
+        return 0.0;
+    }
+    let distance = ((px - cx).powi(2) + (py - cy).powi(2)).sqrt();
+    coverage((distance - radius).abs() - thickness * 0.5)
+}
+
+/// Anti-aliased coverage of a dashed circle ring.
+///
+/// `dash_count` dashes are spread around the full turn, each covering `duty`
+/// of its angular cell; the dash ends are anti-aliased in arc-length space.
+#[allow(clippy::too_many_arguments)]
+pub fn dashed_ring_coverage(
+    px: f32,
+    py: f32,
+    cx: f32,
+    cy: f32,
+    radius: f32,
+    thickness: f32,
+    dash_count: u32,
+    duty: f32,
+    rotation: f32,
+) -> f32 {
+    let base = ring_coverage(px, py, cx, cy, radius, thickness);
+    if base <= 0.0 {
+        return 0.0;
+    }
+    let dashes = dash_count.max(1) as f32;
+    let duty = duty.clamp(0.05, 0.95);
+    let angle = (py - cy).atan2(px - cx) + rotation;
+    let turn = (angle / std::f32::consts::TAU).rem_euclid(1.0);
+    let cell = (turn * dashes).fract();
+    let arc_len = std::f32::consts::TAU * radius.max(1.0) / dashes;
+    let signed_arc = if cell <= duty {
+        cell.min(duty - cell) * arc_len
+    } else {
+        -(cell - duty).min(1.0 - cell) * arc_len
+    };
+    let dash_coverage = (0.5 + signed_arc).clamp(0.0, 1.0);
+    base * dash_coverage
 }
 
 fn rounded_rect_sdf(
@@ -549,6 +632,52 @@ mod tests {
         canvas.blend_pixel(-5, -5, Rgb::new(255, 255, 255), 1.0);
         canvas.blend_pixel(99, 99, Rgb::new(255, 255, 255), 1.0);
         assert_eq!(canvas.pixel(0, 0).unwrap(), [0, 0, 0, 255]);
+    }
+
+    #[test]
+    fn circle_blob_ring_and_dashed_ring_coverage_are_anti_aliased() {
+        assert_eq!(circle_coverage(10.5, 10.5, 10.5, 10.5, 6.0), 1.0);
+        assert_eq!(circle_coverage(0.5, 0.5, 10.5, 10.5, 6.0), 0.0);
+        let edge = circle_coverage(10.5, 4.5, 10.5, 10.5, 6.0);
+        assert!(edge > 0.0 && edge < 1.0, "edge={edge}");
+
+        let center = blob_coverage(20.0, 20.0, 20.0, 20.0, 10.0, 0.4);
+        assert_eq!(center, 1.0);
+        assert_eq!(blob_coverage(60.0, 60.0, 20.0, 20.0, 10.0, 0.4), 0.0);
+        let bowed = blob_coverage(20.0 + 10.3, 20.0, 20.0, 20.0, 10.0, 0.4);
+        assert!(bowed > 0.0 && bowed < 1.0, "blob edge={bowed}");
+        assert_ne!(
+            blob_coverage(29.0, 22.0, 20.0, 20.0, 10.0, 0.0),
+            blob_coverage(29.0, 22.0, 20.0, 20.0, 10.0, std::f32::consts::PI)
+        );
+
+        assert!(ring_coverage(30.5, 20.5, 20.5, 20.5, 10.0, 2.0) > 0.5);
+        assert_eq!(ring_coverage(20.5, 20.5, 20.5, 20.5, 10.0, 2.0), 0.0);
+        assert_eq!(ring_coverage(40.5, 20.5, 20.5, 20.5, 10.0, 2.0), 0.0);
+        let ring_edge = ring_coverage(20.5, 9.6, 20.5, 20.5, 10.0, 2.0);
+        assert!(ring_edge > 0.0 && ring_edge < 1.0, "ring edge={ring_edge}");
+
+        let solid_on = dashed_ring_coverage(30.5, 20.5, 20.5, 20.5, 10.0, 2.0, 8, 0.55, 0.0);
+        assert!(solid_on > 0.0);
+        let mut gap_found = false;
+        let mut dash_found = false;
+        for step in 0..80 {
+            let angle = std::f32::consts::TAU * step as f32 / 80.0;
+            let px = 20.5 + 10.0 * angle.cos();
+            let py = 20.5 + 10.0 * angle.sin();
+            let cov = dashed_ring_coverage(px, py, 20.5, 20.5, 10.0, 2.0, 8, 0.55, 0.0);
+            if cov > 0.5 {
+                dash_found = true;
+            }
+            if cov == 0.0 {
+                gap_found = true;
+            }
+        }
+        assert!(dash_found && gap_found, "dashed ring alternates dashes and gaps");
+        assert_eq!(
+            dashed_ring_coverage(20.5, 20.5, 20.5, 20.5, 10.0, 2.0, 8, 0.55, 0.0),
+            0.0
+        );
     }
 
     #[test]

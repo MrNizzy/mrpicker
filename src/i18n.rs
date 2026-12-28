@@ -79,6 +79,20 @@ pub const OVERLAY_SAVE_FULL_FORMAT: &str = "overlay.save_full_format";
 pub const OVERLAY_SAVE_FAILED: &str = "overlay.save_failed";
 
 pub const OVERLAY_HARMONY_HINT: &str = "overlay.harmony.hint";
+pub const OVERLAY_HARMONY_TITLE: &str = "overlay.harmony.title";
+pub const OVERLAY_HARMONY_SUBTITLE: &str = "overlay.harmony.subtitle";
+pub const OVERLAY_HARMONY_REFERENCE: &str = "overlay.harmony.reference";
+pub const OVERLAY_HARMONY_REFERENCE_HINT: &str = "overlay.harmony.reference_hint";
+pub const OVERLAY_HARMONY_COPY_REFERENCE: &str = "overlay.harmony.copy_reference";
+pub const OVERLAY_HARMONY_ADD_REFERENCE: &str = "overlay.harmony.add_reference";
+pub const OVERLAY_HARMONY_ADD_ALL: &str = "overlay.harmony.add_all";
+pub const OVERLAY_HARMONY_ADD_ALL_FORMAT: &str = "overlay.harmony.add_all_format";
+pub const OVERLAY_HARMONY_GAMUT_OK: &str = "overlay.harmony.gamut_ok";
+pub const OVERLAY_HARMONY_GAMUT_MAPPED: &str = "overlay.harmony.gamut_mapped";
+pub const OVERLAY_HARMONY_REFERENCE_ADDED_FORMAT: &str = "overlay.harmony.reference_added_format";
+pub const OVERLAY_HARMONY_REFERENCE_ALREADY_FORMAT: &str =
+    "overlay.harmony.reference_already_format";
+pub const OVERLAY_HARMONY_REFERENCE_FULL_FORMAT: &str = "overlay.harmony.reference_full_format";
 pub const OVERLAY_HARMONY_SCHEME_FORMAT: &str = "overlay.harmony.scheme_format";
 pub const OVERLAY_HARMONY_ADDED_FORMAT: &str = "overlay.harmony.added_format";
 pub const OVERLAY_HARMONY_SKIPPED_FORMAT: &str = "overlay.harmony.skipped_format";
@@ -264,8 +278,27 @@ const EN_TABLE: &[(&str, &str)] = &[
     (OVERLAY_SAVE_FAILED, "Could not save palette"),
     (
         OVERLAY_HARMONY_HINT,
-        "Tab: scheme · arrows: select · Enter: copy · A: add to palette · H/Esc: back",
+        "Tab scheme · arrows reference · Enter copy · A add all · H/Esc back",
     ),
+    (OVERLAY_HARMONY_TITLE, "Harmony"),
+    (
+        OVERLAY_HARMONY_SUBTITLE,
+        "Tap a colour to make it the reference — the orbit recomposes around it",
+    ),
+    (OVERLAY_HARMONY_REFERENCE, "Reference"),
+    (
+        OVERLAY_HARMONY_REFERENCE_HINT,
+        "Click a colour as reference.",
+    ),
+    (OVERLAY_HARMONY_COPY_REFERENCE, "Copy reference"),
+    (OVERLAY_HARMONY_ADD_REFERENCE, "Add reference"),
+    (OVERLAY_HARMONY_ADD_ALL, "Add all to palette"),
+    (OVERLAY_HARMONY_ADD_ALL_FORMAT, "Add all to {}"),
+    (OVERLAY_HARMONY_GAMUT_OK, "sRGB gamut"),
+    (OVERLAY_HARMONY_GAMUT_MAPPED, "Gamut mapped"),
+    (OVERLAY_HARMONY_REFERENCE_ADDED_FORMAT, "Added {} to {}"),
+    (OVERLAY_HARMONY_REFERENCE_ALREADY_FORMAT, "{} is already in {}"),
+    (OVERLAY_HARMONY_REFERENCE_FULL_FORMAT, "{} is full"),
     (OVERLAY_HARMONY_SCHEME_FORMAT, "{} · {}/10"),
     (OVERLAY_HARMONY_ADDED_FORMAT, "Added {} colours to {}"),
     (OVERLAY_HARMONY_SKIPPED_FORMAT, "{} skipped"),
@@ -440,8 +473,27 @@ const ES_TABLE: &[(&str, &str)] = &[
     (OVERLAY_SAVE_FAILED, "No se pudo guardar la paleta"),
     (
         OVERLAY_HARMONY_HINT,
-        "Tab: esquema · flechas: elegir · Intro: copiar · A: añadir a paleta · H/Esc: volver",
+        "Tab esquema · flechas referencia · Intro copiar · A añadir · H/Esc volver",
     ),
+    (OVERLAY_HARMONY_TITLE, "Armonía"),
+    (
+        OVERLAY_HARMONY_SUBTITLE,
+        "Toca un color para hacerlo referencia — la órbita se recompone a su alrededor",
+    ),
+    (OVERLAY_HARMONY_REFERENCE, "Referencia"),
+    (
+        OVERLAY_HARMONY_REFERENCE_HINT,
+        "Elige un color como referencia.",
+    ),
+    (OVERLAY_HARMONY_COPY_REFERENCE, "Copiar referencia"),
+    (OVERLAY_HARMONY_ADD_REFERENCE, "Añadir referencia"),
+    (OVERLAY_HARMONY_ADD_ALL, "Añadir todo a la paleta"),
+    (OVERLAY_HARMONY_ADD_ALL_FORMAT, "Añadir todo a {}"),
+    (OVERLAY_HARMONY_GAMUT_OK, "Gama sRGB"),
+    (OVERLAY_HARMONY_GAMUT_MAPPED, "Gama ajustada"),
+    (OVERLAY_HARMONY_REFERENCE_ADDED_FORMAT, "Añadido {} a {}"),
+    (OVERLAY_HARMONY_REFERENCE_ALREADY_FORMAT, "{} ya está en {}"),
+    (OVERLAY_HARMONY_REFERENCE_FULL_FORMAT, "{} está llena"),
     (OVERLAY_HARMONY_SCHEME_FORMAT, "{} · {}/10"),
     (OVERLAY_HARMONY_ADDED_FORMAT, "Añadidos {} colores a {}"),
     (OVERLAY_HARMONY_SKIPPED_FORMAT, "{} omitidos"),
@@ -1199,6 +1251,19 @@ mod tests {
 
         for key in [
             OVERLAY_HARMONY_HINT,
+            OVERLAY_HARMONY_TITLE,
+            OVERLAY_HARMONY_SUBTITLE,
+            OVERLAY_HARMONY_REFERENCE,
+            OVERLAY_HARMONY_REFERENCE_HINT,
+            OVERLAY_HARMONY_COPY_REFERENCE,
+            OVERLAY_HARMONY_ADD_REFERENCE,
+            OVERLAY_HARMONY_ADD_ALL,
+            OVERLAY_HARMONY_ADD_ALL_FORMAT,
+            OVERLAY_HARMONY_GAMUT_OK,
+            OVERLAY_HARMONY_GAMUT_MAPPED,
+            OVERLAY_HARMONY_REFERENCE_ADDED_FORMAT,
+            OVERLAY_HARMONY_REFERENCE_ALREADY_FORMAT,
+            OVERLAY_HARMONY_REFERENCE_FULL_FORMAT,
             OVERLAY_HARMONY_SCHEME_FORMAT,
             OVERLAY_HARMONY_ADDED_FORMAT,
             OVERLAY_HARMONY_SKIPPED_FORMAT,
@@ -1212,12 +1277,23 @@ mod tests {
         }
         assert_eq!(
             tr(Lang::En, OVERLAY_HARMONY_HINT),
-            "Tab: scheme · arrows: select · Enter: copy · A: add to palette · H/Esc: back"
+            "Tab scheme · arrows reference · Enter copy · A add all · H/Esc back"
         );
         assert_eq!(
             tr(Lang::Es, OVERLAY_HARMONY_HINT),
-            "Tab: esquema · flechas: elegir · Intro: copiar · A: añadir a paleta · H/Esc: volver"
+            "Tab esquema · flechas referencia · Intro copiar · A añadir · H/Esc volver"
         );
+        assert_eq!(tr(Lang::En, OVERLAY_HARMONY_TITLE), "Harmony");
+        assert_eq!(tr(Lang::Es, OVERLAY_HARMONY_TITLE), "Armonía");
+        assert_eq!(tr(Lang::En, OVERLAY_HARMONY_REFERENCE), "Reference");
+        assert_eq!(tr(Lang::Es, OVERLAY_HARMONY_COPY_REFERENCE), "Copiar referencia");
+        assert_eq!(tr_fmt(Lang::En, OVERLAY_HARMONY_ADD_ALL_FORMAT, "Default"), "Add all to Default");
+        assert_eq!(tr_fmt(Lang::Es, OVERLAY_HARMONY_ADD_ALL_FORMAT, "Default"), "Añadir todo a Default");
+        assert_eq!(tr(Lang::En, OVERLAY_HARMONY_GAMUT_OK), "sRGB gamut");
+        assert_eq!(tr(Lang::Es, OVERLAY_HARMONY_GAMUT_MAPPED), "Gama ajustada");
+        assert_eq!(tr_fmt2(Lang::En, OVERLAY_HARMONY_REFERENCE_ADDED_FORMAT, "#7c5cff", "Default"), "Added #7c5cff to Default");
+        assert_eq!(tr_fmt2(Lang::Es, OVERLAY_HARMONY_REFERENCE_ALREADY_FORMAT, "#7c5cff", "Default"), "#7c5cff ya está en Default");
+        assert_eq!(tr_fmt(Lang::En, OVERLAY_HARMONY_REFERENCE_FULL_FORMAT, "Default"), "Default is full");
         assert_eq!(
             tr_fmt2(Lang::En, OVERLAY_HARMONY_SCHEME_FORMAT, "Complementary", "1"),
             "Complementary · 1/10"
