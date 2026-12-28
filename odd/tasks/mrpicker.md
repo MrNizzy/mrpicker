@@ -223,7 +223,7 @@ L36 (user): same request verbatim as S18 (research + design first; no coding unt
 | T12e | Docs/screenshots, version/local release prep, review, manual test; deploy only after user OK | S18, S10 | deferred | 2767af8 |
 | T13a | Expressive Canvas: Harmony selection-as-reference + expressive Harmony and palette overlay (overlay.rs, i18n.rs, raster.rs) + tests | S19, S20, S21, S22 | gentle-ai-worker | fc65830 |
 | T13b | Expressive Canvas: Settings window and ColorPicker restyled (settings_window.rs, color_picker.rs, ui.rs, look.rs) + tests | S19, S21, S22 | gentle-ai-worker | 57208c4 |
-| T13d | Parent visual verification, docs/screenshots/manifest/local zip for expressive 0.2.0 | S19, S21, S22, S10 | deferred | pending |
+| T13d | Parent visual verification, docs/screenshots/manifest/local zip for expressive 0.2.0 | S19, S21, S22, S10 | deferred | 11004bd |
 
 L37 (answers): harmony key = "H"; picker = "Ambos con toggle OKLCH / HSV"; patterns = "Rueda + tonal + neutro + contraste (recomendado)" (10 schemes, CVD later); apply = "A agrega al target (recomendado)". Design doc updated (docs/design/harmony-and-ui-kit.md); no code yet, awaiting go-ahead.
 
@@ -244,3 +244,5 @@ L44 (user request, verbatim): "La UI aún no me convence del todo y no se puede 
 L45 (user): "La expressive" — chosen artboard `design/mrpicker-material3/02-expressive-canvas.html` (M3 Expressive Canvas); others remain alternatives. Handoff via gentle_design implement; implemented locally in T13a/T13b, no deploy until user tests (L32).
 
 L46 (evidence): T13a/T13b Expressive Canvas implemented locally: Harmony click/arrow/digit selection promotes derived token to reference base and regenerates orbit; Enter/Space copies reference; clickable scheme chips + Copy/Add reference/Add all actions; expressive orbit card + palette panel; warm plum/amber overlay palette aligned with Settings; Expressive Settings + ColorPicker (560x700, OKLCH/HSV, clamping); 312 tests pass, clippy clean; visual smoke verified palette, Harmony click/keyboard/chip/copy toast, Settings General/Palettes, ColorPicker; no deploy (L32).
+
+L47 (evidence): T13d refreshed docs/screenshots/manifest for Expressive 0.2.0 (README, store listing, package summary/description/usage, dev manifest, design docs; new docs/overlay.png, harmony.png, palettes.png, settings.png, picker.png with synthetic backdrop). Full package rebuilt with current binary: dist/mrpicker-0.2.0-x64.zip 683,697 bytes sha256 003bf3c18c986e3f16132356d541620e33f2a8a09fbf87f04c713519a21a5b7e; 312 tests pass, clippy clean. Local only, no deploy (L32); pending user test.
