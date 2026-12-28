@@ -133,7 +133,9 @@ the reference) and the explicit Copy reference pill.
   - `1`–`9`/`0`: select token #1–#10; a derived token becomes the new reference and regenerates the
     harmony (the reference itself is a no-op).
   - Clicking a derived token makes it the new reference base and regenerates the harmony; clicking the
-    reference itself is a no-op. Hover shows the token details.
+    reference itself is a no-op. Hover shows the token details. Clicking the screen outside the card
+    and loupe samples that pixel as the new reference (matching the loupe value), regenerates the
+    harmony and keeps Harmony open without copying or auto-saving; clicks inside the loupe are consumed.
   - `Enter`/`Space`: copy the reference colour in the default format, keep the panel open with a toast
     and record it in history.
   - Clickable action pills: **Copy reference** (copies the reference), **Add reference** (adds only the

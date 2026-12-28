@@ -289,7 +289,9 @@ $env:MRPICKER_MULTI_INSTANCE = "1"
    <palette> action pills and the clickable 10 scheme chips work with the
    pointer; `Tab`/`Shift+Tab` or the wheel still cycle schemes; `A` adds all
    tokens to the target palette (deduplicated, 64-colour cap, never evicting);
-   `H` or `Esc` returns to the palette panel.
+   clicking the screen outside the Harmony card and loupe samples that pixel as
+   the new reference colour and keeps Harmony open; `H` or `Esc` returns to the
+   palette panel.
 5. Left-click the screen outside the panel and loupe to sample the pixel: it is
    copied, added to history and auto-saved to the target palette, then the
    overlay confirms for ~1.2 s (`Copied #rrggbb · Saved to Default`, `· Already

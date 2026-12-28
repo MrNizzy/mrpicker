@@ -1581,6 +1581,9 @@ pub enum HarmonyClickAction {
     SelectReference(usize),
     SelectScheme(usize),
     Action(HarmonyAction),
+    /// Click on the screen outside the Harmony card and loupe: sample that
+    /// pixel and promote it to the new reference colour, staying in Harmony.
+    SampleReference,
     Consume,
 }
 
@@ -1590,18 +1593,26 @@ impl HarmonyClickAction {
     }
 }
 
-/// Inside Harmony mode clicks never sample the screen or close the overlay:
-/// derived tokens and digits promote a colour to the reference base, the
-/// reference itself is a consumed no-op, scheme chips switch the layout and
-/// action pills copy/add colours. Card background and outside clicks are
-/// consumed as no-ops.
-pub fn classify_harmony_click(hit: HarmonyPanelHit) -> HarmonyClickAction {
+/// Inside Harmony mode clicks never close the overlay: derived tokens and
+/// digits promote a colour to the reference base, the reference itself is a
+/// consumed no-op, scheme chips switch the layout and action pills copy/add
+/// colours. Card background and clicks inside the loupe are consumed as
+/// no-ops; a click on the screen outside both samples that pixel as the new
+/// reference colour and keeps Harmony open.
+pub fn classify_harmony_click(hit: HarmonyPanelHit, inside_loupe: bool) -> HarmonyClickAction {
     match hit {
         HarmonyPanelHit::Token(index) => HarmonyClickAction::SelectReference(index),
         HarmonyPanelHit::Reference => HarmonyClickAction::Consume,
         HarmonyPanelHit::Scheme(index) => HarmonyClickAction::SelectScheme(index),
         HarmonyPanelHit::Action(action) => HarmonyClickAction::Action(action),
-        HarmonyPanelHit::Empty | HarmonyPanelHit::Outside => HarmonyClickAction::Consume,
+        HarmonyPanelHit::Empty => HarmonyClickAction::Consume,
+        HarmonyPanelHit::Outside => {
+            if inside_loupe {
+                HarmonyClickAction::Consume
+            } else {
+                HarmonyClickAction::SampleReference
+            }
+        }
     }
 }
 
@@ -5483,6 +5494,31 @@ pub(crate) mod platform {
             self.redraw(false);
         }
 
+        fn sample_harmony_reference(&mut self, point: (i32, i32)) {
+            let Some(color) = self.frame.sample(point.0, point.1) else {
+                return;
+            };
+            self.pending_cursor = point;
+            self.rendered_cursor = point;
+            self.display_color = color;
+            self.harmony_hover.reset();
+            self.stop_toast_timer();
+            self.palette_toast = None;
+            let changed = self
+                .harmony_state
+                .as_mut()
+                .map(|state| {
+                    let before = state.base();
+                    state.set_base(color);
+                    state.base() != before
+                })
+                .unwrap_or(false);
+            if changed {
+                self.update_panel();
+            }
+            self.redraw(true);
+        }
+
         fn move_harmony_selection(&mut self, movement: SelectionMove) {
             let changed = self
                 .harmony_state
@@ -5693,7 +5729,16 @@ pub(crate) mod platform {
                     ),
                     None => HarmonyPanelHit::Outside,
                 };
-                match classify_harmony_click(hit) {
+                let loupe_rect = Rect {
+                    left: self.loupe_position.0,
+                    top: self.loupe_position.1,
+                    width: PANEL_W,
+                    height: PANEL_H,
+                };
+                match classify_harmony_click(
+                    hit,
+                    loupe_rect.contains(point.0, point.1),
+                ) {
                     HarmonyClickAction::SelectReference(index) => {
                         self.on_harmony_token_click(index);
                     }
@@ -5702,6 +5747,9 @@ pub(crate) mod platform {
                     }
                     HarmonyClickAction::Action(action) => {
                         self.on_harmony_action_click(action);
+                    }
+                    HarmonyClickAction::SampleReference => {
+                        self.sample_harmony_reference(point);
                     }
                     HarmonyClickAction::Consume => {
                         if self.harmony_hover.clear_pressed() {
@@ -8147,34 +8195,43 @@ mod tests {
             HarmonyPanelHit::Outside
         );
         assert_eq!(
-            classify_harmony_click(HarmonyPanelHit::Token(2)),
+            classify_harmony_click(HarmonyPanelHit::Token(2), false),
             HarmonyClickAction::SelectReference(2)
         );
         assert_eq!(
-            classify_harmony_click(HarmonyPanelHit::Reference),
+            classify_harmony_click(HarmonyPanelHit::Reference, false),
             HarmonyClickAction::Consume,
             "clicking the reference itself is a no-op"
         );
         assert_eq!(
-            classify_harmony_click(HarmonyPanelHit::Scheme(3)),
+            classify_harmony_click(HarmonyPanelHit::Scheme(3), false),
             HarmonyClickAction::SelectScheme(3)
         );
         assert_eq!(
-            classify_harmony_click(HarmonyPanelHit::Action(HarmonyAction::CopyReference)),
+            classify_harmony_click(
+                HarmonyPanelHit::Action(HarmonyAction::CopyReference),
+                false,
+            ),
             HarmonyClickAction::Action(HarmonyAction::CopyReference)
         );
         assert_eq!(
-            classify_harmony_click(HarmonyPanelHit::Empty),
+            classify_harmony_click(HarmonyPanelHit::Empty, false),
             HarmonyClickAction::Consume
         );
         assert_eq!(
-            classify_harmony_click(HarmonyPanelHit::Outside),
+            classify_harmony_click(HarmonyPanelHit::Outside, false),
+            HarmonyClickAction::SampleReference,
+            "screen clicks sample a new reference in Harmony mode"
+        );
+        assert_eq!(
+            classify_harmony_click(HarmonyPanelHit::Outside, true),
             HarmonyClickAction::Consume,
-            "screen clicks are no-ops in Harmony mode"
+            "clicks inside the loupe are consumed"
         );
         assert!(HarmonyClickAction::SelectReference(0).keeps_overlay_open());
         assert!(HarmonyClickAction::SelectScheme(0).keeps_overlay_open());
         assert!(HarmonyClickAction::Action(HarmonyAction::AddReference).keeps_overlay_open());
+        assert!(HarmonyClickAction::SampleReference.keeps_overlay_open());
         assert!(HarmonyClickAction::Consume.keeps_overlay_open());
 
         let bounds = Rect::new(0, 0, 1920, 1080).unwrap();

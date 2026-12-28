@@ -64,6 +64,8 @@ S20 Harmony reference selection (fixes user report "no se puede hacer selección
 
 S21 Expressive visual scope: Harmony card follows the Expressive Canvas artboard adapted to fit desktop work areas (orbit base swatch with check, orbiting derived tokens with labels+hex, reference details capsule, expressive scheme chips, pill actions/hint/snackbar); overlay palette panel uses rounded expressive cards/swatch tiles with selected check and clickable hint/actions preserved; Settings keeps 560x700 client and all existing focus order/behaviour with expressive header, filled pill tabs, tonal cards, pill format buttons, expressive switch/history; ColorPicker keeps OKLCH/HSV field/hue/HEX/readouts/Cancel/Add-Apply, keyboard+drag, validation, AA contrast and client clamping, restyled expressive. Light/dark/black themes and accent override stay working with WCAG AA contrast; all new strings localized EN/ES with English fallback.
 
+S23 Harmony screen-click sampling: while Harmony mode is open, clicking the screen outside the Harmony card and the loupe samples the pixel under the cursor (same colour the loupe/picker shows), promotes it to the new reference base and regenerates all derived harmony tokens, staying in Harmony without closing or exiting with H; it does not copy to clipboard, add history or auto-save. Clicks inside the card background or the loupe remain consumed no-ops; token/chip/action clicks and all existing keys are unchanged.
+
 S22 Verification: deterministic tests updated/added for reference selection (click/arrow/digit set base and regenerate; Enter copies reference; Add reference only base; Add all; scheme chips; consume/no-close), expressive layout rects/targets >=24px and in-card bounds, and preserved existing behaviours touched by shared code; cargo test --locked, clippy --all-targets --locked -- -D warnings, cargo build --release --locked; parent visual smoke of overlay palette, Harmony selection, Settings and ColorPicker; local only, no deployment (L32).
 
 ## Tasks
@@ -224,6 +226,7 @@ L36 (user): same request verbatim as S18 (research + design first; no coding unt
 | T13a | Expressive Canvas: Harmony selection-as-reference + expressive Harmony and palette overlay (overlay.rs, i18n.rs, raster.rs) + tests | S19, S20, S21, S22 | gentle-ai-worker | fc65830 |
 | T13b | Expressive Canvas: Settings window and ColorPicker restyled (settings_window.rs, color_picker.rs, ui.rs, look.rs) + tests | S19, S21, S22 | gentle-ai-worker | 57208c4 |
 | T13d | Parent visual verification, docs/screenshots/manifest/local zip for expressive 0.2.0 | S19, S21, S22, S10 | deferred | 11004bd |
+| T13e | Harmony screen click samples pixel as new reference base and regenerates tokens staying in Harmony + tests | S23, S20, S22 | inline | pending |
 
 L37 (answers): harmony key = "H"; picker = "Ambos con toggle OKLCH / HSV"; patterns = "Rueda + tonal + neutro + contraste (recomendado)" (10 schemes, CVD later); apply = "A agrega al target (recomendado)". Design doc updated (docs/design/harmony-and-ui-kit.md); no code yet, awaiting go-ahead.
 
@@ -246,3 +249,5 @@ L45 (user): "La expressive" — chosen artboard `design/mrpicker-material3/02-ex
 L46 (evidence): T13a/T13b Expressive Canvas implemented locally: Harmony click/arrow/digit selection promotes derived token to reference base and regenerates orbit; Enter/Space copies reference; clickable scheme chips + Copy/Add reference/Add all actions; expressive orbit card + palette panel; warm plum/amber overlay palette aligned with Settings; Expressive Settings + ColorPicker (560x700, OKLCH/HSV, clamping); 312 tests pass, clippy clean; visual smoke verified palette, Harmony click/keyboard/chip/copy toast, Settings General/Palettes, ColorPicker; no deploy (L32).
 
 L47 (evidence): T13d refreshed docs/screenshots/manifest for Expressive 0.2.0 (README, store listing, package summary/description/usage, dev manifest, design docs; new docs/overlay.png, harmony.png, palettes.png, settings.png, picker.png with synthetic backdrop). Full package rebuilt with current binary: dist/mrpicker-0.2.0-x64.zip 683,697 bytes sha256 003bf3c18c986e3f16132356d541620e33f2a8a09fbf87f04c713519a21a5b7e; 312 tests pass, clippy clean. Local only, no deploy (L32); pending user test.
+
+L48 (user feedback): "Cuando estoy en esta vista lo ideal sería que si vuelvo a dar clic en la pantalla el color de referencia de la armonía se actualice por el que me marca el picker [Image #1] y tengo que volver a salirme de ese menú con H para volverle a dar, el clic no hace nada" — implemented in T13e per S23.
