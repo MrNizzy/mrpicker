@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440, initial-scale=1">
+<title>mrpicker · M3 Tonal Dock</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #14110c;
+    --surface: #1a1611;
+    --s-low: #211c16;
+    --s-c: #27211a;
+    --s-high: #332b21;
+    --s-highest: #40372a;
+    --on-surface: #f2e9dd;
+    --on-variant: #d4c5b4;
+    --outline: #9a8a76;
+    --outline-variant: #51473a;
+    --primary: #ffb959;
+    --on-primary: #452b00;
+    --primary-container: #5d3900;
+    --on-primary-container: #ffe2b8;
+    --secondary-container: #54442f;
+    --on-secondary-container: #f5dcc0;
+    --tertiary: #9ed6c2;
+    --on-tertiary: #0f352c;
+    --tertiary-container: #294d44;
+    --error: #ffb4ab;
+    --shadow: 0 18px 50px rgba(0,0,0,.55), 0 4px 12px rgba(0,0,0,.4);
+    --r-xs: 8px;
+    --r-s: 12px;
+    --r-m: 16px;
+    --r-l: 24px;
+    --font: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; }
+  body {
+    font-family: var(--font);
+    color: var(--on-surface);
+    background: var(--bg);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+  .mockbar {
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 0 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--outline-variant);
+    position: relative;
+    z-index: 10;
+  }
+  .mockbar .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: .2px; }
+  .mockbar .logo { width: 26px; height: 26px; border-radius: 8px; background: linear-gradient(135deg,#ff9f43,#ffcf7a); display: grid; place-items: center; color: #3a2200; }
+  .mockbar .dir-name {
+    font-size: 12px; color: var(--on-variant); padding: 4px 10px; border-radius: 999px;
+    background: var(--s-high); border: 1px solid var(--outline-variant);
+  }
+  .mockbar nav { margin-left: auto; display: flex; gap: 4px; padding: 4px; background: var(--s-low); border-radius: 999px; border: 1px solid var(--outline-variant); }
+  .mockbar nav button {
+    border: 0; background: transparent; padding: 7px 14px; border-radius: 999px; cursor: pointer;
+    font-size: 13px; font-weight: 600; color: var(--on-variant);
+  }
+  .mockbar nav button:hover { background: rgba(242,233,221,.08); }
+  .mockbar nav button[aria-selected="true"] { background: var(--secondary-container); color: var(--on-secondary-container); }
+
+  .desktop {
+    position: relative;
+    height: calc(100vh - 56px);
+    min-height: 620px;
+    overflow: hidden;
+    background:
+      radial-gradient(900px 520px at 18% 12%, #2a2f3a 0%, transparent 60%),
+      radial-gradient(700px 480px at 82% 78%, #33271f 0%, transparent 62%),
+      linear-gradient(135deg, #141a24, #10120f 70%);
+  }
+  .desktop::before {
+    content: "";
+    position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+  .surface {
+    position: absolute; inset: 0; display: none;
+    padding: 24px;
+  }
+  .surface.active { display: block; }
+  .scrim { position: absolute; inset: 0; background: rgba(8,7,5,.58); backdrop-filter: blur(1.5px); }
+
+  /* Shared cards */
+  .card { background: var(--s-c); border-radius: var(--r-l); box-shadow: var(--shadow); border: 1px solid var(--outline-variant); }
+  .title-medium { font-size: 16px; font-weight: 650; line-height: 24px; letter-spacing: .1px; }
+  .body-medium { font-size: 14px; line-height: 20px; }
+  .label-large { font-size: 13px; font-weight: 600; line-height: 18px; }
+  .label-medium { font-size: 12px; font-weight: 600; line-height: 16px; letter-spacing: .4px; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .muted { color: var(--on-variant); }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
+    border-radius: 999px; border: 1px solid var(--outline); background: transparent;
+    font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .chip:hover { background: rgba(242,233,221,.08); }
+  .chip[aria-pressed="true"] { background: var(--secondary-container); border-color: transparent; color: var(--on-secondary-container); }
+  .chip svg { width: 16px; height: 16px; flex: none; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid transparent;
+    font-size: 14px; font-weight: 650; cursor: pointer; white-space: nowrap;
+  }
+  .btn svg { width: 18px; height: 18px; }
+  .btn.filled { background: var(--primary); color: var(--on-primary); }
+  .btn.filled:hover { filter: brightness(1.08); }
+  .btn.tonal { background: var(--secondary-container); color: var(--on-secondary-container); }
+  .btn.tonal:hover { filter: brightness(1.1); }
+  .btn.outlined { border-color: var(--outline); background: transparent; color: var(--on-surface); }
+  .btn.outlined:hover { background: rgba(242,233,221,.08); }
+  .btn.text { background: transparent; color: var(--primary); padding: 0 12px; }
+  .btn.icon { width: 40px; padding: 0; }
+  .badge { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .3px; }
+  .badge.ok { background: var(--tertiary-container); color: var(--tertiary); }
+  .badge.base { background: var(--primary); color: var(--on-primary); }
+  .badge.neutral { background: var(--s-highest); color: var(--on-variant); }
+  .snackbar {
+    position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+    background: var(--s-highest); color: var(--on-surface); padding: 10px 16px; border-radius: 12px;
+    font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.45); display: flex; gap: 10px; align-items: center;
+    border: 1px solid var(--outline-variant);
+  }
+
+  /* ---------- Harmony surface ---------- */
+  .loupe {
+    position: absolute; top: 34px; left: 34px; width: 204px; padding: 14px; border-radius: 20px;
+    background: var(--s-high); border: 1px solid var(--outline-variant); box-shadow: var(--shadow);
+  }
+  .loupe .sample { height: 96px; border-radius: 12px; border: 2px solid rgba(255,255,255,.55); margin-bottom: 10px; position: relative; }
+  .loupe .sample::after { content: ""; position: absolute; inset: 0; margin: auto; width: 14px; height: 14px; border: 2px solid #fff; border-radius: 4px; box-shadow: 0 0 0 1px rgba(0,0,0,.6); }
+  .loupe .hex { font-size: 20px; font-weight: 650; letter-spacing: .3px; }
+  .loupe small { display: block; color: var(--on-variant); font-size: 12px; margin-top: 6px; }
+
+  .harmony-dock {
+    position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%);
+    width: 1040px; max-width: calc(100% - 48px); padding: 20px 22px 18px;
+    background: var(--s-high); border-radius: 28px;
+  }
+  .dock-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .dock-head .titles { display: flex; flex-direction: column; gap: 1px; }
+  .dock-head .titles small { color: var(--on-variant); font-size: 12px; }
+  .dock-head .spacer { flex: 1; }
+  .scheme-row { display: flex; gap: 8px; overflow: hidden; padding-bottom: 4px; margin-bottom: 16px; }
+  .scheme-row .chip { height: 34px; }
+  .harmony-grid { display: grid; grid-template-columns: 250px 1fr; gap: 18px; align-items: stretch; }
+  .ref-card {
+    background: var(--s-c); border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    border: 1px solid var(--outline-variant);
+  }
+  .ref-card .big { height: 136px; border-radius: 16px; position: relative; border: 1px solid rgba(255,255,255,.14); }
+  .ref-card .big .check {
+    position: absolute; right: 10px; top: 10px; width: 28px; height: 28px; border-radius: 999px;
+    background: var(--primary); color: var(--on-primary); display: grid; place-items: center;
+  }
+  .ref-card .meta { display: flex; align-items: center; gap: 8px; }
+  .ref-card .hex { font-size: 22px; font-weight: 700; letter-spacing: .3px; }
+  .ref-card .role { font-size: 12px; color: var(--on-variant); }
+  .ref-card .statusline { margin-top: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .tokens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-content: start; }
+  .token {
+    display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px; min-height: 68px;
+    border-radius: 16px; background: var(--s-c); border: 1px solid var(--outline-variant); cursor: pointer;
+    position: relative; transition: background .15s ease, border-color .15s ease, transform .15s ease;
+  }
+  .token:hover { background: var(--s-highest); }
+  .token:active { transform: scale(.985); }
+  .token[aria-pressed="true"] { background: var(--secondary-container); border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+  .token .sw { width: 44px; height: 44px; border-radius: 12px; flex: none; border: 1px solid rgba(255,255,255,.18); position: relative; }
+  .token[aria-pressed="true"] .sw::after {
+    content: ""; position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border-radius: 999px;
+    background: var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23452b00' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/11px no-repeat;
+    border: 2px solid var(--s-high);
+  }
+  .token .info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .token .info strong { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .token .info code { font-size: 11.5px; color: var(--on-variant); }
+  .token .ratio { position: absolute; right: 8px; top: 8px; font-size: 10px; font-weight: 700; color: var(--on-variant); background: rgba(0,0,0,.25); padding: 2px 5px; border-radius: 6px; }
+  .dock-foot { display: flex; align-items: center; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--outline-variant); }
+  .dock-foot .hint { color: var(--on-variant); font-size: 12px; margin-right: auto; }
+  .dock-foot .hint kbd { background: var(--s-highest); border: 1px solid var(--outline); border-radius: 5px; padding: 1px 5px; font-size: 11px; font-family: var(--font); }
+
+  /* ---------- Overlay palette surface ---------- */
+  .palette-dock {
+    position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%);
+    width: 760px; padding: 18px 20px 16px; background: var(--s-high); border-radius: 28px;
+  }
+  .palette-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .palette-head .page { margin-left: auto; color: var(--on-variant); font-size: 12px; }
+  .swatch-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; }
+  .swatch {
+    height: 56px; border-radius: 14px; border: 1px solid var(--outline-variant); cursor: pointer; position: relative;
+    transition: transform .12s ease;
+  }
+  .swatch:hover { transform: translateY(-2px); }
+  .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--s-high), 0 0 0 4px var(--primary); }
+  .swatch[aria-pressed="true"]::after { content: ""; position: absolute; right: 5px; top: 5px; width: 16px; height: 16px; border-radius: 999px; background: var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23452b00' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/10px no-repeat; border: 1.5px solid var(--s-high); }
+  .palette-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+  .palette-foot .hint { color: var(--on-variant); font-size: 12px; margin-right: auto; }
+
+  /* ---------- Settings & picker surfaces ---------- */
+  .window {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 640px; max-height: calc(100% - 24px); overflow: auto; background: var(--surface);
+    border-radius: 28px; border: 1px solid var(--outline-variant); box-shadow: var(--shadow); padding: 24px;
+  }
+  .win-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .win-logo { width: 42px; height: 42px; border-radius: 14px; background: linear-gradient(135deg,#ff9f43,#ffd38a); display: grid; place-items: center; color: #3a2200; }
+  .win-head h1 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; }
+  .win-head small { color: var(--on-variant); font-size: 12px; }
+  .win-head .spacer { flex: 1; }
+  .seg { display: inline-flex; padding: 4px; background: var(--s-c); border-radius: 999px; border: 1px solid var(--outline-variant); gap: 2px; }
+  .seg button { border: 0; background: transparent; padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--on-variant); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--secondary-container); color: var(--on-secondary-container); }
+  .settings-body { display: flex; flex-direction: column; gap: 14px; }
+  .panel { background: var(--s-c); border-radius: 20px; padding: 16px; border: 1px solid var(--outline-variant); }
+  .panel h2 { margin: 0 0 10px; font-size: 13px; font-weight: 700; letter-spacing: .5px; text-transform: none; color: var(--on-variant); }
+  .field {
+    display: flex; align-items: center; height: 46px; padding: 0 14px; border-radius: 14px;
+    background: var(--s-low); border: 2px solid var(--outline); font-weight: 600; font-size: 15px;
+  }
+  .field.focus { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+  .helper { font-size: 12px; color: var(--on-variant); margin-top: 8px; }
+  .format-row { display: flex; flex-direction: column; gap: 8px; }
+  .format-option {
+    display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px;
+    background: var(--s-low); border: 1px solid var(--outline-variant); cursor: pointer; text-align: left; width: 100%;
+  }
+  .format-option[aria-pressed="true"] { background: var(--secondary-container); border-color: transparent; }
+  .format-option .radio { width: 18px; height: 18px; border-radius: 999px; border: 2px solid var(--outline); display: grid; place-items: center; flex: none; }
+  .format-option[aria-pressed="true"] .radio { border-color: var(--on-secondary-container); }
+  .format-option[aria-pressed="true"] .radio::after { content: ""; width: 10px; height: 10px; border-radius: 999px; background: var(--on-secondary-container); }
+  .format-option strong { font-size: 14px; }
+  .format-option code { margin-left: auto; color: var(--on-variant); font-size: 12px; }
+  .row-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .switch-btn { border: 0; background: transparent; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 10px; }
+  .switch-track { width: 48px; height: 28px; border-radius: 999px; background: var(--s-highest); border: 2px solid var(--outline); position: relative; transition: background .15s ease; }
+  .switch-track::after { content: ""; position: absolute; width: 16px; height: 16px; border-radius: 999px; background: var(--outline); top: 4px; left: 4px; transition: transform .15s ease, background .15s ease; }
+  .switch-btn[aria-pressed="true"] .switch-track { background: var(--primary); border-color: var(--primary); }
+  .switch-btn[aria-pressed="true"] .switch-track::after { transform: translateX(20px); background: var(--on-primary); }
+  .history-empty { padding: 24px 12px; text-align: center; color: var(--on-variant); font-size: 13px; border: 1px dashed var(--outline-variant); border-radius: 14px; }
+  .win-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; color: var(--on-variant); font-size: 12px; }
+
+  /* picker */
+  .picker-layout { display: grid; grid-template-columns: 1.1fr .9fr; gap: 18px; }
+  .cp-field { height: 176px; border-radius: 18px; position: relative; border: 1px solid var(--outline-variant); cursor: crosshair; background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #f4f4f4, transparent), #ff8a3d; }
+  .cp-knob { position: absolute; width: 18px; height: 18px; border-radius: 999px; border: 3px solid #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.7); transform: translate(-50%, -50%); }
+  .cp-rail { margin-top: 14px; }
+  .cp-rail input[type=range] { width: 100%; accent-color: var(--primary); height: 28px; }
+  .cp-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--on-variant); margin-top: 2px; }
+  .cp-preview { border-radius: 18px; overflow: hidden; border: 1px solid var(--outline-variant); display: flex; flex-direction: column; }
+  .cp-preview .old, .cp-preview .new { flex: 1; padding: 12px; display: flex; flex-direction: column; justify-content: flex-end; min-height: 90px; }
+  .cp-preview .old { background: #ff8a3d; color: #2b1400; }
+  .cp-preview .new { background: #ffb959; color: #452b00; }
+  .cp-preview small { font-size: 11px; font-weight: 700; letter-spacing: .4px; opacity: .8; }
+  .cp-preview strong { font-size: 16px; }
+  .cp-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .cp-input { background: var(--s-c); border-radius: 16px; padding: 12px 14px; border: 1px solid var(--outline-variant); }
+  .cp-input label { display: block; font-size: 11px; letter-spacing: .4px; color: var(--on-variant); font-weight: 700; margin-bottom: 6px; }
+  .cp-input .value { font-size: 15px; font-weight: 600; }
+  .cp-readouts { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--on-variant); }
+  .cp-readouts b { color: var(--on-surface); font-weight: 600; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+  .hidden { display: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<header class="mockbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7l3.1 6.3 7 .9-5.1 4.9 1.2 6.9L12 18.4 5.8 21.7l1.2-6.9L1.9 9.9l7-.9z"/></svg>
+    </span>
+    <span>mrpicker</span>
+    <span class="dir-name">M3 Tonal Dock</span>
+  </div>
+  <nav role="tablist" aria-label="Mockup surfaces">
+    <button role="tab" data-view="harmony" aria-selected="true">Overlay · Harmony</button>
+    <button role="tab" data-view="overlay" aria-selected="false">Palette</button>
+    <button role="tab" data-view="settings" aria-selected="false">Settings</button>
+    <button role="tab" data-view="picker" aria-selected="false">ColorPicker</button>
+  </nav>
+</header>
+
+<main class="desktop">
+  <!-- HARMONY -->
+  <section class="surface active" id="view-harmony" aria-label="Harmony overlay">
+    <div class="scrim"></div>
+    <div class="loupe">
+      <div class="sample" id="loupeSample" style="background:#3a7bd5"></div>
+      <div class="hex mono" id="loupeHex">#3a7bd5</div>
+      <small>Click to copy · Esc cancel</small>
+    </div>
+
+    <section class="card harmony-dock" aria-label="Harmony menu">
+      <div class="dock-head">
+        <div class="titles">
+          <span class="title-medium">Harmony</span>
+          <small>Pick any colour to set the reference · derived colours regenerate</small>
+        </div>
+        <span class="badge neutral">Saving to: Default</span>
+        <span class="chip" aria-pressed="false" style="pointer-events:none">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          Scheme
+        </span>
+      </div>
+      <div class="scheme-row" id="schemeRow" role="group" aria-label="Harmony scheme"></div>
+
+      <div class="harmony-grid">
+        <div class="ref-card">
+          <div class="big" id="refSwatch">
+            <span class="check" aria-label="Reference colour">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>
+            </span>
+          </div>
+          <div class="meta">
+            <span class="hex mono" id="refHex">#3a7bd5</span>
+            <span class="badge base">Reference</span>
+          </div>
+          <div class="role" id="refRole">Base colour</div>
+          <div class="statusline">
+            <span class="badge neutral" id="refCount">3 colours</span>
+            <span class="badge ok" id="refGamut">sRGB in gamut</span>
+          </div>
+        </div>
+
+        <div>
+          <div class="tokens" id="tokenGrid" aria-label="Derived colours"></div>
+        </div>
+      </div>
+
+      <div class="dock-foot">
+        <span class="hint"><kbd>Click</kbd> set reference · <kbd>Tab</kbd> scheme · <kbd>Enter</kbd> copy · <kbd>A</kbd> add all · <kbd>H</kbd> back</span>
+        <button class="btn outlined" id="copyRefBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+          Copy reference
+        </button>
+        <button class="btn tonal" id="addRefBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          Add reference
+        </button>
+        <button class="btn filled" id="addAllBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          Add all to Default
+        </button>
+      </div>
+    </section>
+    <div class="snackbar" id="snackbar" role="status" aria-live="polite">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#9ed6c2" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>
+      <span id="snackText">Reference set to #3a7bd5 — harmony regenerated</span>
+    </div>
+  </section>
+
+  <!-- PALETTE OVERLAY -->
+  <section class="surface" id="view-overlay" aria-label="Palette overlay">
+    <div class="scrim"></div>
+    <div class="loupe">
+      <div class="sample" style="background:#8a5cf6"></div>
+      <div class="hex mono">#8a5cf6</div>
+      <small>Click to copy · Esc cancel</small>
+    </div>
+    <section class="card palette-dock" aria-label="Palette panel">
+      <div class="palette-head">
+        <span class="title-medium">Default</span>
+        <span class="badge base">Target</span>
+        <span class="chip" aria-pressed="false" style="pointer-events:none">Default</span>
+        <span class="chip" aria-pressed="false" style="pointer-events:none">Material</span>
+        <span class="chip" aria-pressed="false" style="pointer-events:none">Tailwind</span>
+        <span class="page mono">Page 1 / 1</span>
+      </div>
+      <div class="swatch-grid" id="paletteGrid" role="group" aria-label="Palette colours"></div>
+      <div class="palette-foot">
+        <span class="hint"><kbd>Tab</kbd> palette · <kbd>←→</kbd> select · <kbd>Enter</kbd> copy · <kbd>H</kbd> harmony</span>
+        <button class="btn tonal" type="button" id="openHarmonyBtn">Open harmony</button>
+        <button class="btn outlined" type="button">Settings</button>
+      </div>
+    </section>
+    <div class="snackbar" role="status" aria-live="polite">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#9ed6c2" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>
+      <span id="paletteSnack">Copied #8a5cf6</span>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="surface" id="view-settings" aria-label="Settings">
+    <div class="scrim"></div>
+    <div class="window">
+      <div class="win-head">
+        <span class="win-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7l3.1 6.3 7 .9-5.1 4.9 1.2 6.9L12 18.4 5.8 21.7l1.2-6.9L1.9 9.9l7-.9z"/></svg>
+        </span>
+        <div>
+          <h1>mrpicker</h1>
+          <small>v0.2.0 · MIT · Material 3 direction</small>
+        </div>
+        <span class="spacer"></span>
+        <div class="seg" role="group" aria-label="Settings tabs">
+          <button aria-pressed="true" type="button">General</button>
+          <button aria-pressed="false" type="button">Palettes</button>
+        </div>
+      </div>
+
+      <div class="settings-body">
+        <section class="panel">
+          <h2>Hotkey</h2>
+          <div class="field focus mono">Ctrl+Alt+C</div>
+          <div class="helper">Click the field and press a new chord. Soft focus ring stays visible while recording.</div>
+        </section>
+
+        <section class="panel">
+          <h2>Default format</h2>
+          <div class="format-row" id="formatRow">
+            <button class="format-option" aria-pressed="true" type="button">
+              <span class="radio"></span><strong>HEX</strong><code class="mono">#3a7bd5</code>
+            </button>
+            <button class="format-option" aria-pressed="false" type="button">
+              <span class="radio"></span><strong>RGB</strong><code class="mono">rgb(58, 123, 213)</code>
+            </button>
+            <button class="format-option" aria-pressed="false" type="button">
+              <span class="radio"></span><strong>HSL</strong><code class="mono">hsl(215, 65%, 53%)</code>
+            </button>
+          </div>
+        </section>
+
+        <div class="row-two">
+          <section class="panel">
+            <h2>Behaviour</h2>
+            <button class="switch-btn" aria-pressed="false" type="button">
+              <span class="switch-track"></span>
+              <span class="label-large">Start with Windows</span>
+            </button>
+          </section>
+          <section class="panel">
+            <h2>Language</h2>
+            <div class="seg" role="group" aria-label="Language">
+              <button aria-pressed="true" type="button">System</button>
+              <button aria-pressed="false" type="button">English</button>
+              <button aria-pressed="false" type="button">Español</button>
+            </div>
+          </section>
+        </div>
+
+        <section class="panel">
+          <h2>History</h2>
+          <div class="history-empty">No colours yet — press Ctrl+Alt+C to pick one.</div>
+        </section>
+      </div>
+      <div class="win-foot">
+        <span>fast, keyboard-first colour picking</span>
+        <span class="mono">mrpicker 0.2.0 — MIT</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- COLOR PICKER -->
+  <section class="surface" id="view-picker" aria-label="Colour picker">
+    <div class="scrim"></div>
+    <div class="window" style="width:620px">
+      <div class="win-head">
+        <span class="win-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7l3.1 6.3 7 .9-5.1 4.9 1.2 6.9L12 18.4 5.8 21.7l1.2-6.9L1.9 9.9l7-.9z"/></svg>
+        </span>
+        <div>
+          <h1>Colour picker</h1>
+          <small>Editing palette colour · Material 3 dialog</small>
+        </div>
+        <span class="spacer"></span>
+        <div class="seg" role="group" aria-label="Colour model">
+          <button aria-pressed="true" type="button" id="modeOklch">OKLCH</button>
+          <button aria-pressed="false" type="button" id="modeHsv">HSV</button>
+        </div>
+      </div>
+
+      <div class="picker-layout">
+        <div>
+          <div class="cp-field" id="cpField" role="slider" tabindex="0" aria-label="Lightness and chroma" aria-valuetext="OKLCH 70% hue 48">
+            <span class="cp-knob" id="cpKnob" style="left:62%; top:52%"></span>
+          </div>
+          <div class="cp-rail">
+            <input id="hueRange" type="range" min="0" max="359" value="48" aria-label="Hue">
+            <div class="cp-labels"><span>Hue</span><span class="mono" id="hueValue">48°</span></div>
+          </div>
+        </div>
+        <div class="cp-preview">
+          <div class="old"><small>CURRENT</small><strong class="mono">#ff8a3d</strong></div>
+          <div class="new" id="cpNew"><small>NEW</small><strong class="mono" id="cpNewHex">#ffb959</strong></div>
+        </div>
+      </div>
+
+      <div class="cp-inputs">
+        <div class="cp-input">
+          <label for="cpHex">HEX</label>
+          <div class="value mono" id="cpHex">#ffb959</div>
+        </div>
+        <div class="cp-input">
+          <label>READOUTS</label>
+          <div class="cp-readouts">
+            <span>RGB <b class="mono" id="cpRgb">rgb(255, 185, 89)</b></span>
+            <span>HSL <b class="mono" id="cpHsl">hsl(35, 100%, 67%)</b></span>
+            <span>OKLCH <b class="mono" id="cpOklch">oklch(80% 0.14 72)</b></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button class="btn text" type="button">Cancel</button>
+        <button class="btn filled" type="button">Add colour</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+  /* ---------- mockup surface tabs ---------- */
+  $$('.mockbar nav button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      $$('.mockbar nav button').forEach(b => b.setAttribute('aria-selected', String(b === btn)));
+      $$('.surface').forEach(s => s.classList.toggle('active', s.id === 'view-' + btn.dataset.view));
+    });
+  });
+
+  /* ---------- OKLCH colour engine ---------- */
+  function hexToRgb(hex) {
+    const h = hex.replace('#', '');
+    return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16) };
+  }
+  function rgbToHex({ r, g, b }) {
+    const c = v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+    return '#' + c(r) + c(g) + c(b);
+  }
+  const toLin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const toSrgb = v => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
+  function rgbToOklch({ r, g, b }) {
+    const R = toLin(r), G = toLin(g), B = toLin(b);
+    const l = 0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B;
+    const m = 0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B;
+    const s = 0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B;
+    const l_ = Math.cbrt(l), m_ = Math.cbrt(m), s_ = Math.cbrt(s);
+    const L = 0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_;
+    const a = 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_;
+    const bb = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_;
+    return { L, C: Math.hypot(a, bb), H: (Math.atan2(bb, a) * 180 / Math.PI + 360) % 360 };
+  }
+  function oklchToRgbUnclamped(L, C, H) {
+    const hr = H * Math.PI / 180, a = C * Math.cos(hr), b = C * Math.sin(hr);
+    const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
+    const m_ = L - 0.1055613458 * a - 0.0638541728 * b;
+    const s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+    const l = l_ ** 3, m = m_ ** 3, s = s_ ** 3;
+    return {
+      r: toSrgb(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+      g: toSrgb(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+      b: toSrgb(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s)
+    };
+  }
+  function oklchToHex(L, C, H) {
+    L = Math.max(0, Math.min(1, L));
+    let lo = 0, hi = C, best = oklchToRgbUnclamped(L, 0, H), reduced = false;
+    const inGamut = rgb => rgb.r >= -0.5 && rgb.g >= -0.5 && rgb.b >= -0.5 && rgb.r <= 255.5 && rgb.g <= 255.5 && rgb.b <= 255.5;
+    const full = oklchToRgbUnclamped(L, C, H);
+    if (inGamut(full)) best = full;
+    else {
+      for (let i = 0; i < 16; i++) {
+        const mid = (lo + hi) / 2;
+        if (inGamut(oklchToRgbUnclamped(L, mid, H))) lo = mid; else hi = mid;
+      }
+      best = oklchToRgbUnclamped(L, lo, H);
+      reduced = true;
+    }
+    return { hex: rgbToHex(best), rgb: { r: Math.max(0, Math.min(255, Math.round(best.r))), g: Math.max(0, Math.min(255, Math.round(best.g))), b: Math.max(0, Math.min(255, Math.round(best.b))) }, reduced };
+  }
+  function luminance({ r, g, b }) {
+    return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+  }
+  function contrast(a, b) {
+    const la = luminance(a), lb = luminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+  function shift(t, dL, cMul, dH = 0) {
+    return oklchToHex(t.L + dL, t.C * cMul, (t.H + dH + 360) % 360);
+  }
+
+  const SCHEMES = [
+    { id: 'complementary', name: 'Complementary', tokens: t => [{ label: 'Complement', ...shift(t, 0, 1, 180) }] },
+    { id: 'analogous', name: 'Analogous', tokens: t => [{ label: 'Warm neighbour', ...shift(t, 0, 1, 30) }, { label: 'Cool neighbour', ...shift(t, 0, 1, -30) }] },
+    { id: 'split', name: 'Split complementary', tokens: t => [{ label: 'Split A', ...shift(t, 0, 1, 150) }, { label: 'Split B', ...shift(t, 0, 1, 210) }] },
+    { id: 'triadic', name: 'Triadic', tokens: t => [{ label: 'Triad A', ...shift(t, 0, 1, 120) }, { label: 'Triad B', ...shift(t, 0, 1, 240) }] },
+    { id: 'tetradic', name: 'Tetradic', tokens: t => [{ label: 'Opposite warm', ...shift(t, 0, 1, 60) }, { label: 'Opposite', ...shift(t, 0, 1, 180) }, { label: 'Opposite cool', ...shift(t, 0, 1, 240) }] },
+    { id: 'square', name: 'Square', tokens: t => [{ label: 'Square 90', ...shift(t, 0, 1, 90) }, { label: 'Square 180', ...shift(t, 0, 1, 180) }, { label: 'Square 270', ...shift(t, 0, 1, 270) }] },
+    { id: 'mono', name: 'Monochromatic', tokens: t => [{ label: 'Lighter', ...shift(t, 0.14, 0.82) }, { label: 'Pale', ...shift(t, 0.28, 0.45) }, { label: 'Darker', ...shift(t, -0.14, 0.86) }, { label: 'Deep shade', ...shift(t, -0.28, 0.6) }] },
+    { id: 'ramp', name: 'Tonal ramp', tokens: t => [0.95, 0.8, 0.6, 0.4, 0.2].map(L => ({ label: 'Tone ' + Math.round(L * 100), ...oklchToHex(L, t.C * (L > 0.9 ? 0.4 : 1), t.H) })) },
+    { id: 'neutral', name: 'Neutral + accent', tokens: t => [
+      { label: 'Neutral 96', ...oklchToHex(0.96, 0.02, t.H) }, { label: 'Neutral 82', ...oklchToHex(0.82, 0.02, t.H) },
+      { label: 'Neutral 62', ...oklchToHex(0.62, 0.025, t.H) }, { label: 'Neutral 35', ...oklchToHex(0.35, 0.03, t.H) },
+      { label: 'Accent complement', ...shift(t, 0, 1, 180) }] },
+    { id: 'contrast', name: 'Contrast pairs', tokens: t => {
+      const white = { r: 250, g: 250, b: 247 }, ink = { r: 18, g: 18, b: 20 };
+      const baseRgb = hexToRgb(oklchToHex(t.L, t.C, t.H).hex);
+      return [
+        { label: 'On colour light', ...oklchToHex(0.97, 0.02, t.H), ratio: contrast(baseRgb, white) },
+        { label: 'On colour dark', ...oklchToHex(0.16, 0.03, t.H), ratio: contrast(baseRgb, ink) },
+        { label: 'Light pair', ...oklchToHex(0.96, t.C * 0.25, t.H) },
+        { label: 'Dark pair', ...oklchToHex(0.22, t.C * 0.55, t.H) }
+      ];
+    } }
+  ];
+
+  const state = { baseHex: '#3a7bd5', scheme: 'analogous', ref: '#3a7bd5' };
+
+  function toast(msg) {
+    const bar = $('#snackbar');
+    $('#snackText').textContent = msg;
+    bar.classList.remove('hidden');
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => bar.classList.add('hidden'), 3200);
+  }
+  function setBase(hex, message) {
+    state.baseHex = hex;
+    state.ref = hex;
+    $('#refSwatch').style.background = hex;
+    $('#refHex').textContent = hex;
+    $('#loupeSample').style.background = hex;
+    $('#loupeHex').textContent = hex;
+    const lch = rgbToOklch(hexToRgb(hex));
+    const full = oklchToHex(lch.L, lch.C, lch.H);
+    $('#refGamut').textContent = full.reduced ? 'Gamut mapped' : 'sRGB in gamut';
+    $('#refGamut').className = 'badge ' + (full.reduced ? 'neutral' : 'ok');
+    const scheme = SCHEMES.find(s => s.id === state.scheme);
+    const tokens = scheme.tokens(lch);
+    $('#refCount').textContent = (tokens.length + 1) + ' colours';
+    const grid = $('#tokenGrid');
+    grid.innerHTML = '';
+    tokens.forEach(tok => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'token';
+      btn.setAttribute('aria-pressed', 'false');
+      btn.setAttribute('aria-label', 'Use ' + tok.label + ' ' + tok.hex + ' as reference colour');
+      const rgb = hexToRgb(tok.hex);
+      const ratio = tok.ratio || contrast(rgb, hexToRgb(state.baseHex));
+      btn.innerHTML = '<span class="sw" style="background:' + tok.hex + '"></span>' +
+        '<span class="info"><strong>' + tok.label + '</strong><code class="mono">' + tok.hex + '</code></span>' +
+        '<span class="ratio mono">' + ratio.toFixed(1) + ':1</span>';
+      btn.addEventListener('click', () => {
+        setBase(tok.hex);
+        toast('Reference set to ' + tok.hex + ' (' + tok.label + ') — harmony regenerated');
+      });
+      grid.appendChild(btn);
+    });
+    if (message) toast(message);
+  }
+
+  function renderSchemes() {
+    const row = $('#schemeRow');
+    row.innerHTML = '';
+    SCHEMES.forEach(s => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.textContent = s.name;
+      b.setAttribute('aria-pressed', String(s.id === state.scheme));
+      b.addEventListener('click', () => {
+        state.scheme = s.id;
+        renderSchemes();
+        setBase(state.ref);
+        toast('Scheme: ' + s.name);
+      });
+      row.appendChild(b);
+    });
+  }
+
+  $('#copyRefBtn').addEventListener('click', () => toast('Copied ' + state.ref));
+  $('#addRefBtn').addEventListener('click', () => toast('Added ' + state.ref + ' to Default'));
+  $('#addAllBtn').addEventListener('click', () => {
+    const n = SCHEMES.find(s => s.id === state.scheme).tokens(rgbToOklch(hexToRgb(state.baseHex))).length + 1;
+    toast('Added ' + n + ' colours to Default');
+  });
+  renderSchemes();
+  setBase(state.baseHex);
+
+  /* ---------- overlay palette ---------- */
+  const PALETTE = ['#ff8a3d', '#e11d48', '#a855f7', '#3a7bd5', '#0ea5e9', '#10b981', '#f59e0b', '#64748b', '#f472b6', '#84cc16'];
+  const grid = $('#paletteGrid');
+  let selectedSwatch = 0;
+  function renderPalette() {
+    grid.innerHTML = '';
+    PALETTE.forEach((hex, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'swatch'; b.style.background = hex;
+      b.setAttribute('aria-label', 'Colour ' + hex);
+      b.setAttribute('aria-pressed', String(i === selectedSwatch));
+      b.addEventListener('click', () => {
+        selectedSwatch = i;
+        renderPalette();
+        $('#paletteSnack').textContent = 'Copied ' + hex;
+      });
+      grid.appendChild(b);
+    });
+  }
+  renderPalette();
+  $('#openHarmonyBtn').addEventListener('click', () => {
+    $$('.mockbar nav button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === 'harmony')));
+    $$('.surface').forEach(s => s.classList.toggle('active', s.id === 'view-harmony'));
+  });
+
+  /* ---------- settings controls ---------- */
+  $$('#formatRow .format-option').forEach(btn => btn.addEventListener('click', () => {
+    $$('#formatRow .format-option').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+  }));
+  $$('.surface .switch-btn').forEach(btn => btn.addEventListener('click', () => {
+    btn.setAttribute('aria-pressed', String(btn.getAttribute('aria-pressed') !== 'true'));
+  }));
+  $$('.surface .seg').forEach(group => {
+    Array.from(group.querySelectorAll('button')).forEach(btn => btn.addEventListener('click', () => {
+      Array.from(group.querySelectorAll('button')).forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    }));
+  });
+
+  /* ---------- color picker preview ---------- */
+  function updatePicker() {
+    const hue = Number($('#hueRange').value);
+    const L = 0.78, C = 0.14;
+    const color = oklchToHex(L, C, hue);
+    const rgb = color.rgb;
+    const [, , b] = $('#modeHsv').getAttribute('aria-pressed') === 'true' ? ['hsv'] : ['oklch'];
+    const lch = rgbToOklch(rgb);
+    $('#hueValue').textContent = hue + '°';
+    $('#cpNew').style.background = color.hex;
+    $('#cpNew').style.color = contrast(rgb, { r: 20, g: 15, b: 10 }) > 4.5 ? '#1d140a' : '#fffaf2';
+    $('#cpNewHex').textContent = color.hex;
+    $('#cpHex').textContent = color.hex;
+    $('#cpRgb').textContent = 'rgb(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ')';
+    const max = Math.max(rgb.r, rgb.g, rgb.b), min = Math.min(rgb.r, rgb.g, rgb.b);
+    const l = (max + min) / 510;
+    const s = max === min ? 0 : (max - min) / (255 - Math.abs(max + min - 255));
+    $('#cpHsl').textContent = 'hsl(' + Math.round(hue) + ', ' + Math.round(s * 100) + '%, ' + Math.round(l * 100) + '%)';
+    $('#cpOklch').textContent = 'oklch(' + Math.round(lch.L * 100) + '% ' + lch.C.toFixed(3) + ' ' + Math.round(lch.H) + ')';
+    $('#cpField').style.background = 'linear-gradient(to top, #000, transparent), linear-gradient(to right, #f4f4f4, transparent), oklch(' + Math.round(L * 100) + '% ' + C + ' ' + hue + ')';
+  }
+  $('#hueRange').addEventListener('input', updatePicker);
+  updatePicker();
+})();
+</script>
+</body>
+</html>

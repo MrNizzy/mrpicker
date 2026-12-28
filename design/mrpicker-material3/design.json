@@ -1,0 +1,28 @@
+{
+  "title": "mrpicker · Material 3 UI directions",
+  "brief": "Improve mrpicker's desktop UI following Material 3 UX (colour roles, state layers, tonal surfaces, shapes, typography) and fix Harmony selection so clicking a harmony colour sets it as the reference colour and regenerates the derived colours.",
+  "feature": "odd/tasks/mrpicker.md",
+  "artboards": [
+    {
+      "file": "01-tonal-dock.html",
+      "title": "M3 Tonal Dock",
+      "tradeoff": "Clear two-pane Harmony (reference hero + derived grid) and standard M3 chips/tonal surfaces; familiar and highly legible, less visually expressive.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-expressive-canvas.html",
+      "title": "M3 Expressive Canvas",
+      "tradeoff": "Orbit-centred Harmony with expressive shapes and large type; strong colour focus and delight, more decorative and less dense for power users.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-compact-utility.html",
+      "title": "M3 Compact Utility",
+      "tradeoff": "Dense uniform grid where every colour is a cell and the reference is marked; fastest for keyboard/repeated use and smallest footprint, less visual drama.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

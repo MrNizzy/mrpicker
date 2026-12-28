@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440, initial-scale=1">
+<title>mrpicker · M3 Compact Utility</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #101214;
+    --surface: #15181b;
+    --s-low: #1b1f22;
+    --s-c: #21262a;
+    --s-high: #2a3035;
+    --s-highest: #343c42;
+    --on-surface: #eef1f3;
+    --on-variant: #c3ccd3;
+    --outline: #8d989f;
+    --outline-variant: #3f484e;
+    --primary: #ffb35c;
+    --on-primary: #442900;
+    --primary-container: #5b3900;
+    --on-primary-container: #ffe0ba;
+    --secondary-container: #3f4a52;
+    --on-secondary-container: #e3edf5;
+    --tertiary: #9bd9c5;
+    --on-tertiary: #0b382d;
+    --tertiary-container: #244d43;
+    --error: #ffb4ab;
+    --shadow: 0 14px 40px rgba(0,0,0,.5), 0 3px 8px rgba(0,0,0,.35);
+    --r-xs: 6px;
+    --r-s: 10px;
+    --r-m: 14px;
+    --r-l: 20px;
+    --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; }
+  body { font-family: var(--font); color: var(--on-surface); background: var(--bg); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2.5px solid var(--primary); outline-offset: 2px; }
+  .hidden { display: none !important; }
+
+  .mockbar {
+    height: 48px; display: flex; align-items: center; gap: 14px; padding: 0 18px;
+    background: var(--surface); border-bottom: 1px solid var(--outline-variant); position: relative; z-index: 10;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 14px; }
+  .logo { width: 24px; height: 24px; border-radius: 7px; background: linear-gradient(135deg,#ff9f43,#ffd38a); display: grid; place-items: center; color: #3a2200; }
+  .dir-name { font-size: 11px; color: var(--on-variant); border: 1px solid var(--outline-variant); padding: 3px 8px; border-radius: 6px; }
+  .mockbar nav { margin-left: auto; display: flex; gap: 2px; }
+  .mockbar nav button {
+    border: 0; background: transparent; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+    font-size: 12.5px; font-weight: 600; color: var(--on-variant);
+  }
+  .mockbar nav button:hover { background: rgba(238,241,243,.08); }
+  .mockbar nav button[aria-selected="true"] { background: var(--secondary-container); color: var(--on-secondary-container); }
+
+  .desktop {
+    position: relative; height: calc(100vh - 48px); min-height: 620px; overflow: hidden;
+    background:
+      radial-gradient(820px 500px at 16% 10%, #222c33 0%, transparent 60%),
+      radial-gradient(700px 460px at 84% 82%, #2f2820 0%, transparent 62%),
+      linear-gradient(135deg, #151a1f, #111214 70%);
+  }
+  .surface { position: absolute; inset: 0; display: none; }
+  .surface.active { display: block; }
+  .scrim { position: absolute; inset: 0; background: rgba(8,10,11,.62); backdrop-filter: blur(1.5px); }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .badge { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 5px; font-size: 10.5px; font-weight: 700; letter-spacing: .3px; white-space: nowrap; }
+  .badge.base { background: var(--primary); color: var(--on-primary); }
+  .badge.ok { background: var(--tertiary-container); color: var(--tertiary); }
+  .badge.neutral { background: var(--s-highest); color: var(--on-variant); }
+  kbd { font-family: var(--font); font-size: 11px; background: var(--s-highest); border: 1px solid var(--outline); border-radius: 4px; padding: 1px 5px; color: var(--on-surface); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px;
+    border-radius: 8px; border: 1px solid transparent; font-size: 12.5px; font-weight: 650; cursor: pointer; white-space: nowrap;
+  }
+  .btn svg { width: 15px; height: 15px; }
+  .btn.filled { background: var(--primary); color: var(--on-primary); }
+  .btn.filled:hover { filter: brightness(1.08); }
+  .btn.tonal { background: var(--secondary-container); color: var(--on-secondary-container); }
+  .btn.outlined { border-color: var(--outline); background: transparent; }
+  .btn.outlined:hover { background: rgba(238,241,243,.07); }
+  .btn.text { background: transparent; color: var(--primary); padding: 0 8px; }
+
+  /* ---------- Harmony compact dock ---------- */
+  .loupe {
+    position: absolute; top: 22px; left: 22px; width: 176px; padding: 10px; border-radius: 14px;
+    background: var(--s-high); border: 1px solid var(--outline-variant); box-shadow: var(--shadow);
+  }
+  .loupe .sample { height: 76px; border-radius: 8px; border: 2px solid rgba(255,255,255,.6); margin-bottom: 8px; position: relative; }
+  .loupe .sample::after { content: ""; position: absolute; inset: 0; margin: auto; width: 12px; height: 12px; border: 2px solid #fff; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0,0,0,.65); }
+  .loupe .hex { font-size: 17px; font-weight: 700; }
+  .loupe small { display: block; color: var(--on-variant); font-size: 11px; margin-top: 4px; }
+
+  .harmony-dock {
+    position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%);
+    width: 1000px; max-width: calc(100% - 36px); padding: 14px 16px 12px;
+    background: var(--s-high); border-radius: 18px; border: 1px solid var(--outline-variant); box-shadow: var(--shadow);
+  }
+  .dock-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .dock-top h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: .1px; }
+  .dock-top .sub { font-size: 11.5px; color: var(--on-variant); }
+  .dock-top .spacer { flex: 1; }
+  .scheme-bar { display: flex; gap: 4px; overflow: hidden; padding: 3px; background: var(--s-low); border: 1px solid var(--outline-variant); border-radius: 10px; margin-bottom: 10px; }
+  .scheme-bar button {
+    border: 0; background: transparent; padding: 6px 10px; border-radius: 7px; font-size: 12px; font-weight: 600;
+    color: var(--on-variant); cursor: pointer; white-space: nowrap;
+  }
+  .scheme-bar button:hover { background: rgba(238,241,243,.08); color: var(--on-surface); }
+  .scheme-bar button[aria-pressed="true"] { background: var(--secondary-container); color: var(--on-secondary-container); box-shadow: inset 0 0 0 1px rgba(227,237,245,.28); }
+
+  .token-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .cell {
+    text-align: left; padding: 0; border-radius: 10px; background: var(--s-c); border: 1px solid var(--outline-variant);
+    cursor: pointer; overflow: hidden; position: relative; display: flex; flex-direction: column; min-height: 122px;
+    transition: border-color .12s ease, background .12s ease;
+  }
+  .cell:hover { border-color: var(--outline); background: var(--s-highest); }
+  .cell[aria-pressed="true"] { border-color: var(--primary); background: var(--s-highest); box-shadow: 0 0 0 1px var(--primary); }
+  .cell .strip { height: 46px; position: relative; border-bottom: 1px solid var(--outline-variant); }
+  .cell[aria-pressed="true"] .strip::after {
+    content: ""; position: absolute; right: 6px; top: 6px; width: 18px; height: 18px; border-radius: 999px;
+    background: var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23442900' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/11px no-repeat;
+    border: 1.5px solid var(--s-high);
+  }
+  .cell .cell-body { padding: 7px 8px 8px; display: flex; flex-direction: column; gap: 3px; flex: 1; }
+  .cell .role { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cell .role .ref-tag { font-size: 9.5px; font-weight: 800; letter-spacing: .4px; color: var(--on-primary); background: var(--primary); padding: 1px 5px; border-radius: 4px; }
+  .cell code { font-size: 11px; color: var(--on-variant); }
+  .cell .cell-meta { margin-top: auto; display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: var(--on-variant); }
+  .cell[aria-pressed="true"] code { color: var(--on-surface); }
+  .cell:focus-visible { outline-offset: 1px; }
+
+  .dock-bottom { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--outline-variant); }
+  .dock-bottom .hint { margin-right: auto; color: var(--on-variant); font-size: 11.5px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .dock-status { font-size: 11.5px; color: var(--on-variant); display: inline-flex; gap: 6px; align-items: center; }
+  .snackbar {
+    position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+    background: var(--s-highest); border: 1px solid var(--outline-variant); border-radius: 8px;
+    padding: 7px 12px; font-size: 12px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,.45);
+    display: flex; align-items: center; gap: 7px;
+  }
+
+  /* ---------- Palette overlay ---------- */
+  .palette-dock {
+    position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%);
+    width: 720px; padding: 14px 16px 12px; background: var(--s-high); border-radius: 18px; border: 1px solid var(--outline-variant); box-shadow: var(--shadow);
+  }
+  .palette-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .palette-top h2 { margin: 0; font-size: 15px; font-weight: 700; }
+  .palette-top .spacer { flex: 1; }
+  .swatch-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+  .sw {
+    height: 46px; border-radius: 8px; border: 1px solid var(--outline-variant); cursor: pointer; position: relative;
+  }
+  .sw:hover { border-color: var(--outline); }
+  .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--s-high), 0 0 0 4px var(--primary); }
+  .sw[aria-pressed="true"]::after { content: ""; position: absolute; right: 4px; top: 4px; width: 15px; height: 15px; border-radius: 999px; background: var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23442900' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/9px no-repeat; border: 1.5px solid var(--s-high); }
+  .palette-bottom { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+  .palette-bottom .hint { margin-right: auto; font-size: 11.5px; color: var(--on-variant); }
+
+  /* ---------- Settings compact ---------- */
+  .settings-win {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 600px; max-height: calc(100% - 20px); overflow: auto; background: var(--surface);
+    border-radius: 18px; border: 1px solid var(--outline-variant); box-shadow: var(--shadow); padding: 16px 18px;
+  }
+  .set-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .set-logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg,#ff9f43,#ffd38a); display: grid; place-items: center; color: #3a2200; }
+  .set-head h1 { margin: 0; font-size: 17px; line-height: 22px; font-weight: 700; }
+  .set-head small { display: block; font-size: 11px; color: var(--on-variant); }
+  .set-head .spacer { flex: 1; }
+  .tabs { display: inline-flex; gap: 2px; background: var(--s-low); padding: 3px; border-radius: 9px; border: 1px solid var(--outline-variant); }
+  .tabs button { border: 0; background: transparent; padding: 6px 14px; border-radius: 6px; font-size: 12.5px; font-weight: 650; color: var(--on-variant); cursor: pointer; }
+  .tabs button[aria-pressed="true"] { background: var(--secondary-container); color: var(--on-secondary-container); }
+  .set-body { display: flex; flex-direction: column; gap: 10px; }
+  .set-card { background: var(--s-c); border: 1px solid var(--outline-variant); border-radius: 12px; padding: 12px; }
+  .set-card h2 { margin: 0 0 8px; font-size: 11px; font-weight: 750; letter-spacing: .5px; color: var(--on-variant); }
+  .set-field { height: 38px; display: flex; align-items: center; padding: 0 11px; border-radius: 8px; background: var(--s-low); border: 1.5px solid var(--primary); font-size: 14px; font-weight: 650; }
+  .helper { font-size: 11px; color: var(--on-variant); margin-top: 6px; }
+  .format-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .format-btn {
+    display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--outline-variant); background: var(--s-low); cursor: pointer;
+  }
+  .format-btn strong { font-size: 12.5px; }
+  .format-btn code { font-size: 10.5px; color: var(--on-variant); }
+  .format-btn[aria-pressed="true"] { background: var(--secondary-container); border-color: transparent; color: var(--on-secondary-container); }
+  .format-btn[aria-pressed="true"] code { color: var(--on-secondary-container); }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .row-toggle strong { font-size: 13px; font-weight: 600; }
+  .switch { width: 42px; height: 24px; border-radius: 999px; background: var(--s-highest); border: 1.5px solid var(--outline); position: relative; cursor: pointer; padding: 0; }
+  .switch::after { content: ""; position: absolute; width: 15px; height: 15px; border-radius: 999px; background: var(--outline); top: 3px; left: 3px; transition: transform .14s ease; }
+  .switch[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); }
+  .switch[aria-pressed="true"]::after { transform: translateX(18px); background: var(--on-primary); }
+  .empty-history { padding: 18px; text-align: center; font-size: 12px; color: var(--on-variant); border: 1px dashed var(--outline-variant); border-radius: 8px; }
+  .set-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-size: 11px; color: var(--on-variant); }
+
+  /* ---------- ColorPicker popover ---------- */
+  .pal-backdrop {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 600px; background: var(--surface); border-radius: 18px; border: 1px solid var(--outline-variant); padding: 16px 18px; opacity: .9;
+  }
+  .pal-backdrop h2 { margin: 0 0 10px; font-size: 15px; }
+  .fake-field { height: 38px; border-radius: 8px; border: 1px solid var(--outline-variant); background: var(--s-c); display: flex; align-items: center; padding: 0 10px; font-size: 13px; color: var(--on-variant); margin-bottom: 8px; }
+  .fake-row { display: flex; gap: 6px; }
+  .fake-swatch { width: 34px; height: 34px; border-radius: 7px; border: 1px solid var(--outline-variant); }
+  .cp-popover {
+    position: absolute; left: 50%; top: 50%; transform: translate(-34%, -50%);
+    width: 430px; background: var(--s-high); border-radius: 16px; border: 1px solid var(--outline); box-shadow: var(--shadow); padding: 14px;
+  }
+  .cp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .cp-head h2 { margin: 0; font-size: 14px; font-weight: 700; }
+  .cp-head .spacer { flex: 1; }
+  .cp-close { width: 28px; height: 28px; border-radius: 7px; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; }
+  .cp-close:hover { background: rgba(238,241,243,.1); }
+  .cp-mode { display: inline-flex; background: var(--s-low); border: 1px solid var(--outline-variant); border-radius: 8px; padding: 2px; gap: 2px; margin-bottom: 10px; }
+  .cp-mode button { border: 0; background: transparent; padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 650; color: var(--on-variant); cursor: pointer; }
+  .cp-mode button[aria-pressed="true"] { background: var(--secondary-container); color: var(--on-secondary-container); }
+  .cp-grid { display: grid; grid-template-columns: 1fr 132px; gap: 10px; }
+  .cp-field { height: 138px; border-radius: 10px; border: 1px solid var(--outline-variant); position: relative; cursor: crosshair; }
+  .cp-knob { position: absolute; width: 16px; height: 16px; border-radius: 999px; border: 3px solid #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.7); transform: translate(-50%, -50%); left: 64%; top: 42%; }
+  .cp-rail input[type=range] { width: 100%; accent-color: var(--primary); height: 24px; }
+  .cp-labels { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--on-variant); margin-top: -2px; }
+  .cp-preview { border-radius: 10px; overflow: hidden; border: 1px solid var(--outline-variant); display: flex; flex-direction: column; }
+  .cp-preview div { flex: 1; padding: 8px; display: flex; flex-direction: column; justify-content: flex-end; min-height: 68px; }
+  .cp-preview small { font-size: 9.5px; font-weight: 800; letter-spacing: .4px; opacity: .85; }
+  .cp-preview strong { font-size: 12.5px; }
+  .cp-inputs { display: grid; grid-template-columns: 120px 1fr; gap: 8px; margin-top: 10px; }
+  .cp-box { background: var(--s-c); border: 1px solid var(--outline-variant); border-radius: 9px; padding: 8px 10px; }
+  .cp-box label { display: block; font-size: 10px; font-weight: 750; letter-spacing: .4px; color: var(--on-variant); margin-bottom: 3px; }
+  .cp-box .v { font-size: 13px; font-weight: 650; }
+  .cp-readouts { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--on-variant); }
+  .cp-readouts b { color: var(--on-surface); font-weight: 600; }
+  .cp-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header class="mockbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7l3.1 6.3 7 .9-5.1 4.9 1.2 6.9L12 18.4 5.8 21.7l1.2-6.9L1.9 9.9l7-.9z"/></svg>
+    </span>
+    <span>mrpicker</span>
+    <span class="dir-name">M3 Compact Utility</span>
+  </div>
+  <nav role="tablist" aria-label="Mockup surfaces">
+    <button role="tab" data-view="harmony" aria-selected="true">Overlay · Harmony</button>
+    <button role="tab" data-view="overlay" aria-selected="false">Palette</button>
+    <button role="tab" data-view="settings" aria-selected="false">Settings</button>
+    <button role="tab" data-view="picker" aria-selected="false">ColorPicker</button>
+  </nav>
+</header>
+
+<main class="desktop">
+  <!-- HARMONY -->
+  <section class="surface active" id="view-harmony" aria-label="Harmony overlay">
+    <div class="scrim"></div>
+    <div class="loupe">
+      <div class="sample" id="loupeSample" style="background:#e11d48"></div>
+      <div class="hex mono" id="loupeHex">#e11d48</div>
+      <small>Click to copy · Esc cancel</small>
+    </div>
+    <section class="harmony-dock" aria-label="Harmony menu">
+      <div class="dock-top">
+        <h2>Harmony</h2>
+        <span class="sub">Click a colour cell to make it the reference</span>
+        <span class="spacer"></span>
+        <span class="badge neutral">Saving to: Default</span>
+        <span class="badge ok" id="gamutBadge">sRGB gamut</span>
+      </div>
+      <div class="scheme-bar" id="schemeRow" role="group" aria-label="Harmony scheme"></div>
+      <div class="token-grid" id="tokenGrid" role="group" aria-label="Harmony colours"></div>
+      <div class="dock-bottom">
+        <span class="hint"><kbd>Click</kbd> set reference <kbd>Tab</kbd> scheme <kbd>Enter</kbd> copy <kbd>A</kbd> add all <kbd>H</kbd> back</span>
+        <button class="btn outlined" id="copyRefBtn" type="button">Copy</button>
+        <button class="btn tonal" id="addRefBtn" type="button">Add reference</button>
+        <button class="btn filled" id="addAllBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          Add all
+        </button>
+      </div>
+    </section>
+    <div class="snackbar" id="snackbar" role="status" aria-live="polite">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#9bd9c5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>
+      <span id="snackText">Reference set to #e11d48 — harmony regenerated</span>
+    </div>
+  </section>
+
+  <!-- PALETTE -->
+  <section class="surface" id="view-overlay" aria-label="Palette overlay">
+    <div class="scrim"></div>
+    <div class="loupe">
+      <div class="sample" style="background:#10b981"></div>
+      <div class="hex mono">#10b981</div>
+      <small>Click to copy · Esc cancel</small>
+    </div>
+    <section class="palette-dock" aria-label="Palette panel">
+      <div class="palette-top">
+        <h2>Default</h2>
+        <span class="badge base">Target</span>
+        <span class="spacer"></span>
+        <span class="sub" style="font-size:11.5px;color:var(--on-variant)">Page 1 / 1</span>
+      </div>
+      <div class="swatch-grid" id="paletteGrid" role="group" aria-label="Palette colours"></div>
+      <div class="palette-bottom">
+        <span class="hint"><kbd>Tab</kbd> palette · <kbd>←→</kbd> select · <kbd>Enter</kbd> copy · <kbd>H</kbd> harmony</span>
+        <button class="btn tonal" id="openHarmonyBtn" type="button">Harmony</button>
+        <button class="btn outlined" type="button">Settings</button>
+      </div>
+    </section>
+    <div class="snackbar" role="status" aria-live="polite">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#9bd9c5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>
+      <span id="paletteSnack">Copied #10b981</span>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="surface" id="view-settings" aria-label="Settings">
+    <div class="scrim"></div>
+    <div class="settings-win">
+      <div class="set-head">
+        <span class="set-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7l3.1 6.3 7 .9-5.1 4.9 1.2 6.9L12 18.4 5.8 21.7l1.2-6.9L1.9 9.9l7-.9z"/></svg>
+        </span>
+        <div>
+          <h1>mrpicker</h1>
+          <small>v0.2.0 · MIT</small>
+        </div>
+        <span class="spacer"></span>
+        <div class="tabs" role="group" aria-label="Settings tabs">
+          <button aria-pressed="true" type="button">General</button>
+          <button aria-pressed="false" type="button">Palettes</button>
+        </div>
+      </div>
+      <div class="set-body">
+        <section class="set-card">
+          <h2>HOTKEY</h2>
+          <div class="set-field mono">Ctrl+Alt+C</div>
+          <div class="helper">Click the field and press a new chord. Esc cancels.</div>
+        </section>
+        <section class="set-card">
+          <h2>DEFAULT FORMAT</h2>
+          <div class="format-grid" id="formatRow">
+            <button class="format-btn" aria-pressed="true" type="button"><strong>HEX</strong><code class="mono">#e11d48</code></button>
+            <button class="format-btn" aria-pressed="false" type="button"><strong>RGB</strong><code class="mono">rgb(225, 29, 72)</code></button>
+            <button class="format-btn" aria-pressed="false" type="button"><strong>HSL</strong><code class="mono">hsl(346, 78%, 50%)</code></button>
+          </div>
+        </section>
+        <div class="two-col">
+          <section class="set-card">
+            <h2>BEHAVIOUR</h2>
+            <div class="row-toggle">
+              <strong>Start with Windows</strong>
+              <button class="switch" aria-pressed="false" aria-label="Start with Windows" type="button"></button>
+            </div>
+          </section>
+          <section class="set-card">
+            <h2>LANGUAGE</h2>
+            <div class="tabs" role="group" aria-label="Language" style="width:100%">
+              <button aria-pressed="true" type="button" style="flex:1">System</button>
+              <button aria-pressed="false" type="button" style="flex:1">EN</button>
+              <button aria-pressed="false" type="button" style="flex:1">ES</button>
+            </div>
+          </section>
+        </div>
+        <section class="set-card">
+          <h2>HISTORY</h2>
+          <div class="empty-history">No colours yet — press Ctrl+Alt+C to pick one.</div>
+        </section>
+      </div>
+      <div class="set-foot">
+        <span>fast, keyboard-first colour picking</span>
+        <span class="mono">mrpicker 0.2.0 — MIT</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- COLOR PICKER -->
+  <section class="surface" id="view-picker" aria-label="Colour picker">
+    <div class="scrim"></div>
+    <div class="pal-backdrop" aria-hidden="true">
+      <h2>Palettes</h2>
+      <div class="fake-row" style="margin-bottom:8px">
+        <button class="btn outlined" type="button" tabindex="-1">+ New</button>
+        <button class="btn outlined" type="button" tabindex="-1">Rename</button>
+        <button class="btn outlined" type="button" tabindex="-1">Delete</button>
+      </div>
+      <div class="fake-field">Name: Default · 4 colours</div>
+      <div class="fake-field mono">#ff8a3d</div>
+      <div class="fake-row">
+        <span class="fake-swatch" style="background:#ff8a3d"></span>
+        <span class="fake-swatch" style="background:#e11d48"></span>
+        <span class="fake-swatch" style="background:#a855f7"></span>
+        <span class="fake-swatch" style="background:#3a7bd5"></span>
+      </div>
+    </div>
+
+    <div class="cp-popover" role="dialog" aria-label="Colour picker">
+      <div class="cp-head">
+        <h2>Colour picker</h2>
+        <span class="spacer"></span>
+        <button class="cp-close" type="button" aria-label="Close colour picker">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="cp-mode" role="group" aria-label="Colour model">
+        <button aria-pressed="true" type="button">OKLCH</button>
+        <button aria-pressed="false" type="button" id="modeHsv">HSV</button>
+      </div>
+      <div class="cp-grid">
+        <div>
+          <div class="cp-field" id="cpField" role="slider" tabindex="0" aria-label="Lightness and chroma">
+            <span class="cp-knob"></span>
+          </div>
+          <div class="cp-rail">
+            <input id="hueRange" type="range" min="0" max="359" value="18" aria-label="Hue">
+            <div class="cp-labels"><span>Hue</span><span class="mono" id="hueValue">18°</span></div>
+          </div>
+        </div>
+        <div class="cp-preview">
+          <div style="background:#ff8a3d; color:#2b1400"><small>CURRENT</small><strong class="mono">#ff8a3d</strong></div>
+          <div id="cpNew" style="background:#ffb35c; color:#452800"><small>NEW</small><strong class="mono" id="cpNewHex">#ffb35c</strong></div>
+        </div>
+      </div>
+      <div class="cp-inputs">
+        <div class="cp-box">
+          <label for="cpHex">HEX</label>
+          <div class="v mono" id="cpHex">#ffb35c</div>
+        </div>
+        <div class="cp-box">
+          <label>READOUTS</label>
+          <div class="cp-readouts">
+            <span>RGB <b class="mono" id="cpRgb">rgb(255, 179, 92)</b></span>
+            <span>HSL <b class="mono" id="cpHsl">hsl(32, 100%, 68%)</b></span>
+            <span>OKLCH <b class="mono" id="cpOklch">oklch(80% 0.14 65)</b></span>
+          </div>
+        </div>
+      </div>
+      <div class="cp-actions">
+        <button class="btn text" type="button">Cancel</button>
+        <button class="btn filled" type="button">Add colour</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  $$('.mockbar nav button').forEach(btn => btn.addEventListener('click', () => {
+    $$('.mockbar nav button').forEach(b => b.setAttribute('aria-selected', String(b === btn)));
+    $$('.surface').forEach(s => s.classList.toggle('active', s.id === 'view-' + btn.dataset.view));
+  }));
+
+  function hexToRgb(hex) {
+    const h = hex.replace('#', '');
+    return { r: parseInt(h.slice(0,2),16), g: parseInt(h.slice(2,4),16), b: parseInt(h.slice(4,6),16) };
+  }
+  function rgbToHex({ r, g, b }) {
+    const c = v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2,'0');
+    return '#' + c(r) + c(g) + c(b);
+  }
+  const toLin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055)/1.055, 2.4); };
+  const toSrgb = v => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1/2.4) - 0.055);
+  function rgbToOklch({ r, g, b }) {
+    const R = toLin(r), G = toLin(g), B = toLin(b);
+    const l = 0.4122214708*R + 0.5363325363*G + 0.0514459929*B;
+    const m = 0.2119034982*R + 0.6806995451*G + 0.1073969566*B;
+    const s = 0.0883024619*R + 0.2817188376*G + 0.6299787005*B;
+    const l_ = Math.cbrt(l), m_ = Math.cbrt(m), s_ = Math.cbrt(s);
+    const L = 0.2104542553*l_ + 0.7936177850*m_ - 0.0040720468*s_;
+    const a = 1.9779984951*l_ - 2.4285922050*m_ + 0.4505937099*s_;
+    const bb = 0.0259040371*l_ + 0.7827717662*m_ - 0.8086757660*s_;
+    return { L, C: Math.hypot(a, bb), H: (Math.atan2(bb, a)*180/Math.PI + 360) % 360 };
+  }
+  function oklchToRgbRaw(L, C, H) {
+    const hr = H*Math.PI/180, a = C*Math.cos(hr), b = C*Math.sin(hr);
+    const l_ = L + 0.3963377774*a + 0.2158037573*b;
+    const m_ = L - 0.1055613458*a - 0.0638541728*b;
+    const s_ = L - 0.0894841775*a - 1.2914855480*b;
+    const l = l_**3, m = m_**3, s = s_**3;
+    return {
+      r: toSrgb(4.0767416621*l - 3.3077115913*m + 0.2309699292*s),
+      g: toSrgb(-1.2684380046*l + 2.6097574011*m - 0.3413193965*s),
+      b: toSrgb(-0.0041960863*l - 0.7034186147*m + 1.7076147010*s)
+    };
+  }
+  function oklchToHex(L, C, H) {
+    L = Math.max(0, Math.min(1, L));
+    const inGamut = c => c.r >= -0.5 && c.g >= -0.5 && c.b >= -0.5 && c.r <= 255.5 && c.g <= 255.5 && c.b <= 255.5;
+    let best = oklchToRgbRaw(L, C, H), reduced = false;
+    if (!inGamut(best)) {
+      let lo = 0, hi = C;
+      for (let i = 0; i < 16; i++) {
+        const mid = (lo + hi)/2;
+        if (inGamut(oklchToRgbRaw(L, mid, H))) lo = mid; else hi = mid;
+      }
+      best = oklchToRgbRaw(L, lo, H); reduced = true;
+    }
+    const rgb = { r: Math.max(0,Math.min(255,Math.round(best.r))), g: Math.max(0,Math.min(255,Math.round(best.g))), b: Math.max(0,Math.min(255,Math.round(best.b))) };
+    return { hex: rgbToHex(rgb), rgb, reduced };
+  }
+  function luminance({ r, g, b }) { return 0.2126*toLin(r) + 0.7152*toLin(g) + 0.0722*toLin(b); }
+  function contrast(a, b) { const la = luminance(a), lb = luminance(b); return (Math.max(la,lb)+0.05)/(Math.min(la,lb)+0.05); }
+  function shift(t, dL, cMul, dH = 0) { return oklchToHex(t.L + dL, t.C * cMul, (t.H + dH + 360) % 360); }
+
+  const SCHEMES = [
+    { id: 'complementary', name: 'Complementary', tokens: t => [{ label: 'Complement', ...shift(t, 0, 1, 180) }] },
+    { id: 'analogous', name: 'Analogous', tokens: t => [{ label: 'Warm', ...shift(t, 0, 1, 30) }, { label: 'Cool', ...shift(t, 0, 1, -30) }] },
+    { id: 'split', name: 'Split complementary', tokens: t => [{ label: 'Split A', ...shift(t, 0, 1, 150) }, { label: 'Split B', ...shift(t, 0, 1, 210) }] },
+    { id: 'triadic', name: 'Triadic', tokens: t => [{ label: 'Triad A', ...shift(t, 0, 1, 120) }, { label: 'Triad B', ...shift(t, 0, 1, 240) }] },
+    { id: 'tetradic', name: 'Tetradic', tokens: t => [{ label: 'Warm', ...shift(t, 0, 1, 60) }, { label: 'Opposite', ...shift(t, 0, 1, 180) }, { label: 'Cool', ...shift(t, 0, 1, 240) }] },
+    { id: 'square', name: 'Square', tokens: t => [{ label: '90°', ...shift(t, 0, 1, 90) }, { label: '180°', ...shift(t, 0, 1, 180) }, { label: '270°', ...shift(t, 0, 1, 270) }] },
+    { id: 'mono', name: 'Monochromatic', tokens: t => [{ label: 'Lighter', ...shift(t, 0.14, 0.82) }, { label: 'Pale', ...shift(t, 0.28, 0.45) }, { label: 'Darker', ...shift(t, -0.14, 0.86) }, { label: 'Deep', ...shift(t, -0.28, 0.6) }] },
+    { id: 'ramp', name: 'Tonal ramp', tokens: t => [0.95, 0.8, 0.6, 0.4, 0.2].map(L => ({ label: 'Tone ' + Math.round(L*100), ...oklchToHex(L, t.C * (L > 0.9 ? 0.4 : 1), t.H) })) },
+    { id: 'neutral', name: 'Neutral + accent', tokens: t => [
+      { label: 'Neutral 96', ...oklchToHex(0.96, 0.02, t.H) }, { label: 'Neutral 82', ...oklchToHex(0.82, 0.02, t.H) },
+      { label: 'Neutral 62', ...oklchToHex(0.62, 0.025, t.H) }, { label: 'Neutral 35', ...oklchToHex(0.35, 0.03, t.H) },
+      { label: 'Accent', ...shift(t, 0, 1, 180) }] },
+    { id: 'contrast', name: 'Contrast pairs', tokens: t => {
+      const base = hexToRgb(oklchToHex(t.L, t.C, t.H).hex);
+      return [
+        { label: 'On light', ...oklchToHex(0.97, 0.02, t.H), ratio: contrast(base, { r: 250, g: 250, b: 247 }) },
+        { label: 'On dark', ...oklchToHex(0.16, 0.03, t.H), ratio: contrast(base, { r: 18, g: 18, b: 20 }) },
+        { label: 'Light pair', ...oklchToHex(0.96, t.C*0.25, t.H) },
+        { label: 'Dark pair', ...oklchToHex(0.22, t.C*0.55, t.H) }
+      ];
+    } }
+  ];
+
+  const state = { scheme: 'complementary', base: '#e11d48' };
+  let timer = null;
+  function toast(msg) {
+    const bar = $('#snackbar');
+    $('#snackText').textContent = msg;
+    bar.classList.remove('hidden');
+    clearTimeout(timer);
+    timer = setTimeout(() => bar.classList.add('hidden'), 3200);
+  }
+  function renderSchemes() {
+    const row = $('#schemeRow');
+    row.innerHTML = '';
+    SCHEMES.forEach(s => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = s.name;
+      b.setAttribute('aria-pressed', String(s.id === state.scheme));
+      b.addEventListener('click', () => {
+        state.scheme = s.id;
+        renderSchemes();
+        renderHarmony();
+        toast('Scheme: ' + s.name);
+      });
+      row.appendChild(b);
+    });
+  }
+  function renderHarmony() {
+    const base = state.base;
+    const lch = rgbToOklch(hexToRgb(base));
+    const scheme = SCHEMES.find(s => s.id === state.scheme);
+    const tokens = scheme.tokens(lch);
+    $('#loupeSample').style.background = base;
+    $('#loupeHex').textContent = base;
+    const mapped = oklchToHex(lch.L, lch.C, lch.H).reduced;
+    $('#gamutBadge').textContent = mapped ? 'Gamut mapped' : 'sRGB gamut';
+    const grid = $('#tokenGrid');
+    grid.innerHTML = '';
+    const all = [{ label: 'Base', hex: base, rgb: hexToRgb(base), reduced: mapped, isBase: true }, ...tokens];
+    all.forEach(tok => {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'cell';
+      btn.setAttribute('aria-pressed', String(Boolean(tok.isBase)));
+      btn.setAttribute('aria-label', (tok.isBase ? 'Reference colour ' : 'Set reference to ') + tok.label + ' ' + tok.hex);
+      const rgb = tok.rgb || hexToRgb(tok.hex);
+      const ratio = tok.ratio || contrast(rgb, hexToRgb(base));
+      const ratioText = Math.max(ratio, contrast({ r: 242, g: 233, b: 221 }, rgb)).toFixed(1) + ':1';
+      btn.innerHTML =
+        '<span class="strip" style="background:' + tok.hex + '"></span>' +
+        '<span class="cell-body">' +
+          '<span class="role">' + (tok.isBase ? '<span class="ref-tag">REF</span>' : '') + tok.label + '</span>' +
+          '<code class="mono">' + tok.hex + '</code>' +
+          '<span class="cell-meta"><span>on-surface</span><span class="mono">' + ratioText + '</span></span>' +
+        '</span>';
+      btn.addEventListener('click', () => {
+        if (tok.hex === state.base) { toast('Already the reference colour'); return; }
+        state.base = tok.hex;
+        renderHarmony();
+        toast('Reference set to ' + tok.hex + ' (' + tok.label + ') — harmony regenerated');
+      });
+      grid.appendChild(btn);
+    });
+  }
+  $('#copyRefBtn').addEventListener('click', () => toast('Copied ' + state.base));
+  $('#addRefBtn').addEventListener('click', () => toast('Added ' + state.base + ' to Default'));
+  $('#addAllBtn').addEventListener('click', () => toast('Added all harmony colours to Default'));
+  renderSchemes();
+  renderHarmony();
+
+  const PALETTE = ['#ff8a3d', '#e11d48', '#a855f7', '#3a7bd5', '#0ea5e9', '#10b981', '#f59e0b', '#64748b'];
+  let picked = 0;
+  function renderPalette() {
+    const grid = $('#paletteGrid');
+    grid.innerHTML = '';
+    PALETTE.forEach((hex, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'sw'; b.style.background = hex;
+      b.setAttribute('aria-label', 'Colour ' + hex);
+      b.setAttribute('aria-pressed', String(i === picked));
+      b.addEventListener('click', () => {
+        picked = i; renderPalette();
+        $('#paletteSnack').textContent = 'Copied ' + hex;
+      });
+      grid.appendChild(b);
+    });
+  }
+  renderPalette();
+  $('#openHarmonyBtn').addEventListener('click', () => {
+    $$('.mockbar nav button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === 'harmony')));
+    $$('.surface').forEach(s => s.classList.toggle('active', s.id === 'view-harmony'));
+  });
+
+  $$('#formatRow .format-btn').forEach(btn => btn.addEventListener('click', () => {
+    $$('#formatRow .format-btn').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+  }));
+  $$('.surface .switch').forEach(btn => btn.addEventListener('click', () => {
+    btn.setAttribute('aria-pressed', String(btn.getAttribute('aria-pressed') !== 'true'));
+  }));
+  $$('.surface .tabs, .surface .cp-mode').forEach(group => {
+    Array.from(group.querySelectorAll('button')).forEach(btn => btn.addEventListener('click', () => {
+      Array.from(group.querySelectorAll('button')).forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    }));
+  });
+
+  function updatePicker() {
+    const hue = Number($('#hueRange').value);
+    const col = oklchToHex(0.8, 0.14, hue);
+    const rgb = col.rgb;
+    const lch = rgbToOklch(rgb);
+    const max = Math.max(rgb.r, rgb.g, rgb.b), min = Math.min(rgb.r, rgb.g, rgb.b);
+    const l = (max + min) / 510;
+    const s = max === min ? 0 : (max - min) / (255 - Math.abs(max + min - 255));
+    const ink = contrast(rgb, { r: 24, g: 16, b: 10 }) > 4.5 ? '#1d120a' : '#fff7ee';
+    $('#hueValue').textContent = hue + '°';
+    $('#cpNew').style.background = col.hex;
+    $('#cpNew').style.color = ink;
+    $('#cpNewHex').textContent = col.hex;
+    $('#cpHex').textContent = col.hex;
+    $('#cpRgb').textContent = 'rgb(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ')';
+    $('#cpHsl').textContent = 'hsl(' + Math.round(hue) + ', ' + Math.round(s*100) + '%, ' + Math.round(l*100) + '%)';
+    $('#cpOklch').textContent = 'oklch(' + Math.round(lch.L*100) + '% ' + lch.C.toFixed(2) + ' ' + Math.round(lch.H) + ')';
+    $('#cpField').style.background = 'linear-gradient(to top, #000, transparent), linear-gradient(to right, #f5f5f5, transparent), oklch(80% 0.14 ' + hue + ')';
+  }
+  $('#hueRange').addEventListener('input', updatePicker);
+  updatePicker();
+})();
+</script>
+</body>
+</html>

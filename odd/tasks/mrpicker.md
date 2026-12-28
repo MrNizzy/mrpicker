@@ -58,6 +58,14 @@ S10 Tests: deterministic unit tests for every pure rule above (arg parsing, look
 detection, version packing, color conversions/formatting, history ring persistence, Run-value path checks,
 uninstall target checks); `cargo test` and `cargo clippy` green before each work-unit commit.
 
+S19 Material 3 Expressive redesign (chosen): user request L44 + reply verbatim "La expressive". Implement the chosen artboard `design/mrpicker-material3/02-expressive-canvas.html` in mrpicker's real custom-drawn Rust/Win32 stack (no new dependencies, no HTML copied verbatim, no deploy until user tests): expressive rounded tonal surfaces, larger typography, pill buttons/chips, expressive Settings and ColorPicker, overlay palette and Harmony. Preserve existing config/state/palette/theme/language/DPI/perf behaviour and S7 budgets.
+
+S20 Harmony reference selection (fixes user report "no se puede hacer selección de un color en em modo de menú de armonía"): selecting any derived Harmony token with a click, arrow/digit navigation sets that colour as the new reference base; the reference preview and all derived tokens regenerate around it and the reference is marked visibly (ring + check + badge). Clicking the reference itself is a no-op. Enter/Space copies the reference colour (formatted) and keeps Harmony open with toast/history; action buttons Copy reference, Add reference (adds only reference to target palette) and Add all (adds all harmony tokens) are clickable; `A` adds all; `H`/`Esc` back. Harmony scheme chips are clickable for all 10 schemes; Tab/Shift+Tab and mouse wheel cycle schemes. Clicks on the card background/outside are consumed (no screen sample/close). Keyboard hint updated.
+
+S21 Expressive visual scope: Harmony card follows the Expressive Canvas artboard adapted to fit desktop work areas (orbit base swatch with check, orbiting derived tokens with labels+hex, reference details capsule, expressive scheme chips, pill actions/hint/snackbar); overlay palette panel uses rounded expressive cards/swatch tiles with selected check and clickable hint/actions preserved; Settings keeps 560x700 client and all existing focus order/behaviour with expressive header, filled pill tabs, tonal cards, pill format buttons, expressive switch/history; ColorPicker keeps OKLCH/HSV field/hue/HEX/readouts/Cancel/Add-Apply, keyboard+drag, validation, AA contrast and client clamping, restyled expressive. Light/dark/black themes and accent override stay working with WCAG AA contrast; all new strings localized EN/ES with English fallback.
+
+S22 Verification: deterministic tests updated/added for reference selection (click/arrow/digit set base and regenerate; Enter copies reference; Add reference only base; Add all; scheme chips; consume/no-close), expressive layout rects/targets >=24px and in-card bounds, and preserved existing behaviours touched by shared code; cargo test --locked, clippy --all-targets --locked -- -D warnings, cargo build --release --locked; parent visual smoke of overlay palette, Harmony selection, Settings and ColorPicker; local only, no deployment (L32).
+
 ## Tasks
 
 | ID | Task | Specs | Route | Commit |
@@ -213,6 +221,9 @@ L36 (user): same request verbatim as S18 (research + design first; no coding unt
 | T12c | UI component kit (buttons/switch/segmented/chip/tile/textfield/popover/slider/toast) + Tabler icons pipeline/licence + settings integration | S18, S15, S10 | deferred | d81a575 |
 | T12d | ColorPicker popover in Settings Palettes (2D field + hue rail + inputs + preview) integrated with add/edit colour | S18, S9, S15, S10 | deferred | 91c30e7 |
 | T12e | Docs/screenshots, version/local release prep, review, manual test; deploy only after user OK | S18, S10 | deferred | 2767af8 |
+| T13a | Expressive Canvas: Harmony selection-as-reference + expressive Harmony and palette overlay (overlay.rs, i18n.rs, raster.rs) + tests | S19, S20, S21, S22 | gentle-ai-worker | pending |
+| T13b | Expressive Canvas: Settings window and ColorPicker restyled (settings_window.rs, color_picker.rs, ui.rs, look.rs) + tests | S19, S21, S22 | gentle-ai-worker | pending |
+| T13d | Parent visual verification, docs/screenshots/manifest/local zip for expressive 0.2.0 | S19, S21, S22, S10 | deferred | pending |
 
 L37 (answers): harmony key = "H"; picker = "Ambos con toggle OKLCH / HSV"; patterns = "Rueda + tonal + neutro + contraste (recomendado)" (10 schemes, CVD later); apply = "A agrega al target (recomendado)". Design doc updated (docs/design/harmony-and-ui-kit.md); no code yet, awaiting go-ahead.
 
@@ -227,3 +238,7 @@ L41 (evidence): T12c icons + UI kit: 22 Tabler outline SVGs (MIT notice) + 66 al
 L42 (evidence): T12d ColorPicker popover in Settings › Palettes: trigger beside HEX opens opaque layered popover with OKLCH | HSV toggle, 2D field (L×C gamut mapped / S×V), hue rail, Current/New previews, HEX input + validation, RGB/HSL/OKLCH readouts, Cancel + Add colour/Apply, keyboard + drag; client-clamped layout fixed after parent visual smoke; 306 tests pass, clippy clean, release 1,437,696 bytes.
 
 L43 (evidence): T12e docs/manifest updated for Harmony H, Tabler/UI kit, ColorPicker OKLCH/HSV; package rebuilt with current binary (zip refreshed); 306 tests pass, clippy clean; local only, no deploy (L32).
+
+L44 (user request, verbatim): "La UI aún no me convence del todo y no se puede hacer selección de un color en em modo de menú de armonía, ¿qué te parece si mejoramos la UI basándonos en la UX de Material: https://m3.material.io/" — Clarified: selecting a harmony colour must set it as the reference colour for generating the harmony complements; first produce a visual mockup before touching Rust. Design directions written to `design/mrpicker-material3/` (design.json + 01-tonal-dock.html, 02-expressive-canvas.html, 03-compact-utility.html); all three implement interactive click-to-reference-base; awaiting user choice.
+
+L45 (user): "La expressive" — chosen artboard `design/mrpicker-material3/02-expressive-canvas.html` (M3 Expressive Canvas); others remain alternatives. Handoff via gentle_design implement; implemented locally in T13a/T13b, no deploy until user tests (L32).
