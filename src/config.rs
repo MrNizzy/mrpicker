@@ -10,9 +10,7 @@
 //! the same directory.
 
 use crate::format::ColorFormat;
-use crate::hotkey::{
-    DEFAULT_HOTKEY, DEFAULT_PALETTE_HOTKEY, normalize_palette_hotkey, parse_hotkey,
-};
+use crate::hotkey::{DEFAULT_HOTKEY, parse_hotkey};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -22,9 +20,6 @@ pub const SETTINGS_FILE_NAME: &str = "settings.toml";
 pub struct Config {
     pub default_format: ColorFormat,
     pub hotkey: String,
-    /// Quick Palette hotkey (TOML `palette_hotkey`). Default `Ctrl+Alt+P`;
-    /// an empty string disables the shortcut.
-    pub palette_hotkey: String,
     pub language: Option<String>,
     pub autostart: bool,
     pub show_name: bool,
@@ -35,7 +30,6 @@ impl Default for Config {
         Self {
             default_format: ColorFormat::Hex,
             hotkey: DEFAULT_HOTKEY.to_string(),
-            palette_hotkey: DEFAULT_PALETTE_HOTKEY.to_string(),
             language: None,
             autostart: false,
             show_name: false,
@@ -55,9 +49,6 @@ pub fn parse_config(input: &str) -> Result<Config, toml::de::Error> {
         && let Ok(hotkey) = parse_hotkey(raw)
     {
         config.hotkey = hotkey.format();
-    }
-    if let Some(raw) = table.get("palette_hotkey").and_then(toml::Value::as_str) {
-        config.palette_hotkey = normalize_palette_hotkey(raw);
     }
     if let Some(raw) = table.get("language").and_then(toml::Value::as_str) {
         let trimmed = raw.trim();
@@ -83,10 +74,6 @@ pub fn serialize_config(config: &Config) -> String {
     table.insert(
         "hotkey".to_string(),
         toml::Value::String(config.hotkey.clone()),
-    );
-    table.insert(
-        "palette_hotkey".to_string(),
-        toml::Value::String(config.palette_hotkey.clone()),
     );
     if let Some(language) = &config.language {
         table.insert(
@@ -179,7 +166,6 @@ mod tests {
         let config = Config::default();
         assert_eq!(config.default_format, ColorFormat::Hex);
         assert_eq!(config.hotkey, "Ctrl+Alt+C");
-        assert_eq!(config.palette_hotkey, "Ctrl+Alt+P");
         assert_eq!(config.language, None);
         assert!(!config.autostart);
         assert!(!config.show_name);
@@ -190,7 +176,6 @@ mod tests {
         let input = r#"
 default_format = "hsl"
 hotkey = " alt + shift + x "
-palette_hotkey = " ctrl + shift + 9 "
 language = "es-CO"
 autostart = true
 show_name = true
@@ -198,7 +183,6 @@ show_name = true
         let config = parse_config(input).expect("valid toml");
         assert_eq!(config.default_format, ColorFormat::Hsl);
         assert_eq!(config.hotkey, "Alt+Shift+X");
-        assert_eq!(config.palette_hotkey, "Ctrl+Shift+9");
         assert_eq!(config.language.as_deref(), Some("es-CO"));
         assert!(config.autostart);
         assert!(config.show_name);
@@ -211,7 +195,6 @@ show_name = true
         let config = parse_config("show_name = true").expect("valid toml");
         assert_eq!(config.default_format, ColorFormat::Hex);
         assert_eq!(config.hotkey, "Ctrl+Alt+C");
-        assert_eq!(config.palette_hotkey, "Ctrl+Alt+P");
         assert_eq!(config.language, None);
         assert!(!config.autostart);
         assert!(config.show_name);
@@ -235,7 +218,6 @@ value = 42
         let input = r#"
 default_format = "cmyk"
 hotkey = "Ctrl+Alt"
-palette_hotkey = "Ctrl+Alt"
 language = 42
 autostart = "yes"
 show_name = 1
@@ -289,7 +271,6 @@ show_name = "nope"
         let config = Config {
             default_format: ColorFormat::Hsl,
             hotkey: "Ctrl+Shift+H".to_string(),
-            palette_hotkey: "Ctrl+Shift+P".to_string(),
             language: Some("es".to_string()),
             autostart: true,
             show_name: true,
@@ -301,7 +282,6 @@ show_name = "nope"
         let text = std::fs::read_to_string(&path).expect("read saved file");
         assert!(text.contains("default_format = \"hsl\""));
         assert!(text.contains("hotkey = \"Ctrl+Shift+H\""));
-        assert!(text.contains("palette_hotkey = \"Ctrl+Shift+P\""));
         assert!(text.contains("language = \"es\""));
         assert!(text.contains("autostart = true"));
         assert!(text.contains("show_name = true"));
@@ -325,7 +305,6 @@ show_name = "nope"
         let config = Config {
             default_format: ColorFormat::Rgb,
             hotkey: "Ctrl+Alt+C".to_string(),
-            palette_hotkey: "Ctrl+Alt+P".to_string(),
             language: Some("fr".to_string()),
             autostart: false,
             show_name: true,
@@ -335,47 +314,36 @@ show_name = "nope"
     }
 
     #[test]
-    fn palette_hotkey_defaults_roundtrips_disables_and_falls_back_when_invalid() {
-        assert_eq!(Config::default().palette_hotkey, "Ctrl+Alt+P");
-
-        let empty = parse_config("palette_hotkey = \"\"").expect("valid toml");
-        assert_eq!(empty.palette_hotkey, "", "empty disables the shortcut");
-        let text = serialize_config(&empty);
-        assert!(text.contains("palette_hotkey = \"\""));
-        assert_eq!(parse_config(&text).expect("roundtrip"), empty);
-
-        let invalid = parse_config("palette_hotkey = \"not-a-chord\"").expect("valid toml");
-        assert_eq!(invalid.palette_hotkey, "Ctrl+Alt+P");
-        let missing_key = parse_config("palette_hotkey = \"Ctrl+Alt\"").expect("valid toml");
-        assert_eq!(missing_key.palette_hotkey, "Ctrl+Alt+P");
-        let bad_type = parse_config("palette_hotkey = 42").expect("valid toml");
-        assert_eq!(bad_type.palette_hotkey, "Ctrl+Alt+P");
-
-        let custom = Config {
-            palette_hotkey: "Ctrl+Shift+9".to_string(),
-            ..Config::default()
-        };
-        let text = serialize_config(&custom);
-        assert!(text.contains("palette_hotkey = \"Ctrl+Shift+9\""));
-        assert_eq!(parse_config(&text).expect("roundtrip"), custom);
-
-        let normalized = parse_config("palette_hotkey = \" alt + win + f5 \"").expect("toml");
-        assert_eq!(normalized.palette_hotkey, "Alt+Win+F5");
-    }
-
-    #[test]
-    fn disabled_palette_hotkey_survives_save_and_load_roundtrip() {
+    fn old_palette_hotkey_is_ignored_on_load_and_omitted_on_save() {
         let dir = TempDir::new();
         let path = dir.path.join(SETTINGS_FILE_NAME);
-        let config = Config {
-            palette_hotkey: String::new(),
-            ..Config::default()
-        };
-        save_to_path(&path, &config).expect("save");
+        let legacy = r#"
+default_format = "rgb"
+hotkey = "Alt+Shift+X"
+palette_hotkey = "Ctrl+Alt+P"
+language = "es"
+autostart = true
+show_name = true
+"#;
+        std::fs::write(&path, legacy).expect("write legacy config");
         let loaded = load_from_path(&path);
-        assert_eq!(loaded.palette_hotkey, "");
-        assert_eq!(loaded, config);
-        let text = std::fs::read_to_string(&path).expect("read saved file");
-        assert!(text.contains("palette_hotkey = \"\""));
+        assert_eq!(loaded.default_format, ColorFormat::Rgb);
+        assert_eq!(loaded.hotkey, "Alt+Shift+X");
+        assert_eq!(loaded.language.as_deref(), Some("es"));
+        assert!(loaded.autostart);
+        assert!(loaded.show_name);
+
+        let text = serialize_config(&loaded);
+        assert!(!text.contains("palette_hotkey"), "new saves omit the removed key");
+        assert_eq!(parse_config(&text).expect("roundtrip"), loaded);
+
+        let empty = parse_config("palette_hotkey = \"\"").expect("old key is ignored");
+        assert_eq!(empty, Config::default());
+        let bad_type = parse_config("palette_hotkey = 42").expect("old key type is ignored");
+        assert_eq!(bad_type, Config::default());
+
+        save_to_path(&path, &loaded).expect("save");
+        let saved = std::fs::read_to_string(&path).expect("read saved config");
+        assert!(!saved.contains("palette_hotkey"));
     }
 }

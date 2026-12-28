@@ -13,23 +13,20 @@ pub const MENU_PICK: u32 = 1;
 pub const MENU_HISTORY: u32 = 4;
 pub const MENU_SETTINGS: u32 = 2;
 pub const MENU_QUIT: u32 = 3;
-pub const MENU_QUICK_PALETTE: u32 = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayCommand {
     Pick,
     History,
     Settings,
-    QuickPalette,
     Quit,
 }
 
 /// Tray menu entries in display order before the separator and Quit.
-pub const TRAY_MENU_ITEMS: [(u32, &str); 4] = [
+pub const TRAY_MENU_ITEMS: [(u32, &str); 3] = [
     (MENU_PICK, crate::i18n::TRAY_PICK),
     (MENU_HISTORY, crate::i18n::HISTORY_SECTION),
     (MENU_SETTINGS, crate::i18n::TRAY_SETTINGS),
-    (MENU_QUICK_PALETTE, crate::i18n::TRAY_QUICK_PALETTE),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,7 +40,6 @@ pub fn tray_command_from_id(id: u32) -> Option<TrayCommand> {
         MENU_PICK => Some(TrayCommand::Pick),
         MENU_HISTORY => Some(TrayCommand::History),
         MENU_SETTINGS => Some(TrayCommand::Settings),
-        MENU_QUICK_PALETTE => Some(TrayCommand::QuickPalette),
         MENU_QUIT => Some(TrayCommand::Quit),
         _ => None,
     }
@@ -255,40 +251,31 @@ mod tests {
             tray_command_from_id(MENU_SETTINGS),
             Some(TrayCommand::Settings)
         );
-        assert_eq!(
-            tray_command_from_id(MENU_QUICK_PALETTE),
-            Some(TrayCommand::QuickPalette)
-        );
         assert_eq!(tray_command_from_id(MENU_QUIT), Some(TrayCommand::Quit));
         assert_eq!(tray_command_from_id(0), None);
         assert_eq!(tray_command_from_id(99), None);
     }
 
     #[test]
-    fn tray_menu_places_quick_palette_before_quit_with_localized_labels() {
-        use crate::i18n::{Lang, TRAY_QUICK_PALETTE, tr};
+    fn tray_menu_has_no_quick_palette_item_and_localized_labels() {
+        use crate::i18n::{HISTORY_SECTION, Lang, TRAY_PICK, TRAY_SETTINGS, tr};
         assert_eq!(
             TRAY_MENU_ITEMS.map(|(id, _)| id),
-            [MENU_PICK, MENU_HISTORY, MENU_SETTINGS, MENU_QUICK_PALETTE]
+            [MENU_PICK, MENU_HISTORY, MENU_SETTINGS]
         );
         assert_eq!(
-            TRAY_MENU_ITEMS[3].1,
-            TRAY_QUICK_PALETTE,
-            "Quick palette is the last item before Quit"
+            TRAY_MENU_ITEMS.map(|(_, key)| key),
+            [TRAY_PICK, HISTORY_SECTION, TRAY_SETTINGS]
         );
-        assert_eq!(tr(Lang::En, TRAY_QUICK_PALETTE), "Quick palette");
-        assert_eq!(tr(Lang::Es, TRAY_QUICK_PALETTE), "Paleta rápida");
-        assert!(
-            TRAY_MENU_ITEMS
-                .iter()
-                .all(|(id, _)| *id != MENU_QUIT),
-            "Quit stays after the separator"
-        );
+        assert_eq!(tr(Lang::En, TRAY_PICK), "Pick color");
+        assert_eq!(tr(Lang::Es, TRAY_PICK), "Elegir color");
+        assert!(TRAY_MENU_ITEMS.iter().all(|(id, _)| *id != MENU_QUIT));
         let mut ids: Vec<u32> = TRAY_MENU_ITEMS.iter().map(|(id, _)| *id).collect();
         ids.push(MENU_QUIT);
         ids.sort_unstable();
         ids.dedup();
-        assert_eq!(ids.len(), 5, "every menu command uses a unique id");
+        assert_eq!(ids.len(), 4, "every menu command uses a unique id");
+        assert!(!TRAY_MENU_ITEMS.iter().any(|(_, key)| key.contains("quick")));
     }
 
     #[test]

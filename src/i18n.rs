@@ -17,10 +17,8 @@ pub enum LanguageChoice {
 
 pub const TRAY_PICK: &str = "tray.pick";
 pub const TRAY_SETTINGS: &str = "tray.settings";
-pub const TRAY_QUICK_PALETTE: &str = "tray.quick_palette";
 pub const TRAY_QUIT: &str = "tray.quit";
 pub const TRAY_HOTKEY_CONFLICT: &str = "tray.hotkey_conflict";
-pub const TRAY_PALETTE_HOTKEY_CONFLICT: &str = "tray.palette_hotkey_conflict";
 
 pub const HOTKEY_SECTION: &str = "hotkey.section";
 pub const HOTKEY_HINT: &str = "hotkey.hint";
@@ -32,12 +30,7 @@ pub const HOTKEY_ERROR_MODIFIER_ONLY: &str = "hotkey.error.modifier_only";
 pub const HOTKEY_ERROR_CONFLICT: &str = "hotkey.error.conflict";
 pub const HOTKEY_ERROR_FAILED: &str = "hotkey.error.failed";
 pub const HOTKEY_ERROR_RESTORE: &str = "hotkey.error.restore";
-pub const HOTKEY_ERROR_PICK_CONFLICT: &str = "hotkey.error.pick_conflict";
 pub const HOTKEY_CANCELLED: &str = "hotkey.cancelled";
-pub const PALETTE_HOTKEY_LABEL: &str = "palette_hotkey.label";
-pub const PALETTE_HOTKEY_HINT: &str = "palette_hotkey.hint";
-pub const PALETTE_HOTKEY_DISABLE: &str = "palette_hotkey.disable";
-pub const PALETTE_HOTKEY_DISABLED: &str = "palette_hotkey.disabled";
 
 pub const FORMAT_SECTION: &str = "format.section";
 pub const FORMAT_HEX: &str = "format.hex";
@@ -74,22 +67,16 @@ pub const STATUS_SAVE_FAILED: &str = "status.save_failed";
 pub const OVERLAY_HINT: &str = "overlay.hint";
 pub const OVERLAY_COPIED: &str = "overlay.copied";
 pub const OVERLAY_COPY_FAILED: &str = "overlay.copy_failed";
-pub const OVERLAY_PALETTE_NAME_FORMAT: &str = "overlay.palette.name_format";
-pub const OVERLAY_PALETTE_COLOR_FORMAT: &str = "overlay.palette.color_format";
 pub const OVERLAY_PALETTE_TARGET_FORMAT: &str = "overlay.palette.target_format";
 pub const OVERLAY_PALETTE_TARGET_COLOR_FORMAT: &str = "overlay.palette.target_color_format";
-pub const OVERLAY_PALETTE_SWITCH_HINT: &str = "overlay.palette.switch_hint";
+pub const OVERLAY_PALETTE_HINT: &str = "overlay.palette.hint";
+pub const OVERLAY_PALETTE_EMPTY: &str = "overlay.palette.empty";
+pub const OVERLAY_PALETTE_COPY_FAILED: &str = "overlay.palette.copy_failed";
 pub const OVERLAY_COPIED_VALUE_FORMAT: &str = "overlay.copied_value_format";
 pub const OVERLAY_SAVE_ADDED_FORMAT: &str = "overlay.save_added_format";
 pub const OVERLAY_SAVE_ALREADY_FORMAT: &str = "overlay.save_already_format";
 pub const OVERLAY_SAVE_FULL_FORMAT: &str = "overlay.save_full_format";
 pub const OVERLAY_SAVE_FAILED: &str = "overlay.save_failed";
-
-pub const QUICK_PALETTE_TITLE_FORMAT: &str = "quick_palette.title_format";
-pub const QUICK_PALETTE_TITLE_COLOR_FORMAT: &str = "quick_palette.title_color_format";
-pub const QUICK_PALETTE_EMPTY: &str = "quick_palette.empty";
-pub const QUICK_PALETTE_HINT: &str = "quick_palette.hint";
-pub const QUICK_PALETTE_COPY_FAILED: &str = "quick_palette.copy_failed";
 
 pub const SETTINGS_TAB_GENERAL: &str = "settings.tab.general";
 pub const SETTINGS_TAB_PALETTES: &str = "settings.tab.palettes";
@@ -141,10 +128,8 @@ pub const PALETTES_ERROR_LAST_PALETTE: &str = "palettes.error.last_palette";
 const EN_TABLE: &[(&str, &str)] = &[
     (TRAY_PICK, "Pick color"),
     (TRAY_SETTINGS, "Settings"),
-    (TRAY_QUICK_PALETTE, "Quick palette"),
     (TRAY_QUIT, "Quit"),
     (TRAY_HOTKEY_CONFLICT, "{} is already in use. Use the tray menu to pick a color, or configure another hotkey in Settings."),
-    (TRAY_PALETTE_HOTKEY_CONFLICT, "Quick palette hotkey {} is already in use. Change or disable it in Settings; the pick hotkey still works."),
     (HOTKEY_SECTION, "Hotkey"),
     (HOTKEY_HINT, "Click the field and press a new chord. Esc cancels."),
     (HOTKEY_RECORDING, "Press a chord… (Esc cancels)"),
@@ -155,12 +140,7 @@ const EN_TABLE: &[(&str, &str)] = &[
     (HOTKEY_ERROR_CONFLICT, "That hotkey is already in use by another application."),
     (HOTKEY_ERROR_FAILED, "Could not register that hotkey (error {})."),
     (HOTKEY_ERROR_RESTORE, "Could not restore the previous hotkey."),
-    (HOTKEY_ERROR_PICK_CONFLICT, "That hotkey is already used by the pick hotkey."),
     (HOTKEY_CANCELLED, "Recording cancelled."),
-    (PALETTE_HOTKEY_LABEL, "Quick palette hotkey"),
-    (PALETTE_HOTKEY_HINT, "Opens the Quick Palette panel. Click the field and press a new chord. Esc cancels."),
-    (PALETTE_HOTKEY_DISABLE, "Disable"),
-    (PALETTE_HOTKEY_DISABLED, "Disabled"),
     (FORMAT_SECTION, "Default format"),
     (FORMAT_HEX, "HEX"),
     (FORMAT_RGB, "RGB"),
@@ -190,21 +170,16 @@ const EN_TABLE: &[(&str, &str)] = &[
     (OVERLAY_HINT, "Click to copy · Esc to cancel"),
     (OVERLAY_COPIED, "Copied"),
     (OVERLAY_COPY_FAILED, "Copy failed"),
-    (OVERLAY_PALETTE_NAME_FORMAT, "Palette: {}"),
-    (OVERLAY_PALETTE_COLOR_FORMAT, "Palette: {} · {}"),
     (OVERLAY_PALETTE_TARGET_FORMAT, "Saving to: {}"),
     (OVERLAY_PALETTE_TARGET_COLOR_FORMAT, "Saving to: {} · {}"),
-    (OVERLAY_PALETTE_SWITCH_HINT, "Switch palette: ←/→ or wheel"),
+    (OVERLAY_PALETTE_HINT, "Tab: palette · arrows: select · Enter: copy · Esc: close"),
+    (OVERLAY_PALETTE_EMPTY, "This palette has no colours yet"),
+    (OVERLAY_PALETTE_COPY_FAILED, "Could not copy the colour"),
     (OVERLAY_COPIED_VALUE_FORMAT, "Copied {}"),
     (OVERLAY_SAVE_ADDED_FORMAT, "Saved to {}"),
     (OVERLAY_SAVE_ALREADY_FORMAT, "Already in {}"),
     (OVERLAY_SAVE_FULL_FORMAT, "{} is full"),
     (OVERLAY_SAVE_FAILED, "Could not save palette"),
-    (QUICK_PALETTE_TITLE_FORMAT, "Target palette: {}"),
-    (QUICK_PALETTE_TITLE_COLOR_FORMAT, "Target palette: {} · {}"),
-    (QUICK_PALETTE_EMPTY, "This palette has no colours yet"),
-    (QUICK_PALETTE_HINT, "1–9/0 copy · arrows + Enter · Tab/wheel palette · Esc close"),
-    (QUICK_PALETTE_COPY_FAILED, "Could not copy the colour"),
     (SETTINGS_TAB_GENERAL, "General"),
     (SETTINGS_TAB_PALETTES, "Palettes"),
     (PALETTES_EMPTY, "No palettes yet — create one with + New."),
@@ -256,10 +231,8 @@ const EN_TABLE: &[(&str, &str)] = &[
 const ES_TABLE: &[(&str, &str)] = &[
     (TRAY_PICK, "Elegir color"),
     (TRAY_SETTINGS, "Ajustes"),
-    (TRAY_QUICK_PALETTE, "Paleta rápida"),
     (TRAY_QUIT, "Salir"),
     (TRAY_HOTKEY_CONFLICT, "{} ya está en uso. Usa el menú de la bandeja para elegir un color o configura otro atajo en Ajustes."),
-    (TRAY_PALETTE_HOTKEY_CONFLICT, "El atajo de paleta rápida {} ya está en uso. Cámbialo o desactívalo en Ajustes; el atajo de captura sigue funcionando."),
     (HOTKEY_SECTION, "Atajo"),
     (HOTKEY_HINT, "Haz clic en el campo y pulsa una nueva combinación. Esc cancela."),
     (HOTKEY_RECORDING, "Pulsa una combinación… (Esc cancela)"),
@@ -270,12 +243,7 @@ const ES_TABLE: &[(&str, &str)] = &[
     (HOTKEY_ERROR_CONFLICT, "Ese atajo ya lo usa otra aplicación."),
     (HOTKEY_ERROR_FAILED, "No se pudo registrar ese atajo (error {})."),
     (HOTKEY_ERROR_RESTORE, "No se pudo restaurar el atajo anterior."),
-    (HOTKEY_ERROR_PICK_CONFLICT, "Ese atajo ya lo usa el atajo de captura."),
     (HOTKEY_CANCELLED, "Grabación cancelada."),
-    (PALETTE_HOTKEY_LABEL, "Atajo de paleta rápida"),
-    (PALETTE_HOTKEY_HINT, "Abre el panel de paleta rápida. Haz clic en el campo y pulsa una nueva combinación. Esc cancela."),
-    (PALETTE_HOTKEY_DISABLE, "Desactivar"),
-    (PALETTE_HOTKEY_DISABLED, "Desactivado"),
     (FORMAT_SECTION, "Formato predeterminado"),
     (FORMAT_HEX, "HEX"),
     (FORMAT_RGB, "RGB"),
@@ -304,21 +272,16 @@ const ES_TABLE: &[(&str, &str)] = &[
     (OVERLAY_HINT, "Clic para copiar · Esc para cancelar"),
     (OVERLAY_COPIED, "Copiado"),
     (OVERLAY_COPY_FAILED, "Error al copiar"),
-    (OVERLAY_PALETTE_NAME_FORMAT, "Paleta: {}"),
-    (OVERLAY_PALETTE_COLOR_FORMAT, "Paleta: {} · {}"),
     (OVERLAY_PALETTE_TARGET_FORMAT, "Guardando en: {}"),
     (OVERLAY_PALETTE_TARGET_COLOR_FORMAT, "Guardando en: {} · {}"),
-    (OVERLAY_PALETTE_SWITCH_HINT, "Cambiar paleta: ←/→ o rueda"),
+    (OVERLAY_PALETTE_HINT, "Tab: paleta · flechas: elegir · Intro: copiar · Esc: cerrar"),
+    (OVERLAY_PALETTE_EMPTY, "Esta paleta aún no tiene colores"),
+    (OVERLAY_PALETTE_COPY_FAILED, "No se pudo copiar el color"),
     (OVERLAY_COPIED_VALUE_FORMAT, "Copiado {}"),
     (OVERLAY_SAVE_ADDED_FORMAT, "Guardado en {}"),
     (OVERLAY_SAVE_ALREADY_FORMAT, "Ya está en {}"),
     (OVERLAY_SAVE_FULL_FORMAT, "{} está llena"),
     (OVERLAY_SAVE_FAILED, "No se pudo guardar la paleta"),
-    (QUICK_PALETTE_TITLE_FORMAT, "Paleta destino: {}"),
-    (QUICK_PALETTE_TITLE_COLOR_FORMAT, "Paleta destino: {} · {}"),
-    (QUICK_PALETTE_EMPTY, "Esta paleta aún no tiene colores"),
-    (QUICK_PALETTE_HINT, "1–9/0 copiar · flechas + Intro · Tab/rueda paleta · Esc cerrar"),
-    (QUICK_PALETTE_COPY_FAILED, "No se pudo copiar el color"),
     (SETTINGS_TAB_GENERAL, "General"),
     (SETTINGS_TAB_PALETTES, "Paletas"),
     (PALETTES_EMPTY, "Aún no hay paletas: crea una con + Nueva."),
@@ -582,15 +545,29 @@ mod tests {
     #[test]
     fn overlay_palette_strings_are_localized_and_fallback_works() {
         assert_eq!(
-            tr_fmt(Lang::En, OVERLAY_PALETTE_NAME_FORMAT, "Material"),
-            "Palette: Material"
+            tr(Lang::En, OVERLAY_PALETTE_HINT),
+            "Tab: palette · arrows: select · Enter: copy · Esc: close"
         );
         assert_eq!(
-            tr_fmt(Lang::Es, OVERLAY_PALETTE_NAME_FORMAT, "Material"),
-            "Paleta: Material"
+            tr(Lang::Es, OVERLAY_PALETTE_HINT),
+            "Tab: paleta · flechas: elegir · Intro: copiar · Esc: cerrar"
         );
-        assert_eq!(tr(Lang::En, OVERLAY_PALETTE_SWITCH_HINT), "Switch palette: ←/→ or wheel");
-        assert_eq!(tr(Lang::Es, OVERLAY_PALETTE_SWITCH_HINT), "Cambiar paleta: ←/→ o rueda");
+        assert_eq!(
+            tr(Lang::En, OVERLAY_PALETTE_EMPTY),
+            "This palette has no colours yet"
+        );
+        assert_eq!(
+            tr(Lang::Es, OVERLAY_PALETTE_EMPTY),
+            "Esta paleta aún no tiene colores"
+        );
+        assert_eq!(
+            tr(Lang::En, OVERLAY_PALETTE_COPY_FAILED),
+            "Could not copy the colour"
+        );
+        assert_eq!(
+            tr(Lang::Es, OVERLAY_PALETTE_COPY_FAILED),
+            "No se pudo copiar el color"
+        );
         assert_eq!(
             tr_fmt(Lang::En, OVERLAY_PALETTE_TARGET_FORMAT, "Material"),
             "Saving to: Material"
@@ -650,10 +627,11 @@ mod tests {
         assert!(lookup(Lang::En, "overlay.save_hint_format").is_none());
         assert!(lookup(Lang::Es, "overlay.save_hint_format").is_none());
         for key in [
-            OVERLAY_PALETTE_NAME_FORMAT,
             OVERLAY_PALETTE_TARGET_FORMAT,
             OVERLAY_PALETTE_TARGET_COLOR_FORMAT,
-            OVERLAY_PALETTE_SWITCH_HINT,
+            OVERLAY_PALETTE_HINT,
+            OVERLAY_PALETTE_EMPTY,
+            OVERLAY_PALETTE_COPY_FAILED,
             OVERLAY_COPIED_VALUE_FORMAT,
             OVERLAY_SAVE_ADDED_FORMAT,
             OVERLAY_SAVE_ALREADY_FORMAT,
@@ -840,14 +818,6 @@ mod tests {
             tr_fmt2(Lang::Es, PALETTES_PAGE_FORMAT, "1", "2"),
             "Página 1/2"
         );
-        assert_eq!(
-            tr_fmt2(Lang::En, OVERLAY_PALETTE_COLOR_FORMAT, "Material", "#4caf50"),
-            "Palette: Material · #4caf50"
-        );
-        assert_eq!(
-            tr_fmt2(Lang::Es, OVERLAY_PALETTE_COLOR_FORMAT, "Material", "#4caf50"),
-            "Paleta: Material · #4caf50"
-        );
         for key in [
             HISTORY_CLEAR_CONFIRM,
             HISTORY_EMPTY_ACTION_FORMAT,
@@ -857,104 +827,11 @@ mod tests {
             PALETTES_COLORS_TITLE_TARGET_FORMAT,
             PALETTES_COPY_HINT,
             PALETTES_PAGE_FORMAT,
-            OVERLAY_PALETTE_COLOR_FORMAT,
         ] {
             assert!(lookup(Lang::En, key).is_some(), "missing EN for {key}");
             assert!(lookup(Lang::Es, key).is_some(), "missing ES for {key}");
         }
         assert_eq!(tr(Lang::Es, "ux.missing"), "ux.missing");
-    }
-
-    #[test]
-    fn quick_palette_strings_are_localized_and_fallback_works() {
-        assert_eq!(tr(Lang::En, TRAY_QUICK_PALETTE), "Quick palette");
-        assert_eq!(tr(Lang::Es, TRAY_QUICK_PALETTE), "Paleta rápida");
-        assert_eq!(
-            tr_fmt(Lang::En, TRAY_PALETTE_HOTKEY_CONFLICT, "Ctrl+Alt+P"),
-            "Quick palette hotkey Ctrl+Alt+P is already in use. Change or disable it in Settings; the pick hotkey still works."
-        );
-        assert_eq!(
-            tr_fmt(Lang::Es, TRAY_PALETTE_HOTKEY_CONFLICT, "Ctrl+Alt+P"),
-            "El atajo de paleta rápida Ctrl+Alt+P ya está en uso. Cámbialo o desactívalo en Ajustes; el atajo de captura sigue funcionando."
-        );
-        assert_eq!(
-            tr_fmt(Lang::En, QUICK_PALETTE_TITLE_FORMAT, "Material"),
-            "Target palette: Material"
-        );
-        assert_eq!(
-            tr_fmt(Lang::Es, QUICK_PALETTE_TITLE_FORMAT, "Material"),
-            "Paleta destino: Material"
-        );
-        assert_eq!(
-            tr_fmt2(Lang::En, QUICK_PALETTE_TITLE_COLOR_FORMAT, "Material", "#4caf50"),
-            "Target palette: Material · #4caf50"
-        );
-        assert_eq!(
-            tr_fmt2(Lang::Es, QUICK_PALETTE_TITLE_COLOR_FORMAT, "Material", "#4caf50"),
-            "Paleta destino: Material · #4caf50"
-        );
-        assert_eq!(tr(Lang::En, QUICK_PALETTE_EMPTY), "This palette has no colours yet");
-        assert_eq!(tr(Lang::Es, QUICK_PALETTE_EMPTY), "Esta paleta aún no tiene colores");
-        assert_eq!(
-            tr(Lang::En, QUICK_PALETTE_HINT),
-            "1–9/0 copy · arrows + Enter · Tab/wheel palette · Esc close"
-        );
-        assert_eq!(
-            tr(Lang::Es, QUICK_PALETTE_HINT),
-            "1–9/0 copiar · flechas + Intro · Tab/rueda paleta · Esc cerrar"
-        );
-        assert_eq!(tr(Lang::En, QUICK_PALETTE_COPY_FAILED), "Could not copy the colour");
-        assert_eq!(tr(Lang::Es, QUICK_PALETTE_COPY_FAILED), "No se pudo copiar el color");
-        for key in [
-            TRAY_QUICK_PALETTE,
-            TRAY_PALETTE_HOTKEY_CONFLICT,
-            QUICK_PALETTE_TITLE_FORMAT,
-            QUICK_PALETTE_TITLE_COLOR_FORMAT,
-            QUICK_PALETTE_EMPTY,
-            QUICK_PALETTE_HINT,
-            QUICK_PALETTE_COPY_FAILED,
-        ] {
-            assert!(lookup(Lang::En, key).is_some(), "missing EN for {key}");
-            assert!(lookup(Lang::Es, key).is_some(), "missing ES for {key}");
-        }
-        assert_eq!(tr(Lang::Es, "quick_palette.missing"), "quick_palette.missing");
-    }
-
-    #[test]
-    fn palette_hotkey_recorder_strings_are_localized_and_fallback_works() {
-        assert_eq!(tr(Lang::En, PALETTE_HOTKEY_LABEL), "Quick palette hotkey");
-        assert_eq!(tr(Lang::Es, PALETTE_HOTKEY_LABEL), "Atajo de paleta rápida");
-        assert_eq!(
-            tr(Lang::En, PALETTE_HOTKEY_HINT),
-            "Opens the Quick Palette panel. Click the field and press a new chord. Esc cancels."
-        );
-        assert_eq!(
-            tr(Lang::Es, PALETTE_HOTKEY_HINT),
-            "Abre el panel de paleta rápida. Haz clic en el campo y pulsa una nueva combinación. Esc cancela."
-        );
-        assert_eq!(tr(Lang::En, PALETTE_HOTKEY_DISABLE), "Disable");
-        assert_eq!(tr(Lang::Es, PALETTE_HOTKEY_DISABLE), "Desactivar");
-        assert_eq!(tr(Lang::En, PALETTE_HOTKEY_DISABLED), "Disabled");
-        assert_eq!(tr(Lang::Es, PALETTE_HOTKEY_DISABLED), "Desactivado");
-        assert_eq!(
-            tr(Lang::En, HOTKEY_ERROR_PICK_CONFLICT),
-            "That hotkey is already used by the pick hotkey."
-        );
-        assert_eq!(
-            tr(Lang::Es, HOTKEY_ERROR_PICK_CONFLICT),
-            "Ese atajo ya lo usa el atajo de captura."
-        );
-        for key in [
-            PALETTE_HOTKEY_LABEL,
-            PALETTE_HOTKEY_HINT,
-            PALETTE_HOTKEY_DISABLE,
-            PALETTE_HOTKEY_DISABLED,
-            HOTKEY_ERROR_PICK_CONFLICT,
-        ] {
-            assert!(lookup(Lang::En, key).is_some(), "missing EN for {key}");
-            assert!(lookup(Lang::Es, key).is_some(), "missing ES for {key}");
-        }
-        assert_eq!(tr(Lang::Es, "palette_hotkey.missing"), "palette_hotkey.missing");
     }
 
     #[test]
@@ -978,6 +855,21 @@ mod tests {
             "palettes.colors_title_active_format",
             "palettes.active_hint",
             "palettes.status.active",
+            "tray.quick_palette",
+            "tray.palette_hotkey_conflict",
+            "palette_hotkey.label",
+            "palette_hotkey.hint",
+            "palette_hotkey.disable",
+            "palette_hotkey.disabled",
+            "quick_palette.title_format",
+            "quick_palette.title_color_format",
+            "quick_palette.empty",
+            "quick_palette.hint",
+            "quick_palette.copy_failed",
+            "overlay.palette.name_format",
+            "overlay.palette.color_format",
+            "overlay.palette.switch_hint",
+            "hotkey.error.pick_conflict",
         ] {
             assert!(lookup(Lang::En, obsolete).is_none(), "obsolete EN key {obsolete}");
             assert!(lookup(Lang::Es, obsolete).is_none(), "obsolete ES key {obsolete}");
