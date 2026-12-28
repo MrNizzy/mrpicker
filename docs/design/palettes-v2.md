@@ -1,8 +1,11 @@
 # Palettes v2 — design proposal (implemented in 0.2.0)
 
 Status: implemented in mrpicker 0.2.0 (T10a–T10e implementation; revision v2.1
-single-hotkey unified overlay implemented; T10f release prep). Sections 1–9 are
-kept as originally reviewed; §10 records the final v2.1 behaviour.
+single-hotkey unified overlay implemented; T10f release prep; T13 Material 3
+Expressive Canvas refresh implemented locally from the chosen artboard
+`design/mrpicker-material3/02-expressive-canvas.html` with 312 tests and clean
+clippy). Sections 1–9 are kept as originally reviewed; §10 and §11 record the
+final behaviour. Local only pending user test and deploy (L32, not published).
 Scope: mrpicker 0.2.x palettes model, pick flow, unified overlay palette panel,
 quick copy, settings Palettes tab.
 
@@ -216,7 +219,8 @@ Current state (v0.2 dev, commits up to 617c10a):
 ## 10. Revision v2.1 — single hotkey unified overlay (user request L33)
 
 Status: implemented in 0.2.0; supersedes the separate Quick Palette panel/hotkey and the top/bottom
-docking rule in §3–§4.
+docking rule in §3–§4. Historical note: the 8×8 Quick Palette panel and `Ctrl+Alt+P` described in §4
+were removed in this revision and are not part of 0.2.0; `Ctrl+Alt+C` is the only global hotkey.
 
 - Remove the second global hotkey/config (`palette_hotkey`), the separate Quick Palette panel, its tray
   item and Settings recorder row. Only `Ctrl+Alt+C` opens the overlay; Settings General returns to one
@@ -233,3 +237,24 @@ docking rule in §3–§4.
   Esc/right-click/hotkey again closes. Palette copies keep the overlay open with a `Copied #hex` toast so
   several colours can be copied in a row; a screen-pixel left-click still samples, auto-saves to the target
   palette, copies and closes as before.
+
+## 11. Revision v2.2 — Material 3 Expressive Canvas refresh (T13, S19–S21)
+
+Status: implemented locally in 0.2.0 (`fc65830` T13a, `57208c4` T13b), based on the chosen artboard
+`design/mrpicker-material3/02-expressive-canvas.html`; 312 tests pass, clippy clean; local only pending
+user test and deploy (L32). No palette model, state-file or key-binding behaviour changed.
+
+- Overlay palette panel: Material 3 Expressive rounded card with expressive **48 px** swatch tiles
+  (previously ~28 px) and a selected check mark, still the 8×4 paged grid (32 swatches/page, 64 colours
+  over two pages), fixed bottom-centre, loupe avoidance and all copy/switch/navigation controls preserved.
+- Harmony: expressive orbit card with click-to-reference selection (clicking or arrow/digit-selecting any
+  derived token makes it the new reference base and regenerates the harmony; Enter/Space copies the
+  reference; clickable Copy reference / Add reference / Add all to <palette> action pills and clickable
+  10 scheme chips; A adds all; H/Esc back).
+- Settings: expressive 560×700 window with filled pill tabs, tonal cards and pill controls; the Palettes
+  tab keeps target selection, paged 8×4 colour editor, HEX add/edit/remove/reorder and Enter/double-click
+  copy. ColorPicker: expressive dialog keeping OKLCH/HSV, previews, HEX validation, readouts, Add/Apply
+  and Cancel, keyboard/pointer drag and client clamping.
+- Light/dark/black themes, accent override and EN/ES strings stay working with WCAG AA contrast. Design
+  screenshots `docs/overlay.png`, `docs/settings.png`, `docs/palettes.png`, `docs/harmony.png` and
+  `docs/picker.png` are refreshed by T13d.

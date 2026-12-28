@@ -27,19 +27,19 @@ Community add-on entry (`by: "community"`, `experimental: true`) for
 ## Summary
 
 ```text
-PowerToys-style screen color picker for rustyfiles with colour palettes, harmony schemes and a colour picker.
+PowerToys-style screen color picker for rustyfiles with a Material 3 Expressive UI, colour palettes, Harmony orbit with click-to-reference selection and an OKLCH/HSV colour picker.
 ```
 
 ## Description
 
 ```text
-Pick any pixel on screen with a global hotkey (Ctrl+Alt+C by default) and copy its value as HEX, RGB or HSL. A dimmed full-screen overlay with a magnifier loupe follows the cursor without stealing focus; every pick is auto-saved to the target palette. The overlay also shows a fixed palette panel you can drive with the keyboard to copy swatches in a row, and H opens a colour Harmony menu with 10 schemes, contrast badges and one-key token add to the target palette. mrpicker stays in the tray, keeps a 20-colour history, ships a native UI component kit with Tabler outline icons, and its Settings > Palettes colour picker offers OKLCH and HSV modes; the window follows the rustyfiles look and language.
+Pick any pixel on screen with a global hotkey (Ctrl+Alt+C by default) and copy its value as HEX, RGB or HSL. A dimmed full-screen overlay with a magnifier loupe follows the cursor without stealing focus; every pick is auto-saved to the target palette. The Material 3 Expressive overlay palette panel uses 48 px swatch tiles with a selected check. H opens the expressive Harmony orbit around a central reference swatch with 10 schemes: clicking or arrow/digit-selecting any derived token makes it the new reference and regenerates the harmony, Enter/Space copies the reference, and clickable Copy reference / Add reference / Add all to palette pills plus 10 clickable scheme chips drive the rest. The expressive Settings window (560x700) and ColorPicker dialog (OKLCH/HSV) follow the rustyfiles look and language, with a 20-colour history and Tabler outline icons.
 ```
 
 ## Usage
 
 ```text
-Press Ctrl+Alt+C (or left-click the tray icon, or choose Pick color in the tray menu) to open the magnifier overlay and its fixed palette panel. Left-click the screen to copy the sampled colour and save it to the target palette, or use the panel: Tab/Shift+Tab or the wheel switches palettes, arrows select a swatch, Enter/Space copies it, digits 1-9/0 copy swatches 1-10, and clicking a swatch copies it; palette copies keep the overlay open for multiple copies. Press H in the overlay to open the Harmony menu (base colour centred, 10 schemes: complementary, analogous, split, triadic, tetradic, square, monochromatic, tonal ramp, neutral+accent, contrast pairs): Tab/Shift+Tab or the wheel cycles schemes, arrows select a token, Enter/Space/digits 1-9/0 or click copies it, and A adds the scheme tokens to the target palette (deduplicated, 64-colour cap, never evicts); H or Esc returns to the picker. Press Esc or right-click to close. Open Settings > Palettes to create, edit, rename, delete or select the target palette, use the colour picker button beside HEX (OKLCH | HSV, previews, HEX validation, RGB/HSL/OKLCH readouts, Add colour/Apply, Cancel), and change the hotkey, default format, history, autostart and language. CLI: --pick, --settings, --resident, --quit, --uninstall, --theme <system|light|dark|black>, --lang <code>.
+Press Ctrl+Alt+C (or left-click the tray icon, or choose Pick color in the tray menu) to open the magnifier overlay and its fixed expressive palette panel (48 px swatch tiles with selected check, 8x4 paged up to 64 colours). Left-click the screen to copy the sampled colour and save it to the target palette, or use the panel: Tab/Shift+Tab or the wheel switches palettes, arrows select a swatch, Enter/Space copies it, digits 1-9/0 copy swatches 1-10, and clicking a swatch copies it; palette copies keep the overlay open for multiple copies. Press H in the overlay to open the Material 3 Expressive Harmony orbit (reference swatch centred, 10 schemes): clicking a derived token or selecting it with arrows/digits 1-9/0 makes it the new reference and regenerates the orbit (clicking the reference itself is a no-op), Enter/Space copies the reference, and the clickable pills Copy reference, Add reference and Add all to <palette> or A add colours; Tab/Shift+Tab, the wheel or the 10 clickable scheme chips cycle schemes; H or Esc returns to the picker. Press Esc or right-click to close. Open Settings > Palettes to create, edit, rename, delete or select the target palette, use the expressive ColorPicker dialog beside HEX (OKLCH | HSV, previews, HEX validation, RGB/HSL/OKLCH readouts, Add colour/Apply, Cancel), and change the hotkey, default format, history, autostart and language in the expressive 560x700 Settings window. CLI: --pick, --settings, --resident, --quit, --uninstall, --theme <system|light|dark|black>, --lang <code>.
 ```
 
 ## Behaviour notes (for reviewers)
@@ -71,10 +71,11 @@ Press Ctrl+Alt+C (or left-click the tray icon, or choose Pick color in the tray 
   `#rrggbb`, capped at 64 colours per palette (never evicting), max 20 palettes,
   names 1–32 characters, and the last palette cannot be deleted. The old `S`
   save key/hint is removed because saving is automatic.
-- Overlay palette panel: larger 8×4 grid (32 swatches per page, ~28 px tiles,
-  up to 64 colours over two pages with a `Page x/y` indicator), header
-  `Saving to: <palette>` plus hovered hex, selection/hover/pressed rings, empty
-  state `This palette has no colours yet`, and hint
+- Overlay palette panel: Material 3 Expressive card with rounded 48 px swatch
+  tiles in an 8×4 paged grid (32 swatches per page, up to 64 colours over two
+  pages with a `Page x/y` indicator) and a selected check on the selected tile;
+  header `Saving to: <palette>` plus hovered hex, selection/hover/pressed rings,
+  empty state `This palette has no colours yet`, and hint
   `Tab palette · arrows · Enter copy · H: harmony · Esc close`. Arrow keys move
   the selection (Left/Right wrap, Up/Down move rows; page switches
   automatically), `Enter`/`Space` copy the selected swatch, digits `1`–`9`/`0`
@@ -82,49 +83,60 @@ Press Ctrl+Alt+C (or left-click the tray icon, or choose Pick color in the tray 
   default format, record history, keep the overlay open and show a ~1.2 s
   `Copied <formatted value>` toast so several colours can be copied in a row.
 - Harmony menu: `H` inside the `Ctrl+Alt+C` overlay (also during the pick
-  confirmation) replaces the palette panel with a stationary larger Harmony
-  card. The base colour (active pick confirmation, hovered swatch, selected
-  swatch while over the panel, last copied/selected swatch, or live loupe
-  colour) is centred for radial schemes. 10 schemes: complementary, analogous,
-  split complementary, triadic, tetradic, square, monochromatic, tonal ramp,
-  neutral + accent and contrast pairs. Hue schemes draw a radial ring around the
-  centred base with connector spokes; monochromatic/tonal ramp and neutral +
-  accent use rows; contrast pairs use a grid with WCAG ratio badges (`x.x:1`,
-  `AA`, `AAA`). `Tab`/`Shift+Tab` or the mouse wheel cycle schemes, arrows move
-  the token selection, `Enter`/`Space`/digits `1`–`9`/`0` or clicking a token
-  copy it in the default format, record history, keep the overlay open and show
-  a `Copied <formatted value>` toast. `A` appends the generated tokens (base +
-  derived, lowercase normalized `#rrggbb`) to the target palette with
-  deduplication, the 64-colour cap and no eviction, saving atomically only when
-  at least one colour is added and reporting added/skipped/full/save-failure
-  status. `H` or `Esc` returns to the picker panel; EN/ES hints and statuses are
-  included.
-- UI kit and Tabler icons: Settings uses reusable components (buttons, switch,
-  segmented controls, chips/badges, swatch tiles, text fields, status/toast
-  lines) rendered with the anti-aliased raster canvas. 22 Tabler Icons outline
-  icons (MIT, Copyright (c) 2020–2026 Paweł Kuna) are vendored unchanged under
-  `assets/icons/tabler/` with the MIT licence text and rasterised to 16/20/24
-  px alpha masks under `assets/icons/masks/`, tinted at runtime to the active
-  theme. Attribution is in `THIRD-PARTY-NOTICES.md`.
+  confirmation) replaces the palette panel with a stationary Material 3
+  Expressive Harmony card: an orbit around a central reference swatch marked
+  with ring, check and badge. The reference colour (active pick confirmation,
+  hovered swatch, selected swatch while over the panel, last copied/selected
+  swatch, or live loupe colour) is centred for radial schemes. 10 schemes:
+  complementary, analogous, split complementary, triadic, tetradic, square,
+  monochromatic, tonal ramp, neutral + accent and contrast pairs. Hue schemes
+  draw derived tokens orbiting the central reference swatch with connector
+  spokes; monochromatic/tonal ramp and neutral + accent use rows; contrast pairs
+  use a grid with WCAG ratio badges (`x.x:1`, `AA`, `AAA`). Clicking or
+  arrow/digit-selecting (`1`–`9`/`0`) any derived token makes it the new
+  reference base and regenerates the reference preview and all derived tokens
+  around it; clicking the reference itself is a no-op. `Enter`/`Space` copies
+  the reference colour in the default format, records history, keeps the
+  overlay open and shows a `Copied <formatted value>` toast. The clickable action
+  pills Copy reference, Add reference (adds only the reference to the target
+  palette) and Add all to <palette> (adds all harmony tokens, lowercase
+  normalized `#rrggbb`) support pointer and keyboard, and the 10 scheme chips
+  are clickable; `Tab`/`Shift+Tab` or the mouse wheel still cycle schemes. `A`
+  adds all tokens with deduplication, the 64-colour cap and no eviction, saving
+  atomically only when at least one colour is added and reporting
+  added/skipped/full/save-failure status. `H` or `Esc` returns to the picker
+  panel; EN/ES hints and statuses are included.
+- Material 3 Expressive UI kit and Tabler icons: the overlay, Harmony, Settings
+  and ColorPicker share an expressive Material 3 visual language (rounded tonal
+  surfaces, larger typography, pill buttons/chips and action pills) built from
+  reusable native components (buttons, switch, segmented controls, chips/badges,
+  swatch tiles, text fields, status/toast lines) rendered with the anti-aliased
+  raster canvas. 22 Tabler Icons outline icons (MIT, Copyright (c) 2020–2026
+  Paweł Kuna) are vendored unchanged under `assets/icons/tabler/` with the MIT
+  licence text and rasterised to 16/20/24 px alpha masks under
+  `assets/icons/masks/`, tinted at runtime to the active theme. Attribution is
+  in `THIRD-PARTY-NOTICES.md`.
 - Tray menu: Pick color, History, Settings, Quit (left-click the tray icon
   picks).
-- Settings window: General and Palettes tabs; the single pick hotkey recorder
-  (restored 560×700 client size; no second hotkey), default format, opt-in Start
-  with Windows, language (System / English / Español), 20-colour history grid
-  with Clear and click-to-copy, About. Palettes tab selects target palettes
-  (Target badge, no separate Set active), creates/renames/deletes palettes,
-  edits colours by HEX in a paged 8×4 grid (32 per page), and Enter/double-click
-  copies a colour. Delete palette and Clear history use two-step confirmations;
-  controls have visible focus rings, >=24×24 px targets and >=3:1 boundary
-  contrast. The window follows the rustyfiles look (theme, accent, text scale)
-  and language.
-- ColorPicker popover: the colour picker button beside the HEX field in
-  Settings › Palettes opens a popover with an `OKLCH | HSV` toggle. OKLCH offers
-  an L×C gamut-mapped field plus a hue rail; HSV offers an S×V square plus a hue
-  slider. Both share Current/New preview swatches, a HEX input with validation,
-  RGB/HSL/OKLCH readouts, and Add colour (or Apply when editing) plus Cancel
-  actions, with keyboard navigation (Tab/Shift+Tab, arrows, Enter, Esc) and
-  pointer drag. It reuses the existing colour add/update paths.
+- Expressive Settings window: Material 3 Expressive rounded tonal surfaces,
+  larger typography, filled pill tabs and pill controls, 560×700 client size,
+  General and Palettes tabs; the single pick hotkey recorder (no second
+  hotkey), default format, opt-in Start with Windows, language (System / English
+  / Español), 20-colour history grid with Clear and click-to-copy, About.
+  Palettes tab selects target palettes (Target badge, no separate Set active),
+  creates/renames/deletes palettes, edits colours by HEX in a paged 8×4 grid
+  (32 per page), and Enter/double-click copies a colour. Delete palette and
+  Clear history use two-step confirmations; controls have visible focus rings,
+  >=24×24 px targets and >=3:1 boundary contrast. The window follows the
+  rustyfiles look (theme, accent, text scale) and language.
+- Expressive ColorPicker dialog: the colour picker button beside the HEX field
+  in Settings › Palettes opens an expressive Material 3 dialog with an
+  `OKLCH | HSV` toggle. OKLCH offers an L×C gamut-mapped field plus a hue rail;
+  HSV offers an S×V square plus a hue slider. Both share Current/New preview
+  swatches, a HEX input with validation, RGB/HSL/OKLCH readouts, and Add colour
+  (or Apply when editing) plus Cancel actions, with keyboard navigation
+  (Tab/Shift+Tab, arrows, Enter, Esc) and pointer drag. It reuses the existing
+  colour add/update paths.
 - History keeps the last 20 unique colours, newest first, no timestamps;
   palette swatch copies in the overlay panel also add to history.
 - Data: `%APPDATA%\mrpicker\settings.toml` (override `MRPICKER_CONFIG_DIR`);
@@ -133,7 +145,7 @@ Press Ctrl+Alt+C (or left-click the tray icon, or choose Pick color in the tray 
   settings when `RUSTYFILES_CONFIG_DIR` is set). Palette JSON uses
   `"version":2` unchanged, with a one-way additive v1 migration that inserts an
   empty `Default` palette when absent and keeps the previous target. Harmony
-  mode, the UI kit and the ColorPicker popover add no new settings keys or state
+  mode, the UI kit and the ColorPicker dialog add no new settings keys or state
   files. The removed `palette_hotkey` key in older `settings.toml` files is
   ignored on read and is not written on save.
 - CLI: `--pick`, `--settings`, `--resident`, `--quit`, `--uninstall`,
@@ -179,6 +191,9 @@ Licences and attribution:
   unchanged SVGs live in `assets/icons/tabler/` with the MIT licence text;
   `tools/render_icons.ps1` rasterises them to 16/20/24 px alpha masks in
   `assets/icons/masks/`. Full attribution is in `THIRD-PARTY-NOTICES.md`.
+- Visual language: Material 3 Expressive Canvas based on the chosen local
+  artboard `design/mrpicker-material3/02-expressive-canvas.html` (not copied
+  verbatim; implemented in the native Win32/D2D renderer).
 
 ## PR text for `gelenmedya/rustyfiles` (0.2.0 update)
 
@@ -196,11 +211,11 @@ Updates the existing `mrpicker` entry in `addons.json` in place to `0.2.0` (same
 
 What changed in 0.2.0:
 - Palettes v2: fresh state seeds an empty `Default` target palette plus editable `Material`, `Tailwind` and `Web` examples. Every successful pick is auto-saved to the target palette (normalized lowercase `#rrggbb`, deduplicated, 64-colour cap, never evicting) with clear `Saved to` / `Already in` / `is full` / `Could not save palette` feedback. The old `S` save key/hint is removed.
-- Unified single-hotkey overlay: `Ctrl+Alt+C` is the only global hotkey (`palette_hotkey` and the separate Quick Palette panel/tray item/Settings row are removed; old `palette_hotkey` keys are ignored). The overlay palette panel is a larger stationary 8×4 card (32 swatches per page, ~28 px tiles, up to 64 colours over two pages with a `Page x/y` indicator) fixed at the bottom centre of the work area of the monitor under the cursor; it never moves with the mouse, and the loupe avoids its band. `Tab`/`Shift+Tab` or the wheel switches the target palette, arrows move the selection across pages, `Enter`/`Space`/digits `1`–`9`/`0`/click copy swatches. Palette copies stay open with a `Copied <formatted value>` toast and record history so several colours can be copied in a row; a screen-pixel click still samples, auto-saves to the target palette, copies and closes.
-- Harmony menu: `H` in the `Ctrl+Alt+C` overlay opens a stationary larger Harmony card with the base colour centred, 10 schemes (complementary, analogous, split, triadic, tetradic, square, monochromatic, tonal ramp, neutral + accent, contrast pairs), radial/rows views, WCAG contrast badges, `Tab`/wheel scheme cycling, arrow selection, `Enter`/`Space`/digits/click copy with stay-open toast and history, and `A` to append tokens to the target palette (deduplicated, 64-colour cap, never evicts); `H`/`Esc` returns to the picker.
-- UI kit and icons: 22 Tabler Icons outline icons (MIT, Copyright (c) 2020–2026 Paweł Kuna) with runtime-tinted 16/20/24 px alpha masks and reusable native components for buttons, switch, segmented controls, chips, swatch tiles, text fields and status/toast lines. Settings returns to its restored 560×700 client size.
-- ColorPicker popover: Settings › Palettes adds a colour picker trigger beside HEX with an `OKLCH | HSV` toggle (L×C gamut-mapped field + hue rail, or S×V square + hue slider), Current/New previews, HEX validation, RGB/HSL/OKLCH readouts, and Add colour/Apply + Cancel with keyboard and drag support; existing colour add/update paths are reused.
-- Settings: General and Palettes tabs; one pick hotkey recorder (window back to compact 560×700 client size); selecting a palette makes it the target (no separate Set active); palette delete and history clear use two-step confirmations; colour editor is a paged 8×4 grid (32/page) with HEX add/edit/remove/reorder and Enter/double-click copy; accessibility polish (focus rings, >=24×24 px targets, >=3:1 control boundaries, localized EN/ES hints and empty states).
+- Unified single-hotkey overlay: `Ctrl+Alt+C` is the only global hotkey (`palette_hotkey` and the separate Quick Palette panel/tray item/Settings row are removed; old `palette_hotkey` keys are ignored). The expressive overlay palette panel is a larger stationary Material 3 card with rounded 48 px swatch tiles and a selected check, 8×4 paged (32 swatches per page, up to 64 colours over two pages with a `Page x/y` indicator), fixed at the bottom centre of the work area of the monitor under the cursor; it never moves with the mouse, and the loupe avoids its band. `Tab`/`Shift+Tab` or the wheel switches the target palette, arrows move the selection across pages, `Enter`/`Space`/digits `1`–`9`/`0`/click copy swatches. Palette copies stay open with a `Copied <formatted value>` toast and record history so several colours can be copied in a row; a screen-pixel click still samples, auto-saves to the target palette, copies and closes.
+- Material 3 Expressive Harmony orbit: `H` in the `Ctrl+Alt+C` overlay opens a stationary expressive Harmony card with an orbit around a central reference swatch marked with ring, check and badge, 10 schemes (complementary, analogous, split, triadic, tetradic, square, monochromatic, tonal ramp, neutral + accent, contrast pairs), radial/rows views and WCAG contrast badges. Clicking or arrow/digit-selecting any derived token makes it the new reference base and regenerates the reference preview and all derived tokens around it (clicking the reference itself is a no-op); `Enter`/`Space` copies the reference with stay-open toast and history. Clickable action pills Copy reference, Add reference (reference only) and Add all to <palette> (all tokens, deduplicated, 64-colour cap, never evicts) support pointer and keyboard, `A` adds all, the 10 scheme chips are clickable, and `Tab`/`Shift+Tab` or the wheel still cycle schemes; `H`/`Esc` returns to the picker.
+- Material 3 Expressive UI kit and icons: 22 Tabler Icons outline icons (MIT, Copyright (c) 2020–2026 Paweł Kuna) with runtime-tinted 16/20/24 px alpha masks and reusable native components for buttons, switch, segmented controls, chips, swatch tiles, text fields and status/toast lines; rounded tonal surfaces, larger typography and pill buttons/chips across overlay, Harmony, Settings and ColorPicker. Settings returns to its restored 560×700 client size.
+- Expressive ColorPicker dialog: Settings › Palettes adds a colour picker trigger beside HEX with an `OKLCH | HSV` toggle (L×C gamut-mapped field + hue rail, or S×V square + hue slider), Current/New previews, HEX validation, RGB/HSL/OKLCH readouts, and Add colour/Apply + Cancel with keyboard and drag support; existing colour add/update paths are reused.
+- Expressive Settings: Material 3 rounded tonal surfaces, larger typography, filled pill tabs and pill controls with a 560×700 client size; General and Palettes tabs; one pick hotkey recorder; selecting a palette makes it the target (no separate Set active); palette delete and history clear use two-step confirmations; colour editor is a paged 8×4 grid (32/page) with HEX add/edit/remove/reorder and Enter/double-click copy; accessibility polish (focus rings, >=24×24 px targets, >=3:1 control boundaries, localized EN/ES hints and empty states).
 - Colourful fmicon `color-swatch` logo (PNG/ICO/tray/window/settings header), licensed CC BY 4.0 with attribution to Cristian Muñoz / "7000 Free UI Icons" via fmicon by Prashant Sharma; source code remains MIT. Notices: `THIRD-PARTY-NOTICES.md` and `assets/ICON-LICENSE.md`.
 - Tabler Icons subset (22 outline UI icons), MIT, Copyright (c) 2020–2026 Paweł Kuna, vendored under `assets/icons/tabler/` with the MIT licence text and rasterised into alpha masks. Notices: `THIRD-PARTY-NOTICES.md`.
 
@@ -220,7 +235,7 @@ Network: none. mrpicker sends and receives nothing; downloads/updates are handle
 
 Look and language: reads `RUSTYFILES_LOOK` (`look.json` v1) and rustyfiles' `settings.toml`/theme folder when available, with `--theme`/`--lang` as fallback, and follows Windows display language with English fallback. Overlay, palette panel and settings use the resolved look palette/accent/font scale.
 
-What was tried locally (Windows 11, x64, GNU build): `cargo test --locked` (306 passed, 0 failed), `cargo clippy --all-targets --locked -- -D warnings` (clean), `cargo build --release --locked`, `tools/package_addon.ps1 -Arch x64 -SkipBuild` (zip/entry verified), and visual smoke of the Settings General/Palettes colours and ColorPicker popover, plus the Harmony overlay (schemes, radial/rows views, copy toast, add-to-palette). Not tried locally: install/update from a real rustyfiles Add-ons page (pending), arm64 build (comes from the CI MSVC matrix only), and VirusTotal scans (pending upload of both release zips).
+What was tried locally (Windows 11, x64, GNU build): `cargo test --locked` (312 passed, 0 failed), `cargo clippy --all-targets --locked -- -D warnings` (clean), `cargo build --release --locked`, `tools/package_addon.ps1 -Arch x64 -SkipBuild` (zip/entry verified), and visual smoke of the Material 3 Expressive Canvas: overlay palette (48 px tiles, selected check), Harmony orbit with click/keyboard/digit reference selection, clickable scheme chips and copy/add actions, expressive Settings General/Palettes, and the expressive ColorPicker dialog (OKLCH/HSV). Not tried locally (pending): user test, install/update from a real rustyfiles Add-ons page, arm64 build (comes from the CI MSVC matrix only), and VirusTotal scans (pending upload of both release zips); 0.2.0 remains local and undeployed.
 
 This PR only replaces the single `mrpicker` entry in `addons.json` in place and changes nothing else.
 ```
@@ -255,8 +270,15 @@ with the latest `dist/addons-entry.json` object (both `files.x64` and
       (`assets/ICON-LICENSE.md`), in `THIRD-PARTY-NOTICES.md` and in the README.
 - [x] Tabler Icons MIT notice and licence text kept with the vendored SVGs
       (`assets/icons/tabler/LICENSE`) and in `THIRD-PARTY-NOTICES.md`.
-- [x] `cargo test --locked` and `cargo clippy --all-targets --locked -- -D warnings`
-      pass before publishing.
+- [x] `cargo test --locked` (312 passed) and
+      `cargo clippy --all-targets --locked -- -D warnings` (clean) pass before
+      publishing.
+- [x] Material 3 Expressive Canvas docs and screenshots refreshed (`docs/overlay.png`,
+      `docs/settings.png`, `docs/palettes.png`, `docs/harmony.png`,
+      `docs/picker.png`); README, listing and generated manifest text kept in
+      sync; version remains 0.2.0 local, unpublished.
+- [ ] User test of the local 0.2.0 build and explicit approval to deploy are
+      pending; no tag, release or deployment until then.
 - [ ] GitHub `v0.2.0` tag is pushed, the release is published with
       `mrpicker-0.2.0-x64.zip`, `mrpicker-0.2.0-arm64.zip`, `mrpicker.png` and
       `addons-entry.json`, VT links are filled in, then the update PR is opened

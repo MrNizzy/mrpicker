@@ -1,8 +1,12 @@
 # Colour harmony menu, colour-theory engine and UI component kit — design and implementation
 
 Status: T12a–T12d implemented locally in mrpicker 0.2.0; T12e documentation and
-manifest updated locally. Pending user test and deploy: 0.2.0 is not published
-yet and dedicated Harmony/ColorPicker screenshots are still pending.
+manifest updated locally. T13a/T13b implement the Material 3 Expressive Canvas
+chosen artboard `design/mrpicker-material3/02-expressive-canvas.html`, and T13d
+refreshes docs/manifest locally: 312 tests pass, clippy is clean, and the
+screenshots `docs/overlay.png`, `docs/settings.png`, `docs/palettes.png`,
+`docs/harmony.png` and `docs/picker.png` are refreshed. Pending user test and
+deploy: 0.2.0 is not published yet (L32, local only).
 Inputs: user request L36; research handoff on colour theory, harmony papers, UI patterns and Tabler Icons.
 
 ## 1. Research summary (what we build on)
@@ -76,7 +80,7 @@ A distinct key opens a **Harmony menu** (another panel/state of the same overlay
   returns to the picker panel; the pick hotkey, `Esc` in the picker or right-click closes the overlay.
   `H` pressed during the screen-pick confirmation opens Harmony for the confirmation colour and ends the
   confirmation countdown.
-- **Base colour priority** (`resolve_harmony_base`):
+- **Initial reference/base colour priority** (`resolve_harmony_base`):
   1. the active screen-pick confirmation colour;
   2. a palette swatch hovered by the pointer;
   3. the selected palette swatch while the pointer is over the palette panel;
@@ -84,21 +88,30 @@ A distinct key opens a **Harmony menu** (another panel/state of the same overlay
   5. the live colour under the loupe (same value as the loupe header).
 - `H` never changes the target palette or copies anything; it only changes the overlay view.
 
-### 2.2 Harmony panel (implemented)
-A stationary larger card replaces the bottom palette panel while Harmony mode is active, fixed bottom
-centre of the work area of the monitor under the cursor; the loupe clamp reserves its band. The top
-scheme strip is a 10-segment position indicator (accent marks the current scheme; Tab/wheel change it),
-and the header shows the localized scheme name with position (`<scheme> · n/10`) plus the target palette
-context.
-- **Centre**: the base colour as a larger rounded swatch at the ring centre for hue schemes; derived
-  tokens sit on the ring by hue offset with a subtle ring arc and connector spokes. Each token is a
-  rounded swatch with a localized role label and lowercase hex. For non-ring schemes the Base token is
-  the first token in the row/grid.
+### 2.2 Harmony panel (implemented; T13 Expressive Canvas selection-as-reference)
+A stationary larger Material 3 Expressive card replaces the bottom palette panel while Harmony mode is
+active, fixed bottom centre of the work area of the monitor under the cursor; the loupe clamp reserves
+its band. The top scheme strip is a row of 10 clickable expressive scheme chips (accent marks the current
+scheme; `Tab`/`Shift+Tab`, the mouse wheel or clicking a chip change it), and the header shows the
+localized scheme name with position (`<scheme> · n/10`) plus the target palette context. The hint reads
+`Tab scheme · arrows reference · Enter copy · A add all · H/Esc back`.
+
+Design history: T12b originally selected a token and copied it on click/arrow/digits; T13a implements
+S20, so clicking, arrow-navigating to or digit-selecting any **derived** token makes it the new reference
+base and regenerates the harmony instead. The original copy semantics survive on `Enter`/`Space` (copies
+the reference) and the explicit Copy reference pill.
+- **Centre**: the reference colour as a larger rounded swatch at the orbit centre for hue schemes, marked
+  visibly with ring, check and `Reference` badge. Derived tokens sit on the orbit by hue offset with a
+  subtle ring arc and connector spokes. Each token is a rounded swatch with a localized role label and
+  lowercase hex. For non-ring schemes the reference/Base token is the first token in the row/grid.
+  Clicking or arrow/digit-selecting any derived token promotes it to the new reference base (the
+  reference preview and all derived tokens regenerate around it); clicking the reference itself is a
+  no-op.
 - **Schemes** (10, localized EN/ES): `Complementary`, `Analogous`, `Split complementary`, `Triadic`,
   `Tetradic`, `Square`, `Monochromatic`, `Tonal ramp`, `Neutral + accent`, `Contrast pairs`.
-  `Tab`/`Shift+Tab` cycles schemes with wrap-around inside Harmony mode, and the mouse wheel also cycles
-  schemes. Palette `Tab` switching remains only in the normal palette panel; the Harmony hint
-  `Tab: scheme · arrows: select · Enter: copy · A: add to palette · H/Esc: back` states the keys.
+  `Tab`/`Shift+Tab` cycles schemes with wrap-around inside Harmony mode, the mouse wheel also cycles
+  schemes, and all 10 scheme chips are clickable. Palette `Tab` switching remains only in the normal
+  palette panel.
 - **Views**:
   - Hue schemes (Complementary, Analogous, Split complementary, Triadic, Tetradic, Square): radial ring
     around the centred base with connector spokes.
@@ -112,21 +125,29 @@ context.
   value>` toast on copy; append statuses report added/skipped, all present, full/skipped or save failure.
 - **Keys/actions inside Harmony**:
   - `H` or `Esc`: return to the picker panel.
-  - `Tab`/`Shift+Tab` and mouse wheel: cycle the 10 schemes.
-  - Arrow keys: move selection among tokens — ring order with wrap for hue schemes; left/right wrap and
-    up/down across rows for row/grid schemes (clamped to the last row length).
-  - `Enter`/`Space`: copy the selected token in the default format, keep the panel open with a toast and
-    record it in history.
-  - `1`–`9`/`0`: copy token #1–#10 (selecting it).
-  - Clicking a token copies it (same as Enter); hover shows the token details.
-  - `A`: append all generated tokens (base + derived, lowercase normalized `#rrggbb`) to the target
+  - `Tab`/`Shift+Tab`, mouse wheel and the 10 clickable scheme chips: cycle/select the 10 schemes.
+  - Arrow keys: move among tokens — ring order with wrap for hue schemes; left/right wrap and up/down
+    across rows for row/grid schemes (clamped to the last row length). Selecting any derived token via
+    arrows makes it the new reference base and regenerates the harmony; selecting the reference is a
+    no-op.
+  - `1`–`9`/`0`: select token #1–#10; a derived token becomes the new reference and regenerates the
+    harmony (the reference itself is a no-op).
+  - Clicking a derived token makes it the new reference base and regenerates the harmony; clicking the
+    reference itself is a no-op. Hover shows the token details.
+  - `Enter`/`Space`: copy the reference colour in the default format, keep the panel open with a toast
+    and record it in history.
+  - Clickable action pills: **Copy reference** (copies the reference), **Add reference** (adds only the
+    reference to the target palette) and **Add all to <palette>** (adds all harmony tokens). Each reports
+    added/already/full/save-error status with localized EN/ES strings.
+  - `A`: adds all harmony tokens (reference + derived, lowercase normalized `#rrggbb`) to the target
     palette through `PaletteStore::add_color`: dedupe within the batch and against the palette, 64-colour
     cap with no eviction, persist atomically once only when at least one colour is added, and roll back
     memory if persistence fails. It never switches palette and keeps the panel open with a localized
     status toast.
-- **Performance (S7)**: tokens are computed once per base/scheme and cached until base/scheme changes;
-  the Harmony surface exists only while mode is active and repaints on state key changes (base, scheme,
-  selection, hover, toast, target name) or position changes, not on unrelated mouse moves.
+- **Performance (S7)**: tokens are computed once per reference base/scheme and cached until the
+  reference or scheme changes; the Harmony surface exists only while mode is active and repaints on state
+  key changes (reference, scheme, selection, hover, toast, target name) or position changes, not on
+  unrelated mouse moves.
 
 ### 2.3 Colour engine (implemented, deterministic pure Rust)
 - `src/color_engine.rs`: sRGB ↔ linear RGB ↔ OKLab ↔ OKLCH conversions (Ottosson / CSS Color 4); WCAG
@@ -189,6 +210,14 @@ ring with contrast halo, semantic `UiTheme` colours from the look palette) and r
   - keyboard: Tab/Shift+Tab between close/mode/field/hue/hex/buttons, arrows nudge, Shift+arrows bigger
     steps, PageUp/PageDown page steps, Enter applies, Esc cancels, mode toggle; pointer drag on field/hue
     is the single-pointer alternative; targets >=24 px.
+- T13 (Material 3 Expressive Canvas) restyles the whole component surface: expressive rounded tonal
+  surfaces, larger typography and pill buttons/chips/actions across overlay, Harmony, Settings and
+  ColorPicker, based on the chosen artboard `design/mrpicker-material3/02-expressive-canvas.html`
+  (implemented natively, not copied verbatim). The overlay palette panel uses rounded expressive 48 px
+  swatch tiles with a selected check while staying 8×4 paged; Settings remains 560×700 with filled pill
+  tabs and tonal cards; the ColorPicker is an expressive dialog keeping OKLCH/HSV, validation, keyboard
+  and pointer drag, and client clamping. Light/dark/black themes, accent override and EN/ES fallback stay
+  working with WCAG AA contrast.
 - Settings uses the kit where practical while preserving existing layout, targets and tests; the window
   remains the restored 560×700 client size. Overlay palette and Harmony panels keep their dedicated
   stationary surface painters with the same look palette/tokens.
@@ -213,8 +242,19 @@ ring with contrast halo, semantic `UiTheme` colours from the look palette) and r
   MIT licensing + Settings controls refactored to the kit.
 - **T12d** — implemented locally in 0.2.0 (`91c30e7`): ColorPicker popover in Settings › Palettes
   (OKLCH and HSV modes) with keyboard/pointer accessibility and integration into add/edit colour.
-- **T12e** — documentation and manifest updated locally; version stays `0.2.0` (local, unpublished),
-  dedicated Harmony/ColorPicker screenshots are pending, user test and deploy pending user approval.
+- **T12e** — documentation and manifest updated locally; version stays `0.2.0` (local, unpublished);
+  screenshots later refreshed by T13d (`docs/overlay.png`, `docs/settings.png`, `docs/palettes.png`,
+  `docs/harmony.png`, `docs/picker.png`).
+- **T13a** — implemented locally (`fc65830`): Material 3 Expressive Canvas overlay palette (rounded 48 px
+  tiles with selected check, 8×4 paged preserved) and Harmony orbit with click-to-reference selection
+  (click/arrow/digit on derived token sets the reference base and regenerates, reference marked
+  ring+check+badge, Enter/Space copies reference, clickable Copy reference / Add reference / Add all to
+  <palette> pills, clickable 10 scheme chips, A adds all, H/Esc back, EN/ES hints).
+- **T13b** — implemented locally (`57208c4`): expressive Settings (560×700, filled pill tabs, tonal cards)
+  and expressive ColorPicker dialog (OKLCH/HSV, validation, keyboard/pointer drag, clamping) with existing
+  behaviour preserved.
+- **T13d** — parent visual verification plus docs/screenshots/manifest refresh for the expressive 0.2.0
+  build; 312 tests pass, clippy clean; local only pending user test and deploy (L32).
 (Existing unfinished deploy of 0.2.0 and RDD escalation of T10e remain tracked separately.)
 
 ## 6. Resolved decisions (from user review)
@@ -229,5 +269,6 @@ ring with contrast halo, semantic `UiTheme` colours from the look palette) and r
 4. Apply action: **`A` appends generated tokens to the target palette** (base + derived, deduped, cap 64,
    no evict) and keeps the panel open; no new-palette shortcut in the first pass.
 
-Status: T12a–T12d implemented locally in 0.2.0; T12e docs/manifest updated locally. 0.2.0 remains
-unpublished; pending user test, dedicated screenshots and deploy.
+Status: T12a–T12d plus T13 Expressive Canvas implemented locally in 0.2.0; T12e/T13d docs/manifest and
+screenshots refreshed locally (312 tests, clippy clean). 0.2.0 remains unpublished; pending user test and
+deploy (L32, local only).
