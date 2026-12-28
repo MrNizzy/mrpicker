@@ -11,6 +11,7 @@ mod capture;
 mod clipboard;
 mod color;
 mod color_engine;
+mod color_picker;
 mod config;
 mod format;
 mod history;

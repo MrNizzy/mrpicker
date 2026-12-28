@@ -331,24 +331,29 @@ pub fn color_page_next_rect() -> UiRect {
     UiRect::new(186, 498, 30, 24)
 }
 
+/// Clickable colour preview/icon button that opens the ColorPicker popover.
+pub fn color_picker_button_rect() -> UiRect {
+    UiRect::new(44, 528, 30, 30)
+}
+
 pub fn hex_field_rect() -> UiRect {
-    UiRect::new(44, 528, 140, 30)
+    UiRect::new(80, 528, 118, 30)
 }
 
 pub fn color_primary_rect() -> UiRect {
-    UiRect::new(190, 528, 106, 30)
+    UiRect::new(204, 528, 104, 30)
 }
 
 pub fn color_remove_rect() -> UiRect {
-    UiRect::new(302, 528, 64, 30)
+    UiRect::new(314, 528, 58, 30)
 }
 
 pub fn color_move_left_rect() -> UiRect {
-    UiRect::new(372, 528, 68, 30)
+    UiRect::new(378, 528, 64, 30)
 }
 
 pub fn color_move_right_rect() -> UiRect {
-    UiRect::new(446, 528, 68, 30)
+    UiRect::new(448, 528, 68, 30)
 }
 
 pub fn palette_hint_rect() -> UiRect {
@@ -1109,6 +1114,9 @@ pub fn palettes_hit_test(
                 }
             }
         }
+        if color_picker_button_rect().contains(x, y) {
+            return HitTarget::ColorPickerButton;
+        }
         if hex_field_rect().contains(x, y) {
             return HitTarget::HexField;
         }
@@ -1167,10 +1175,19 @@ pub enum HitTarget {
     PaletteNameSave,
     PaletteNameCancel,
     HexField,
+    ColorPickerButton,
     ColorPrimary,
     ColorRemove,
     ColorMoveLeft,
     ColorMoveRight,
+    PickerClose,
+    PickerModeOklch,
+    PickerModeHsv,
+    PickerField,
+    PickerHue,
+    PickerHex,
+    PickerPrimary,
+    PickerCancel,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1661,11 +1678,12 @@ pub use platform::{SettingsWindow, destroy, refresh_history_if_open, show};
 mod platform {
     use super::*;
     use crate::appicon::AppIcon;
+    use crate::color_picker::{self, ColorPickerState, PickerDrag, PickerFocus, PickerHit, PickerMode};
     use crate::config;
     use crate::format::ColorFormat;
     use crate::history;
     use crate::host::HostState;
-    use crate::icons::{self, Icon};
+    use crate::icons::{self, Icon, IconSize};
     use crate::ui::{
         self, BadgeKind, ButtonVariant, ControlState, SwatchTileKind, TextFieldState, UiTheme,
     };
@@ -1727,6 +1745,8 @@ mod platform {
     const VK_RIGHT: u32 = 0x27;
     const VK_DOWN: u32 = 0x28;
     const VK_DELETE: u32 = 0x2E;
+    const VK_PRIOR: u32 = 0x21;
+    const VK_NEXT: u32 = 0x22;
     const WM_MOUSELEAVE: u32 = 0x02A3;
     const DISARM_TIMER_ID: usize = 1;
 
@@ -1784,6 +1804,8 @@ mod platform {
         status_is_error: bool,
         tab: SettingsTab,
         palettes_ui: PalettesUi,
+        picker: Option<ColorPickerState>,
+        last_picker_rgb: Option<Rgb>,
         focus: usize,
         history_selected: Option<usize>,
         destructive: DestructiveConfirm,
@@ -1831,6 +1853,8 @@ mod platform {
                 status_is_error: false,
                 tab: SettingsTab::General,
                 palettes_ui,
+                picker: None,
+                last_picker_rgb: None,
                 focus: FOCUS_RECORDER,
                 history_selected: None,
                 destructive: DestructiveConfirm::default(),
@@ -2008,7 +2032,339 @@ mod platform {
         ctx.focus = sync_general_focus(ctx.focus, history_len);
         let store = ctx.host().palettes.clone();
         ctx.palettes_ui.sync(&store);
+        ctx.picker = None;
+        ctx.hover = HitTarget::None;
+        ctx.pressed = HitTarget::None;
         ctx.repaint();
+    }
+
+    fn picker_trigger_color(ctx: &SettingsContext) -> Rgb {
+        let store = &ctx.host().palettes;
+        let ui = &ctx.palettes_ui;
+        if let Some(hex) = ui
+            .selected_color
+            .and_then(|index| ui.selected_palette(store)?.colors.get(index))
+            && let Some(rgb) = crate::color::parse_hex(hex)
+        {
+            return rgb;
+        }
+        if let Some(rgb) = crate::color::parse_hex(ui.hex_text.as_str()) {
+            return rgb;
+        }
+        if let Some(rgb) = ctx.last_picker_rgb {
+            return rgb;
+        }
+        if let Some(rgb) = ui
+            .selected_palette(store)
+            .and_then(|palette| palette.colors.first())
+            .and_then(|hex| crate::color::parse_hex(hex))
+        {
+            return rgb;
+        }
+        color_picker::PICKER_FALLBACK_RGB
+    }
+
+    fn sync_picker_preview(ctx: &mut SettingsContext) {
+        if let Some(picker) = ctx.picker.as_ref() {
+            ctx.last_picker_rgb = Some(picker.rgb);
+        }
+    }
+
+    fn open_color_picker(ctx: &mut SettingsContext) {
+        let store = ctx.host().palettes.clone();
+        let selected_hex = ctx
+            .palettes_ui
+            .selected_color
+            .and_then(|index| {
+                ctx.palettes_ui
+                    .selected_palette(&store)
+                    .and_then(|palette| palette.colors.get(index))
+                    .cloned()
+            });
+        let first_hex = ctx
+            .palettes_ui
+            .selected_palette(&store)
+            .and_then(|palette| palette.colors.first())
+            .cloned();
+        let seed = color_picker::initial_picker_color(
+            selected_hex.as_deref(),
+            ctx.palettes_ui.hex_text.as_str(),
+            ctx.last_picker_rgb,
+            first_hex.as_deref(),
+        );
+        let editing = selected_hex.is_some();
+        ctx.picker = Some(ColorPickerState::open(seed, editing));
+        ctx.last_picker_rgb = Some(seed);
+        ctx.hover = HitTarget::None;
+        ctx.pressed = HitTarget::None;
+        ctx.repaint();
+    }
+
+    fn close_color_picker(ctx: &mut SettingsContext, remember_preview: bool) {
+        if remember_preview && let Some(picker) = ctx.picker.as_ref() {
+            ctx.last_picker_rgb = Some(picker.rgb);
+        }
+        if ctx.picker.take().is_some() {
+            ctx.hover = HitTarget::None;
+            ctx.pressed = HitTarget::None;
+            ctx.repaint();
+        }
+    }
+
+    fn toggle_picker_mode(ctx: &mut SettingsContext) {
+        if let Some(picker) = ctx.picker.as_mut() {
+            picker.focus = PickerFocus::Mode;
+            picker.toggle_mode();
+        }
+        sync_picker_preview(ctx);
+        ctx.repaint();
+    }
+
+    fn current_client_size(ctx: &SettingsContext) -> (i32, i32) {
+        if ctx.window_hwnd.0.is_null() {
+            return (CLIENT_W, CLIENT_H);
+        }
+        let mut rect = RECT::default();
+        let ok = unsafe { GetClientRect(ctx.window_hwnd, &mut rect) }.is_ok();
+        let width = rect.right - rect.left;
+        let height = rect.bottom - rect.top;
+        if ok && width > 0 && height > 0 {
+            (width, height)
+        } else {
+            (CLIENT_W, CLIENT_H)
+        }
+    }
+
+    fn current_picker_layout(ctx: &SettingsContext) -> color_picker::PickerLayout {
+        let (width, height) = current_client_size(ctx);
+        color_picker::picker_layout(width, height)
+    }
+
+    fn picker_update_field_at(
+        ctx: &mut SettingsContext,
+        layout: &color_picker::PickerLayout,
+        x: i32,
+        y: i32,
+    ) {
+        let (u, v) = color_picker::field_point_from_xy(layout.field(), x, y);
+        if let Some(picker) = ctx.picker.as_mut() {
+            picker.set_field_normalized(u, v);
+        }
+        sync_picker_preview(ctx);
+    }
+
+    fn picker_update_hue_at(
+        ctx: &mut SettingsContext,
+        layout: &color_picker::PickerLayout,
+        x: i32,
+    ) {
+        let hue = color_picker::hue_from_xy(layout.hue(), x);
+        if let Some(picker) = ctx.picker.as_mut() {
+            picker.set_hue_degrees(hue);
+        }
+        sync_picker_preview(ctx);
+    }
+
+    fn picker_apply(ctx: &mut SettingsContext) {
+        let lang = ctx.lang;
+        let Some(mut picker) = ctx.picker.take() else {
+            return;
+        };
+        let mut candidate_store = ctx.host().palettes.clone();
+        let mut candidate_ui = ctx.palettes_ui.clone();
+        match color_picker::apply_picker_to_palette(
+            &mut picker,
+            &mut candidate_store,
+            &mut candidate_ui,
+        ) {
+            Ok(outcome) => match persist_palette_candidate(candidate_store, |store| {
+                store.save_to_env()
+            }) {
+                Ok(committed) => {
+                    ctx.host_mut().palettes = committed;
+                    ctx.palettes_ui = candidate_ui;
+                    ctx.last_picker_rgb = Some(picker.rgb);
+                    ctx.hover = HitTarget::None;
+                    ctx.pressed = HitTarget::None;
+                    let status_key = match outcome {
+                        ColorPrimaryOutcome::Added(_) => i18n::PALETTES_STATUS_COLOR_ADDED,
+                        ColorPrimaryOutcome::Updated(_) => i18n::PALETTES_STATUS_COLOR_UPDATED,
+                    };
+                    set_status(ctx, i18n::tr(lang, status_key), false);
+                }
+                Err(error) => {
+                    let message = i18n::tr_fmt(
+                        lang,
+                        i18n::PALETTES_SAVE_FAILED,
+                        &error.to_string(),
+                    );
+                    picker.action_error = Some(message);
+                    ctx.picker = Some(picker);
+                    ctx.repaint();
+                }
+            },
+            Err(error) => {
+                let message = color_picker::picker_apply_error_text(lang, &error);
+                picker.action_error = Some(message.to_string());
+                ctx.picker = Some(picker);
+                ctx.repaint();
+            }
+        }
+    }
+
+    fn handle_picker_click(ctx: &mut SettingsContext, x: i32, y: i32) {
+        let layout = current_picker_layout(ctx);
+        match color_picker::picker_hit_test(&layout, x, y) {
+            PickerHit::Outside | PickerHit::Close | PickerHit::Cancel => {
+                close_color_picker(ctx, true);
+            }
+            PickerHit::Card => {}
+            PickerHit::ModeOklch => {
+                if let Some(picker) = ctx.picker.as_mut() {
+                    picker.focus = PickerFocus::Mode;
+                    picker.switch_mode(PickerMode::Oklch);
+                }
+                sync_picker_preview(ctx);
+                ctx.repaint();
+            }
+            PickerHit::ModeHsv => {
+                if let Some(picker) = ctx.picker.as_mut() {
+                    picker.focus = PickerFocus::Mode;
+                    picker.switch_mode(PickerMode::Hsv);
+                }
+                sync_picker_preview(ctx);
+                ctx.repaint();
+            }
+            PickerHit::Field => {
+                if let Some(picker) = ctx.picker.as_mut() {
+                    picker.focus = PickerFocus::Field;
+                    picker.drag = Some(PickerDrag::Field);
+                }
+                picker_update_field_at(ctx, &layout, x, y);
+                ctx.pressed = HitTarget::PickerField;
+                ctx.repaint();
+            }
+            PickerHit::Hue => {
+                if let Some(picker) = ctx.picker.as_mut() {
+                    picker.focus = PickerFocus::Hue;
+                    picker.drag = Some(PickerDrag::Hue);
+                }
+                picker_update_hue_at(ctx, &layout, x);
+                ctx.pressed = HitTarget::PickerHue;
+                ctx.repaint();
+            }
+            PickerHit::Hex => {
+                if let Some(picker) = ctx.picker.as_mut() {
+                    picker.focus = PickerFocus::Hex;
+                }
+                ctx.repaint();
+            }
+            PickerHit::Primary => {
+                if let Some(picker) = ctx.picker.as_mut() {
+                    picker.focus = PickerFocus::Primary;
+                }
+                picker_apply(ctx);
+            }
+        }
+    }
+
+    fn handle_picker_key(ctx: &mut SettingsContext, vk: u32, _key_repeat: bool) {
+        let Some(focus) = ctx.picker.as_ref().map(|picker| picker.focus) else {
+            return;
+        };
+        let shift = key_down(VK_SHIFT);
+        match vk {
+            VK_ESCAPE_RECORDER => close_color_picker(ctx, true),
+            VK_TAB => {
+                if let Some(picker) = ctx.picker.as_mut() {
+                    picker.focus = picker.focus.next(shift);
+                }
+                ctx.repaint();
+            }
+            VK_RETURN => match focus {
+                PickerFocus::Close | PickerFocus::Cancel => close_color_picker(ctx, true),
+                PickerFocus::Mode => toggle_picker_mode(ctx),
+                _ => picker_apply(ctx),
+            },
+            VK_SPACE => match focus {
+                PickerFocus::Close | PickerFocus::Cancel => close_color_picker(ctx, true),
+                PickerFocus::Mode => toggle_picker_mode(ctx),
+                PickerFocus::Primary => picker_apply(ctx),
+                _ => {}
+            },
+            VK_BACK => {
+                if focus == PickerFocus::Hex {
+                    if let Some(picker) = ctx.picker.as_mut() {
+                        picker.hex_backspace();
+                    }
+                    sync_picker_preview(ctx);
+                    ctx.repaint();
+                }
+            }
+            VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN | VK_PRIOR | VK_NEXT => match focus {
+                PickerFocus::Mode => {
+                    if matches!(vk, VK_LEFT | VK_RIGHT) {
+                        toggle_picker_mode(ctx);
+                    }
+                }
+                PickerFocus::Field => {
+                    let page = matches!(vk, VK_PRIOR | VK_NEXT);
+                    let step = if page {
+                        color_picker::PICKER_FIELD_PAGE_STEP
+                    } else if shift {
+                        color_picker::PICKER_FIELD_BIG_STEP
+                    } else {
+                        color_picker::PICKER_FIELD_STEP
+                    };
+                    let (du, dv) = match vk {
+                        VK_LEFT => (-step, 0.0),
+                        VK_RIGHT => (step, 0.0),
+                        VK_UP | VK_PRIOR => (0.0, -step),
+                        _ => (0.0, step),
+                    };
+                    if let Some(picker) = ctx.picker.as_mut() {
+                        picker.nudge_field_normalized(du, dv);
+                    }
+                    sync_picker_preview(ctx);
+                    ctx.repaint();
+                }
+                PickerFocus::Hue => {
+                    let page = matches!(vk, VK_PRIOR | VK_NEXT);
+                    let step = if page {
+                        color_picker::PICKER_HUE_PAGE_STEP_DEG
+                    } else if shift {
+                        color_picker::PICKER_HUE_BIG_STEP_DEG
+                    } else {
+                        color_picker::PICKER_HUE_STEP_DEG
+                    };
+                    let delta = match vk {
+                        VK_LEFT | VK_DOWN | VK_NEXT => -step,
+                        _ => step,
+                    };
+                    if let Some(picker) = ctx.picker.as_mut() {
+                        picker.nudge_hue(delta);
+                    }
+                    sync_picker_preview(ctx);
+                    ctx.repaint();
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+
+    fn picker_hit_target(layout: &color_picker::PickerLayout, x: i32, y: i32) -> HitTarget {
+        match color_picker::picker_hit_test(layout, x, y) {
+            PickerHit::Close => HitTarget::PickerClose,
+            PickerHit::ModeOklch => HitTarget::PickerModeOklch,
+            PickerHit::ModeHsv => HitTarget::PickerModeHsv,
+            PickerHit::Field => HitTarget::PickerField,
+            PickerHit::Hue => HitTarget::PickerHue,
+            PickerHit::Hex => HitTarget::PickerHex,
+            PickerHit::Primary => HitTarget::PickerPrimary,
+            PickerHit::Cancel => HitTarget::PickerCancel,
+            PickerHit::Outside | PickerHit::Card => HitTarget::None,
+        }
     }
 
     fn stop_disarm_timer(ctx: &SettingsContext) {
@@ -2447,6 +2803,10 @@ mod platform {
     }
 
     fn current_hit_target(ctx: &SettingsContext, x: i32, y: i32) -> HitTarget {
+        if ctx.picker.is_some() {
+            let layout = current_picker_layout(ctx);
+            return picker_hit_target(&layout, x, y);
+        }
         match ctx.tab {
             SettingsTab::General => {
                 let len = ctx.host().history.len();
@@ -2468,6 +2828,7 @@ mod platform {
         }
         disarm_destructive(ctx);
         ctx.tab = tab;
+        ctx.picker = None;
         ctx.hover = HitTarget::None;
         ctx.pressed = HitTarget::None;
         if tab == SettingsTab::Palettes {
@@ -2761,6 +3122,7 @@ mod platform {
                 ctx.palettes_ui.focus = PaletteFocus::Hex;
                 ctx.repaint();
             }
+            HitTarget::ColorPickerButton => open_color_picker(ctx),
             HitTarget::ColorPrimary => palette_add_or_update(ctx),
             HitTarget::ColorRemove => palette_remove(ctx),
             HitTarget::ColorMoveLeft => palette_move(ctx, -1),
@@ -2903,6 +3265,15 @@ mod platform {
         fn new(width: i32, height: i32, background: Rgb) -> Self {
             Self {
                 canvas: Canvas::new(width, height, background),
+                texts: Vec::new(),
+                icons: Vec::new(),
+                carets: Vec::new(),
+            }
+        }
+
+        fn transparent(width: i32, height: i32) -> Self {
+            Self {
+                canvas: Canvas::transparent(width, height),
                 texts: Vec::new(),
                 icons: Vec::new(),
                 carets: Vec::new(),
@@ -3833,6 +4204,51 @@ mod platform {
         }
     }
 
+    fn paint_color_picker_trigger(
+        ctx: &SettingsContext,
+        scene: &mut Scene,
+        rect: UiRect,
+        color: Rgb,
+        enabled: bool,
+    ) {
+        let theme = &ctx.theme;
+        if !enabled {
+            let state = ControlState {
+                disabled: true,
+                ..ControlState::normal()
+            };
+            let style = ui::resolve_button_style(theme, ButtonVariant::IconOnly, state);
+            ui::paint_surface(&mut scene.canvas, rect, &style);
+            let layout = ui::button_layout(rect, ButtonVariant::IconOnly, true, false);
+            if let Some(icon_rect) = layout.leading_icon {
+                icons::draw_icon(
+                    &mut scene.canvas,
+                    Icon::ColorPicker,
+                    layout.icon_size,
+                    icon_rect.left,
+                    icon_rect.top,
+                    style.icon,
+                );
+            }
+            return;
+        }
+        let hovered = ctx.hover == HitTarget::ColorPickerButton;
+        let pressed = ctx.pressed == HitTarget::ColorPickerButton;
+        let border = if pressed || hovered {
+            (theme.accent, 2)
+        } else {
+            (theme.border, 1)
+        };
+        scene.fill_round_rect(rect, 8, color, Some(border));
+        ui::paint_icon(
+            &mut scene.canvas,
+            Icon::ColorPicker,
+            IconSize::Px16,
+            rect,
+            contrast_text(color),
+        );
+    }
+
     fn paint_color_card(ctx: &SettingsContext, scene: &mut Scene) {
         let palette_theme = &ctx.palette;
         let theme = &ctx.theme;
@@ -3978,6 +4394,13 @@ mod platform {
             .selected_color
             .map(|index| index < colors_len)
             .unwrap_or(false);
+        paint_color_picker_trigger(
+            ctx,
+            scene,
+            color_picker_button_rect(),
+            picker_trigger_color(ctx),
+            has_palette,
+        );
         let hex_focused = ctx.has_focus && ui.focus == PaletteFocus::Hex;
         let hex_field = hex_field_rect();
         let hex_hovered = ctx.hover == HitTarget::HexField;
@@ -4120,6 +4543,391 @@ mod platform {
         );
     }
 
+    fn mix_rgb(a: Rgb, b: Rgb, t: f32) -> Rgb {
+        let t = t.clamp(0.0, 1.0);
+        let mix = |x: u8, y: u8| -> u8 {
+            (f32::from(x) + (f32::from(y) - f32::from(x)) * t).round() as u8
+        };
+        Rgb::new(mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b))
+    }
+
+    fn paint_color_picker(
+        ctx: &SettingsContext,
+        scene: &mut Scene,
+        layout: &color_picker::PickerLayout,
+    ) {
+        let Some(picker) = ctx.picker.as_ref() else {
+            return;
+        };
+        let palette = &ctx.palette;
+        let theme = &ctx.theme;
+        let lang = ctx.lang;
+        let card = layout.card;
+        let shadow = mix_rgb(palette.window_bg, Rgb::new(0, 0, 0), 0.28);
+        scene.fill_round_rect(
+            UiRect::new(card.left + 2, card.top + 4, card.width, card.height).inflated(2),
+            16,
+            shadow,
+            None,
+        );
+        scene.fill_round_rect(card, 14, palette.card_bg, Some((theme.border, 1)));
+        scene.text(
+            ctx.fonts.body_strong,
+            i18n::tr(lang, i18n::PICKER_TITLE),
+            layout.title(),
+            theme.text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+        let close_state = ControlState {
+            hovered: ctx.hover == HitTarget::PickerClose,
+            pressed: ctx.pressed == HitTarget::PickerClose,
+            focused: ctx.has_focus && picker.focus == PickerFocus::Close,
+            ..ControlState::normal()
+        };
+        paint_icon_button(
+            ctx,
+            scene,
+            layout.close(),
+            Icon::X,
+            i18n::tr(lang, i18n::PICKER_CLOSE),
+            close_state,
+        );
+
+        let mode_segments = [
+            (
+                PickerMode::Oklch,
+                layout.mode_oklch(),
+                HitTarget::PickerModeOklch,
+                i18n::tr(lang, i18n::PICKER_MODE_OKLCH),
+            ),
+            (
+                PickerMode::Hsv,
+                layout.mode_hsv(),
+                HitTarget::PickerModeHsv,
+                i18n::tr(lang, i18n::PICKER_MODE_HSV),
+            ),
+        ];
+        for (mode, rect, hit, label) in mode_segments {
+            let selected = picker.mode == mode;
+            let focused = ctx.has_focus && picker.focus == PickerFocus::Mode && selected;
+            let state = ControlState {
+                hovered: ctx.hover == hit,
+                pressed: ctx.pressed == hit,
+                focused,
+                selected,
+                ..ControlState::normal()
+            };
+            let style = ui::resolve_segment_style(theme, selected, state);
+            ui::paint_surface(&mut scene.canvas, rect, &style);
+            scene.text(
+                ctx.fonts.small_strong,
+                label,
+                rect,
+                style.text,
+                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        }
+
+        let field = layout.field();
+        let field_focused = ctx.has_focus && picker.focus == PickerFocus::Field;
+        if field_focused {
+            scene.fill_round_rect(field.inflated(2), 10, theme.accent, None);
+        }
+        let mode = picker.mode;
+        let field_hue = match mode {
+            PickerMode::Oklch => picker.oklch.h,
+            PickerMode::Hsv => picker.hsv.h,
+        };
+        let field_border = if field_focused {
+            Some((theme.accent, 2))
+        } else {
+            Some((theme.border, 1))
+        };
+        scene.canvas.fill_round_rect_sampled(
+            field.left,
+            field.top,
+            field.width,
+            field.height,
+            8,
+            field_border,
+            |u, v| match mode {
+                PickerMode::Oklch => color_picker::oklch_field_sample(
+                    field_hue,
+                    f64::from(u),
+                    f64::from(v),
+                ),
+                PickerMode::Hsv => color_picker::hsv_field_sample(
+                    field_hue,
+                    f64::from(u),
+                    f64::from(v),
+                ),
+            },
+        );
+        // Subtle quarter grid inside the field.
+        for step in [0.25_f32, 0.5, 0.75] {
+            let x = field.left + (field.width as f32 * step).round() as i32;
+            let y = field.top + (field.height as f32 * step).round() as i32;
+            for py in (field.top + 2)..(field.bottom() - 2) {
+                scene.canvas.blend_pixel(x, py, theme.muted, 0.16);
+            }
+            for px in (field.left + 2)..(field.right() - 2) {
+                scene.canvas.blend_pixel(px, y, theme.muted, 0.16);
+            }
+        }
+        let (marker_u, marker_v) = match mode {
+            PickerMode::Oklch => {
+                color_picker::oklch_field_marker(picker.oklch.l, picker.oklch.c)
+            }
+            PickerMode::Hsv => color_picker::hsv_field_marker(picker.hsv.s, picker.hsv.v),
+        };
+        let marker_x = ((f64::from(field.left) + marker_u * f64::from(field.width)).round()
+            as i32)
+            .clamp(field.left + 7, field.right() - 7);
+        let marker_y = ((f64::from(field.top) + marker_v * f64::from(field.height)).round()
+            as i32)
+            .clamp(field.top + 7, field.bottom() - 7);
+        scene.fill_ellipse(
+            UiRect::new(marker_x - 7, marker_y - 7, 14, 14),
+            Rgb::new(20, 20, 20),
+            None,
+        );
+        scene.fill_ellipse(
+            UiRect::new(marker_x - 6, marker_y - 6, 12, 12),
+            Rgb::new(255, 255, 255),
+            None,
+        );
+        scene.fill_ellipse(
+            UiRect::new(marker_x - 3, marker_y - 3, 6, 6),
+            picker.rgb,
+            None,
+        );
+        scene.text(
+            ctx.fonts.tiny,
+            i18n::tr(
+                lang,
+                match mode {
+                    PickerMode::Oklch => i18n::PICKER_FIELD_OKLCH,
+                    PickerMode::Hsv => i18n::PICKER_FIELD_HSV,
+                },
+            ),
+            layout.field_label(),
+            theme.muted,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+
+        // Old/new comparison swatches.
+        scene.text(
+            ctx.fonts.tiny,
+            i18n::tr(lang, i18n::PICKER_CURRENT),
+            layout.current_label(),
+            theme.muted,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+        scene.text(
+            ctx.fonts.tiny,
+            &color_picker::picker_new_label(lang),
+            layout.new_label(),
+            theme.muted,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+        let before = picker.original;
+        let after = picker.rgb;
+        let before_rect = layout.current_swatch();
+        scene.fill_round_rect(before_rect, 8, before, Some((theme.border, 1)));
+        scene.text(
+            ctx.fonts.small,
+            &before.to_hex(),
+            before_rect,
+            contrast_text(before),
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+        let after_rect = layout.new_swatch();
+        scene.fill_round_rect(after_rect, 8, after, Some((theme.border, 1)));
+        scene.text(
+            ctx.fonts.body_strong,
+            &after.to_hex(),
+            after_rect,
+            contrast_text(after),
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+
+        // Hue rail.
+        let rail = layout.hue();
+        let hue_focused = ctx.has_focus && picker.focus == PickerFocus::Hue;
+        if hue_focused {
+            scene.fill_round_rect(rail.inflated(2), 10, theme.accent, None);
+        }
+        let rail_border = if hue_focused {
+            Some((theme.accent, 2))
+        } else {
+            Some((theme.border, 1))
+        };
+        scene.canvas.fill_round_rect_sampled(
+            rail.left,
+            rail.top,
+            rail.width,
+            rail.height,
+            8,
+            rail_border,
+            |u, _v| match mode {
+                PickerMode::Oklch => color_picker::oklch_hue_rail_sample(f64::from(u)),
+                PickerMode::Hsv => color_picker::hsv_hue_rail_sample(f64::from(u)),
+            },
+        );
+        let hue_u = color_picker::hue_rail_marker_u(picker.current_hue_deg()) as f32;
+        let hue_x = (rail.left as f32 + hue_u * rail.width as f32).round() as i32;
+        let hue_x = hue_x.clamp(rail.left + 4, rail.right() - 4);
+        scene.fill_round_rect(
+            UiRect::new(hue_x - 4, rail.top - 2, 8, rail.height + 4),
+            4,
+            Rgb::new(255, 255, 255),
+            Some((Rgb::new(20, 20, 20), 1)),
+        );
+        scene.text(
+            ctx.fonts.tiny,
+            i18n::tr(lang, i18n::PICKER_HUE),
+            layout.hue_label(),
+            theme.muted,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+
+        // HEX field.
+        scene.text(
+            ctx.fonts.small_strong,
+            i18n::tr(lang, i18n::FORMAT_HEX),
+            layout.hex_label(),
+            theme.muted,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+        let hex_rect = layout.hex();
+        let hex_focused = ctx.has_focus && picker.focus == PickerFocus::Hex;
+        let hex_style = ui::resolve_text_field_style(
+            theme,
+            TextFieldState {
+                focused: hex_focused,
+                hovered: ctx.hover == HitTarget::PickerHex,
+                pressed: ctx.pressed == HitTarget::PickerHex,
+                disabled: false,
+                invalid: picker.hex_error,
+            },
+        );
+        ui::paint_text_field(&mut scene.canvas, hex_rect, &hex_style);
+        let hex_layout = ui::text_field_layout(hex_rect);
+        if picker.hex_text.is_empty() {
+            scene.text(
+                ctx.fonts.body,
+                i18n::tr(lang, i18n::PALETTES_HEX_PLACEHOLDER),
+                hex_layout.text_rect,
+                hex_style.placeholder,
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        } else {
+            scene.text(
+                ctx.fonts.body_strong,
+                &picker.hex_text,
+                hex_layout.text_rect,
+                hex_style.text,
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        }
+        if hex_focused {
+            scene.caret(
+                ctx.fonts.body_strong,
+                &picker.hex_text,
+                hex_layout.caret_left,
+                hex_layout.caret_top,
+                hex_layout.caret_height,
+                hex_layout.caret_max_right,
+                hex_style.caret,
+            );
+        }
+
+        if let Some(error) = picker.visible_error(lang) {
+            scene.text(
+                ctx.fonts.small,
+                &error,
+                layout.status(),
+                theme.error,
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        } else {
+            scene.text(
+                ctx.fonts.small,
+                i18n::tr(lang, i18n::PICKER_HINT),
+                layout.status(),
+                theme.muted,
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        }
+
+        let readouts = picker.readouts();
+        let readout_lines = [
+            (
+                layout.readout_rgb(),
+                i18n::tr(lang, i18n::FORMAT_RGB),
+                readouts.rgb.as_str(),
+            ),
+            (
+                layout.readout_hsl(),
+                i18n::tr(lang, i18n::FORMAT_HSL),
+                readouts.hsl.as_str(),
+            ),
+            (
+                layout.readout_oklch(),
+                i18n::tr(lang, i18n::PICKER_OKLCH),
+                readouts.oklch.as_str(),
+            ),
+        ];
+        for (rect, label, value) in readout_lines {
+            let line = format!("{label}  {value}");
+            scene.text(
+                ctx.fonts.small,
+                &line,
+                rect,
+                theme.muted,
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        }
+
+        let primary_rect = layout.primary();
+        let primary_label = i18n::tr(lang, picker.primary_label_key());
+        let primary_icon = if picker.editing {
+            Icon::Check
+        } else {
+            Icon::Plus
+        };
+        paint_kit_button(
+            ctx,
+            scene,
+            primary_rect,
+            primary_label,
+            ButtonVariant::Primary,
+            ControlState {
+                hovered: ctx.hover == HitTarget::PickerPrimary,
+                pressed: ctx.pressed == HitTarget::PickerPrimary,
+                focused: ctx.has_focus && picker.focus == PickerFocus::Primary,
+                ..ControlState::normal()
+            },
+            Some(primary_icon),
+            None,
+        );
+        paint_kit_button(
+            ctx,
+            scene,
+            layout.cancel(),
+            i18n::tr(lang, i18n::PALETTES_CANCEL),
+            ButtonVariant::Secondary,
+            ControlState {
+                hovered: ctx.hover == HitTarget::PickerCancel,
+                pressed: ctx.pressed == HitTarget::PickerCancel,
+                focused: ctx.has_focus && picker.focus == PickerFocus::Cancel,
+                ..ControlState::normal()
+            },
+            None,
+            None,
+        );
+    }
+
     fn paint_footer(ctx: &SettingsContext, scene: &mut Scene) {
         let palette = &ctx.palette;
         scene.fill_rect(footer_line_rect(), palette.card_border);
@@ -4174,6 +4982,49 @@ mod platform {
         scene
     }
 
+    fn paint_picker_scene(ctx: &SettingsContext, width: i32, height: i32) -> Option<Scene> {
+        ctx.picker.as_ref()?;
+        let layout = color_picker::picker_layout(width, height);
+        let mut scene = Scene::transparent(width.max(0), height.max(0));
+        paint_color_picker(ctx, &mut scene, &layout);
+        Some(scene)
+    }
+
+    fn composite_canvas_over_bits(
+        bits: *mut u8,
+        width: i32,
+        height: i32,
+        canvas: &Canvas,
+    ) {
+        if bits.is_null()
+            || width <= 0
+            || height <= 0
+            || canvas.width() != width
+            || canvas.height() != height
+        {
+            return;
+        }
+        let total = width as usize * height as usize;
+        let pixels = canvas.pixels();
+        for index in 0..total {
+            let src = &pixels[index * 4..index * 4 + 4];
+            let alpha = src[3];
+            if alpha == 0 {
+                continue;
+            }
+            unsafe {
+                let ptr = bits.add(index * 4);
+                let dst = [*ptr, *ptr.add(1), *ptr.add(2), *ptr.add(3)];
+                let out = crate::raster::blend_over(
+                    dst,
+                    Rgb::new(src[2], src[1], src[0]),
+                    f32::from(alpha) / 255.0,
+                );
+                std::ptr::copy_nonoverlapping(out.as_ptr(), ptr, 4);
+            }
+        }
+    }
+
     fn paint_window(ctx: &SettingsContext, hwnd: HWND) {
         unsafe {
             let mut paint = windows::Win32::Graphics::Gdi::PAINTSTRUCT::default();
@@ -4221,6 +5072,15 @@ mod platform {
                     if !mem_dc.0.is_null() {
                         let old = SelectObject(mem_dc, HGDIOBJ(bitmap.0));
                         scene.paint_overlay(mem_dc);
+                        if let Some(picker_scene) = paint_picker_scene(ctx, width, height) {
+                            composite_canvas_over_bits(
+                                bits as *mut u8,
+                                width,
+                                height,
+                                &picker_scene.canvas,
+                            );
+                            picker_scene.paint_overlay(mem_dc);
+                        }
                         let _ = BitBlt(hdc, 0, 0, width, height, mem_dc, 0, 0, SRCCOPY);
                         SelectObject(mem_dc, old);
                         let _ = DeleteDC(mem_dc);
@@ -4270,6 +5130,9 @@ mod platform {
                 WM_KILLFOCUS => {
                     ctx.has_focus = false;
                     disarm_destructive(ctx);
+                    if ctx.picker.is_some() {
+                        close_color_picker(ctx, true);
+                    }
                     if ctx.recording {
                         cancel_recording(ctx, false);
                     } else {
@@ -4279,6 +5142,14 @@ mod platform {
                 }
                 WM_MOUSEMOVE => {
                     let (x, y) = lparam_xy(lparam);
+                    if let Some(drag) = ctx.picker.as_ref().and_then(|picker| picker.drag) {
+                        let layout = current_picker_layout(ctx);
+                        match drag {
+                            PickerDrag::Field => picker_update_field_at(ctx, &layout, x, y),
+                            PickerDrag::Hue => picker_update_hue_at(ctx, &layout, x),
+                        }
+                        ctx.repaint();
+                    }
                     let target = current_hit_target(ctx, x, y);
                     if ctx.hover != target {
                         ctx.hover = target;
@@ -4306,8 +5177,12 @@ mod platform {
                 }
                 WM_LBUTTONDOWN => {
                     let (x, y) = lparam_xy(lparam);
-                    let target = current_hit_target(ctx, x, y);
                     let _ = unsafe { SetFocus(hwnd) };
+                    if ctx.picker.is_some() {
+                        handle_picker_click(ctx, x, y);
+                        return LRESULT(0);
+                    }
+                    let target = current_hit_target(ctx, x, y);
                     if ctx.tab == SettingsTab::Palettes {
                         if ctx.destructive.armed() == DestructiveKind::DeletePalette
                             && target != HitTarget::PaletteDelete
@@ -4357,6 +5232,7 @@ mod platform {
                             HitTarget::ColorPagePrev => PaletteFocus::PagePrev,
                             HitTarget::ColorPageNext => PaletteFocus::PageNext,
                             HitTarget::HexField => PaletteFocus::Hex,
+                            HitTarget::ColorPickerButton => PaletteFocus::Hex,
                             HitTarget::ColorPrimary => PaletteFocus::Primary,
                             HitTarget::ColorRemove => PaletteFocus::Remove,
                             HitTarget::ColorMoveLeft => PaletteFocus::MoveLeft,
@@ -4376,8 +5252,17 @@ mod platform {
                     return LRESULT(0);
                 }
                 WM_LBUTTONUP => {
+                    let mut changed = false;
+                    if let Some(picker) = ctx.picker.as_mut()
+                        && picker.drag.take().is_some()
+                    {
+                        changed = true;
+                    }
                     if ctx.pressed != HitTarget::None {
                         ctx.pressed = HitTarget::None;
+                        changed = true;
+                    }
+                    if changed {
                         ctx.repaint();
                     }
                     return LRESULT(0);
@@ -4386,6 +5271,9 @@ mod platform {
                     let (x, y) = lparam_xy(lparam);
                     let target = current_hit_target(ctx, x, y);
                     let _ = unsafe { SetFocus(hwnd) };
+                    if ctx.picker.is_some() {
+                        return LRESULT(0);
+                    }
                     if ctx.tab == SettingsTab::Palettes
                         && let HitTarget::ColorTile(index) = target
                     {
@@ -4403,6 +5291,10 @@ mod platform {
                     let repeat = key_press_is_repeat(lparam.0);
                     if ctx.recording {
                         let _ = handle_recorder_key(ctx, vk);
+                        return LRESULT(0);
+                    }
+                    if ctx.picker.is_some() {
+                        handle_picker_key(ctx, vk, repeat);
                         return LRESULT(0);
                     }
                     if vk == VK_TAB && key_down(VK_CONTROL) {
@@ -4509,6 +5401,22 @@ mod platform {
                     }
                 }
                 WM_CHAR | WM_SYSCHAR => {
+                    if ctx.picker.is_some() {
+                        let code = wparam.0 as u32;
+                        if let Some(ch) = char::from_u32(code)
+                            && !ch.is_control()
+                            && ctx.picker.as_ref().is_some_and(|picker| {
+                                picker.focus == PickerFocus::Hex
+                            })
+                        {
+                            if let Some(picker) = ctx.picker.as_mut() {
+                                picker.push_hex_char(ch);
+                            }
+                            sync_picker_preview(ctx);
+                            ctx.repaint();
+                        }
+                        return LRESULT(0);
+                    }
                     if ctx.tab == SettingsTab::Palettes && !ctx.recording {
                         let code = wparam.0 as u32;
                         if let Some(ch) = char::from_u32(code)
@@ -4533,6 +5441,7 @@ mod platform {
                 WM_CLOSE => {
                     ctx.recording = false;
                     disarm_destructive(ctx);
+                    ctx.picker = None;
                     ctx.hover = HitTarget::None;
                     ctx.pressed = HitTarget::None;
                     unsafe {
@@ -5776,6 +6685,7 @@ mod tests {
             ("palette name cancel", palette_name_cancel_rect()),
             ("color page prev", color_page_prev_rect()),
             ("color page next", color_page_next_rect()),
+            ("color picker trigger", color_picker_button_rect()),
             ("hex field", hex_field_rect()),
             ("color primary", color_primary_rect()),
             ("color remove", color_remove_rect()),
@@ -5811,6 +6721,49 @@ mod tests {
         assert!(palette_chip_target_rect(0).bottom() <= palette_chip_rect(0).bottom());
         assert!(history_title_rect().right() <= clear_history_rect().left);
         assert!(history_helper_rect().right() <= clear_history_rect().left);
+    }
+
+    #[test]
+    fn color_picker_trigger_sits_next_to_hex_and_is_hit_testable() {
+        let card = color_card_rect();
+        let trigger = color_picker_button_rect();
+        let hex = hex_field_rect();
+        let primary = color_primary_rect();
+        assert_inside(trigger, card, "color picker trigger");
+        assert!(trigger.width >= 24 && trigger.height >= 24);
+        assert!(trigger.right() <= hex.left);
+        assert!(hex.right() <= primary.left);
+        assert!(hex.width >= 100, "HEX field keeps room for #rrggbb");
+
+        let mut store = PaletteStore::defaults();
+        let mut ui = PalettesUi::new(&store);
+        assert_eq!(
+            palettes_hit_test(
+                trigger.left + trigger.width / 2,
+                trigger.top + trigger.height / 2,
+                &store,
+                &ui,
+            ),
+            HitTarget::ColorPickerButton
+        );
+        // Clicking the trigger does not steal the hex field hit area.
+        assert_eq!(
+            palettes_hit_test(hex.left + 2, hex.top + 2, &store, &ui),
+            HitTarget::HexField
+        );
+        // With no palette selected the trigger/hex/primary are inert.
+        store.palettes.clear();
+        store.active = None;
+        ui.sync(&store);
+        assert_eq!(
+            palettes_hit_test(
+                trigger.left + trigger.width / 2,
+                trigger.top + trigger.height / 2,
+                &store,
+                &ui,
+            ),
+            HitTarget::None
+        );
     }
 
     #[test]

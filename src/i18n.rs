@@ -189,6 +189,21 @@ pub const PALETTES_ERROR_DUPLICATE_COLOR: &str = "palettes.error.duplicate_color
 pub const PALETTES_ERROR_OUT_OF_RANGE: &str = "palettes.error.out_of_range";
 pub const PALETTES_ERROR_LAST_PALETTE: &str = "palettes.error.last_palette";
 
+pub const PICKER_TITLE: &str = "picker.title";
+pub const PICKER_CLOSE: &str = "picker.close";
+pub const PICKER_OPEN: &str = "picker.open";
+pub const PICKER_MODE_OKLCH: &str = "picker.mode.oklch";
+pub const PICKER_MODE_HSV: &str = "picker.mode.hsv";
+pub const PICKER_CURRENT: &str = "picker.current";
+pub const PICKER_NEW: &str = "picker.new";
+pub const PICKER_PREVIEW: &str = "picker.preview";
+pub const PICKER_OKLCH: &str = "picker.oklch";
+pub const PICKER_INVALID_HEX: &str = "picker.invalid_hex";
+pub const PICKER_HINT: &str = "picker.hint";
+pub const PICKER_FIELD_OKLCH: &str = "picker.field.oklch";
+pub const PICKER_FIELD_HSV: &str = "picker.field.hsv";
+pub const PICKER_HUE: &str = "picker.hue";
+
 const EN_TABLE: &[(&str, &str)] = &[
     (TRAY_PICK, "Pick color"),
     (TRAY_SETTINGS, "Settings"),
@@ -350,6 +365,20 @@ const EN_TABLE: &[(&str, &str)] = &[
     (PALETTES_ERROR_DUPLICATE_COLOR, "That colour is already in this palette."),
     (PALETTES_ERROR_OUT_OF_RANGE, "That item no longer exists."),
     (PALETTES_ERROR_LAST_PALETTE, "At least one palette must remain."),
+    (PICKER_TITLE, "Colour picker"),
+    (PICKER_CLOSE, "Close"),
+    (PICKER_OPEN, "Open colour picker"),
+    (PICKER_MODE_OKLCH, "OKLCH"),
+    (PICKER_MODE_HSV, "HSV"),
+    (PICKER_CURRENT, "Current"),
+    (PICKER_NEW, "New"),
+    (PICKER_PREVIEW, "Preview"),
+    (PICKER_OKLCH, "OKLCH"),
+    (PICKER_INVALID_HEX, "Invalid HEX — use #rrggbb."),
+    (PICKER_HINT, "Drag or arrows · Enter applies · Esc cancels"),
+    (PICKER_FIELD_OKLCH, "Lightness / Chroma"),
+    (PICKER_FIELD_HSV, "Saturation / Value"),
+    (PICKER_HUE, "Hue"),
 ];
 
 const ES_TABLE: &[(&str, &str)] = &[
@@ -512,6 +541,20 @@ const ES_TABLE: &[(&str, &str)] = &[
     (PALETTES_ERROR_DUPLICATE_COLOR, "Ese color ya está en esta paleta."),
     (PALETTES_ERROR_OUT_OF_RANGE, "Ese elemento ya no existe."),
     (PALETTES_ERROR_LAST_PALETTE, "Debe quedar al menos una paleta."),
+    (PICKER_TITLE, "Selector de color"),
+    (PICKER_CLOSE, "Cerrar"),
+    (PICKER_OPEN, "Abrir selector de color"),
+    (PICKER_MODE_OKLCH, "OKLCH"),
+    (PICKER_MODE_HSV, "HSV"),
+    (PICKER_CURRENT, "Actual"),
+    (PICKER_NEW, "Nuevo"),
+    (PICKER_PREVIEW, "Vista previa"),
+    (PICKER_OKLCH, "OKLCH"),
+    (PICKER_INVALID_HEX, "HEX no válido: usa #rrggbb."),
+    (PICKER_HINT, "Arrastra o flechas · Intro aplica · Esc cancela"),
+    (PICKER_FIELD_OKLCH, "Luminosidad / Cromo"),
+    (PICKER_FIELD_HSV, "Saturación / Valor"),
+    (PICKER_HUE, "Tono"),
 ];
 
 pub fn lookup(lang: Lang, key: &str) -> Option<&'static str> {
@@ -1206,6 +1249,76 @@ mod tests {
         assert_eq!(tr(Lang::En, OVERLAY_HARMONY_WCAG_AA), "AA");
         assert_eq!(tr(Lang::Es, OVERLAY_HARMONY_WCAG_AAA), "AAA");
         assert_eq!(tr(Lang::En, "overlay.harmony.missing"), "overlay.harmony.missing");
+    }
+
+    #[test]
+    fn color_picker_strings_are_localized_and_fallback_works() {
+        assert_eq!(tr(Lang::En, PICKER_TITLE), "Colour picker");
+        assert_eq!(tr(Lang::Es, PICKER_TITLE), "Selector de color");
+        assert_eq!(tr(Lang::En, PICKER_CURRENT), "Current");
+        assert_eq!(tr(Lang::Es, PICKER_CURRENT), "Actual");
+        assert_eq!(tr(Lang::En, PICKER_NEW), "New");
+        assert_eq!(tr(Lang::Es, PICKER_NEW), "Nuevo");
+        assert_eq!(tr(Lang::En, PICKER_PREVIEW), "Preview");
+        assert_eq!(tr(Lang::Es, PICKER_PREVIEW), "Vista previa");
+        assert_eq!(tr(Lang::En, PICKER_MODE_OKLCH), "OKLCH");
+        assert_eq!(tr(Lang::En, PICKER_MODE_HSV), "HSV");
+        assert_eq!(tr(Lang::En, PICKER_OKLCH), "OKLCH");
+        assert_eq!(tr(Lang::En, PICKER_HUE), "Hue");
+        assert_eq!(tr(Lang::Es, PICKER_HUE), "Tono");
+        assert_eq!(
+            tr(Lang::En, PICKER_FIELD_OKLCH),
+            "Lightness / Chroma"
+        );
+        assert_eq!(
+            tr(Lang::Es, PICKER_FIELD_OKLCH),
+            "Luminosidad / Cromo"
+        );
+        assert_eq!(
+            tr(Lang::En, PICKER_FIELD_HSV),
+            "Saturation / Value"
+        );
+        assert_eq!(
+            tr(Lang::Es, PICKER_FIELD_HSV),
+            "Saturación / Valor"
+        );
+        assert_eq!(tr(Lang::En, PICKER_INVALID_HEX), "Invalid HEX — use #rrggbb.");
+        assert_eq!(
+            tr(Lang::Es, PICKER_INVALID_HEX),
+            "HEX no válido: usa #rrggbb."
+        );
+        assert_eq!(
+            tr(Lang::En, PICKER_HINT),
+            "Drag or arrows · Enter applies · Esc cancels"
+        );
+        assert_eq!(
+            tr(Lang::Es, PICKER_HINT),
+            "Arrastra o flechas · Intro aplica · Esc cancela"
+        );
+        assert_eq!(tr(Lang::En, PICKER_OPEN), "Open colour picker");
+        assert_eq!(tr(Lang::Es, PICKER_OPEN), "Abrir selector de color");
+        assert_eq!(tr(Lang::En, PICKER_CLOSE), "Close");
+        assert_eq!(tr(Lang::Es, PICKER_CLOSE), "Cerrar");
+        for key in [
+            PICKER_TITLE,
+            PICKER_CLOSE,
+            PICKER_OPEN,
+            PICKER_MODE_OKLCH,
+            PICKER_MODE_HSV,
+            PICKER_CURRENT,
+            PICKER_NEW,
+            PICKER_PREVIEW,
+            PICKER_OKLCH,
+            PICKER_INVALID_HEX,
+            PICKER_HINT,
+            PICKER_FIELD_OKLCH,
+            PICKER_FIELD_HSV,
+            PICKER_HUE,
+        ] {
+            assert!(lookup(Lang::En, key).is_some(), "missing EN for {key}");
+            assert!(lookup(Lang::Es, key).is_some(), "missing ES for {key}");
+        }
+        assert_eq!(tr(Lang::Es, "picker.missing"), "picker.missing");
     }
 
     #[test]

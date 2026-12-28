@@ -192,6 +192,22 @@ impl Canvas {
         }
     }
 
+    /// Blends a single pixel with `coverage` (source-over, clipped to bounds).
+    pub fn blend_pixel(&mut self, x: i32, y: i32, color: Rgb, coverage: f32) {
+        let alpha = coverage.clamp(0.0, 1.0);
+        if alpha <= 0.0 {
+            return;
+        }
+        self.composite(
+            x,
+            y,
+            f32::from(color.b) * alpha,
+            f32::from(color.g) * alpha,
+            f32::from(color.r) * alpha,
+            alpha,
+        );
+    }
+
     fn composite(&mut self, x: i32, y: i32, src_b: f32, src_g: f32, src_r: f32, src_a: f32) {
         if src_a <= 0.0 || x < 0 || y < 0 || x >= self.width || y >= self.height {
             return;
@@ -274,6 +290,68 @@ impl Canvas {
                 let px = x as f32 + 0.5;
                 let distance = ellipse_sdf(px, py, center_x, center_y, half_width, half_height);
                 self.composite_shape(x, y, distance, fill, border);
+            }
+        }
+    }
+
+    /// Fills (and optionally strokes) a rounded rectangle with a per-pixel
+    /// sampled colour. `sample` receives normalised pixel-centre coordinates
+    /// `(u, v)` in `0..=1` relative to the rect.
+    #[allow(clippy::too_many_arguments)]
+    pub fn fill_round_rect_sampled<F>(
+        &mut self,
+        left: i32,
+        top: i32,
+        width: i32,
+        height: i32,
+        radius: i32,
+        border: Option<(Rgb, i32)>,
+        mut sample: F,
+    ) where
+        F: FnMut(f32, f32) -> Rgb,
+    {
+        if width <= 0 || height <= 0 || self.width <= 0 || self.height <= 0 {
+            return;
+        }
+        let half_width = width as f32 / 2.0;
+        let half_height = height as f32 / 2.0;
+        let center_x = left as f32 + half_width;
+        let center_y = top as f32 + half_height;
+        let radius = (radius.max(0) as f32).min(half_width).min(half_height);
+        let x_start = left.max(0);
+        let y_start = top.max(0);
+        let x_end = (left + width).min(self.width);
+        let y_end = (top + height).min(self.height);
+        for y in y_start..y_end {
+            let py = y as f32 + 0.5;
+            let v = ((py - top as f32) / height as f32).clamp(0.0, 1.0);
+            for x in x_start..x_end {
+                let px = x as f32 + 0.5;
+                let u = ((px - left as f32) / width as f32).clamp(0.0, 1.0);
+                let distance =
+                    rounded_rect_sdf(px, py, center_x, center_y, half_width, half_height, radius);
+                let outer = coverage(distance);
+                if outer <= 0.0 {
+                    continue;
+                }
+                let fill = sample(u, v);
+                let (src_b, src_g, src_r) = match border {
+                    Some((border_color, border_width)) if border_width > 0 => {
+                        let inner = coverage(distance + border_width as f32).min(outer);
+                        let ring = (outer - inner).max(0.0);
+                        (
+                            f32::from(border_color.b) * ring + f32::from(fill.b) * inner,
+                            f32::from(border_color.g) * ring + f32::from(fill.g) * inner,
+                            f32::from(border_color.r) * ring + f32::from(fill.r) * inner,
+                        )
+                    }
+                    _ => (
+                        f32::from(fill.b) * outer,
+                        f32::from(fill.g) * outer,
+                        f32::from(fill.r) * outer,
+                    ),
+                };
+                self.composite(x, y, src_b, src_g, src_r, outer);
             }
         }
     }
@@ -427,6 +505,50 @@ mod tests {
         assert_eq!(canvas.pixel(3, 10).unwrap()[3], 255);
         assert_eq!(canvas.pixel(26, 10).unwrap()[3], 255);
         assert_eq!(canvas.pixel(15, 3).unwrap()[3], 255);
+    }
+
+    #[test]
+    fn sampled_round_rect_paints_gradient_border_and_aa_edges() {
+        let mut canvas = Canvas::transparent(20, 20);
+        canvas.fill_round_rect_sampled(
+            2,
+            2,
+            16,
+            16,
+            4,
+            Some((Rgb::new(0, 255, 0), 2)),
+            |u, _v| Rgb::new((u * 255.0).round() as u8, 0, 0),
+        );
+        assert_eq!(canvas.pixel(0, 0).unwrap()[3], 0);
+        assert_eq!(canvas.pixel(2, 10).unwrap(), [0, 255, 0, 255]);
+        assert_eq!(canvas.pixel(17, 10).unwrap(), [0, 255, 0, 255]);
+        let center = canvas.pixel(10, 10).unwrap();
+        assert_eq!(center[1], 0, "green channel comes from sampled fill");
+        assert_eq!(center[3], 255);
+        assert!(center[2] > 100, "red channel sampled from u");
+        let mut partial = false;
+        for y in 2..7 {
+            for x in 2..7 {
+                let alpha = canvas.pixel(x, y).unwrap()[3];
+                if alpha > 0 && alpha < 255 {
+                    partial = true;
+                }
+            }
+        }
+        assert!(partial, "sampled rounded corners keep AA coverage");
+    }
+
+    #[test]
+    fn blend_pixel_alpha_and_clipping() {
+        let mut canvas = Canvas::new(4, 4, Rgb::new(0, 0, 0));
+        canvas.blend_pixel(1, 1, Rgb::new(255, 255, 255), 0.5);
+        let pixel = canvas.pixel(1, 1).unwrap();
+        assert_eq!(pixel, [128, 128, 128, 255]);
+        canvas.blend_pixel(1, 1, Rgb::new(255, 255, 255), 0.0);
+        assert_eq!(canvas.pixel(1, 1).unwrap(), [128, 128, 128, 255]);
+        canvas.blend_pixel(-5, -5, Rgb::new(255, 255, 255), 1.0);
+        canvas.blend_pixel(99, 99, Rgb::new(255, 255, 255), 1.0);
+        assert_eq!(canvas.pixel(0, 0).unwrap(), [0, 0, 0, 255]);
     }
 
     #[test]
