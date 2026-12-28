@@ -221,8 +221,8 @@ L36 (user): same request verbatim as S18 (research + design first; no coding unt
 | T12c | UI component kit (buttons/switch/segmented/chip/tile/textfield/popover/slider/toast) + Tabler icons pipeline/licence + settings integration | S18, S15, S10 | deferred | d81a575 |
 | T12d | ColorPicker popover in Settings Palettes (2D field + hue rail + inputs + preview) integrated with add/edit colour | S18, S9, S15, S10 | deferred | 91c30e7 |
 | T12e | Docs/screenshots, version/local release prep, review, manual test; deploy only after user OK | S18, S10 | deferred | 2767af8 |
-| T13a | Expressive Canvas: Harmony selection-as-reference + expressive Harmony and palette overlay (overlay.rs, i18n.rs, raster.rs) + tests | S19, S20, S21, S22 | gentle-ai-worker | pending |
-| T13b | Expressive Canvas: Settings window and ColorPicker restyled (settings_window.rs, color_picker.rs, ui.rs, look.rs) + tests | S19, S21, S22 | gentle-ai-worker | pending |
+| T13a | Expressive Canvas: Harmony selection-as-reference + expressive Harmony and palette overlay (overlay.rs, i18n.rs, raster.rs) + tests | S19, S20, S21, S22 | gentle-ai-worker | fc65830 |
+| T13b | Expressive Canvas: Settings window and ColorPicker restyled (settings_window.rs, color_picker.rs, ui.rs, look.rs) + tests | S19, S21, S22 | gentle-ai-worker | 57208c4 |
 | T13d | Parent visual verification, docs/screenshots/manifest/local zip for expressive 0.2.0 | S19, S21, S22, S10 | deferred | pending |
 
 L37 (answers): harmony key = "H"; picker = "Ambos con toggle OKLCH / HSV"; patterns = "Rueda + tonal + neutro + contraste (recomendado)" (10 schemes, CVD later); apply = "A agrega al target (recomendado)". Design doc updated (docs/design/harmony-and-ui-kit.md); no code yet, awaiting go-ahead.
@@ -242,3 +242,5 @@ L43 (evidence): T12e docs/manifest updated for Harmony H, Tabler/UI kit, ColorPi
 L44 (user request, verbatim): "La UI aún no me convence del todo y no se puede hacer selección de un color en em modo de menú de armonía, ¿qué te parece si mejoramos la UI basándonos en la UX de Material: https://m3.material.io/" — Clarified: selecting a harmony colour must set it as the reference colour for generating the harmony complements; first produce a visual mockup before touching Rust. Design directions written to `design/mrpicker-material3/` (design.json + 01-tonal-dock.html, 02-expressive-canvas.html, 03-compact-utility.html); all three implement interactive click-to-reference-base; awaiting user choice.
 
 L45 (user): "La expressive" — chosen artboard `design/mrpicker-material3/02-expressive-canvas.html` (M3 Expressive Canvas); others remain alternatives. Handoff via gentle_design implement; implemented locally in T13a/T13b, no deploy until user tests (L32).
+
+L46 (evidence): T13a/T13b Expressive Canvas implemented locally: Harmony click/arrow/digit selection promotes derived token to reference base and regenerates orbit; Enter/Space copies reference; clickable scheme chips + Copy/Add reference/Add all actions; expressive orbit card + palette panel; warm plum/amber overlay palette aligned with Settings; Expressive Settings + ColorPicker (560x700, OKLCH/HSV, clamping); 312 tests pass, clippy clean; visual smoke verified palette, Harmony click/keyboard/chip/copy toast, Settings General/Palettes, ColorPicker; no deploy (L32).
