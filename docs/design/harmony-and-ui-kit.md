@@ -1,6 +1,8 @@
-# Colour harmony menu, colour-theory engine and UI component kit — design proposal
+# Colour harmony menu, colour-theory engine and UI component kit — design and implementation
 
-Status: draft for review before coding (0.2 attempt, no source changes yet).
+Status: T12a–T12d implemented locally in mrpicker 0.2.0; T12e documentation and
+manifest updated locally. Pending user test and deploy: 0.2.0 is not published
+yet and dedicated Harmony/ColorPicker screenshots are still pending.
 Inputs: user request L36; research handoff on colour theory, harmony papers, UI patterns and Tabler Icons.
 
 ## 1. Research summary (what we build on)
@@ -37,8 +39,9 @@ Inputs: user request L36; research handoff on colour theory, harmony papers, UI 
   future previews, not generation. [DOI](https://doi.org/10.1145/2766978)
 
 ### 1.3 Schemes and patterns beyond the hue wheel
-- **Hue templates (OKLCH offsets):** complementary 180°; analogous ±30°/±60°; split-complementary
-  ±150°; triadic +120/240°; tetradic +90/180/270°; square; monochromatic (same hue, vary L/C).
+- **Hue templates (OKLCH offsets):** complementary 180°; analogous ±30°; split-complementary
+  150°/210°; triadic +120/+240°; tetradic +60/+180/+240°; square +90/+180/+270°; monochromatic
+  (same hue, vary L/C).
 - **Tonal ramps (non-wheel):** Material/HCT-style tones (e.g. 10/20/…/95/99 at fixed hue/chroma) and
   Munsell/PCCS-inspired value/chroma rows — best for lightness/contrast work.
 - **Neutral + accent:** low-chroma neutral strip plus one or two accent slots derived from the base.
@@ -68,107 +71,128 @@ Inputs: user request L36; research handoff on colour theory, harmony papers, UI 
 Single hotkey remains **`Ctrl+Alt+C`**. The overlay palette panel (T11a) is unchanged for normal picking.
 A distinct key opens a **Harmony menu** (another panel/state of the same overlay, no second global hotkey).
 
-### 2.1 Entry and base colour
-- Key: **`H`** (Harmony) toggles the Harmony panel while the overlay is open (recommended; alternative:
-  `W` for wheel). `Esc`/`H` returns to the picker; the picker hotkey again closes everything.
-- **Base colour**:
-  - if a palette swatch is selected in the palette panel → that swatch;
-  - else the live colour under the loupe (the colour currently shown in the loupe header);
-  - after a screen pick confirmation, `H` opens harmony for the picked colour before closing.
+### 2.1 Entry and base colour (implemented)
+- Key: **`H`** (Harmony) toggles the Harmony panel while the `Ctrl+Alt+C` overlay is open. `H` or `Esc`
+  returns to the picker panel; the pick hotkey, `Esc` in the picker or right-click closes the overlay.
+  `H` pressed during the screen-pick confirmation opens Harmony for the confirmation colour and ends the
+  confirmation countdown.
+- **Base colour priority** (`resolve_harmony_base`):
+  1. the active screen-pick confirmation colour;
+  2. a palette swatch hovered by the pointer;
+  3. the selected palette swatch while the pointer is over the palette panel;
+  4. the last copied/selected palette swatch (cleared when the pointer leaves the panel);
+  5. the live colour under the loupe (same value as the loupe header).
 - `H` never changes the target palette or copies anything; it only changes the overlay view.
 
-### 2.2 Harmony panel (design)
-A single larger card replacing the bottom palette panel area (fixed, same stationary rules; loupe
-clamped above it; no auto-move bug):
-- **Centre**: selected base colour as a large swatch/disk (HEX/format label below).
-- **Around**: derived tokens placed on a ring by hue angle offset (e.g. 0° base, 180° complement) with
-  subtle connector arcs/lines; each token is a rounded swatch with role label/offset and hex on hover.
-- **Scheme selector** (top strip/chips): `Complementary`, `Analogous`, `Split`, `Triad`, `Tetrad`,
-  `Square`, `Monochrome`, `Tonal ramp`, `Neutral + accent`, `Contrast pairs` — localized EN/ES.
-  `Tab`/`Shift+Tab` cycles schemes inside Harmony mode (palette `Tab` switching remains only in the normal
-  palette panel; entering Harmony switches `Tab` meaning, hint says so).
-- **View variants by pattern**:
-  - Hue schemes (Complementary/Analogous/Split/Triad/Tetrad/Square): radial ring around centre.
-  - Monochrome: vertical/swatch ramp of L/C variants around the base.
-  - Tonal ramp: tone row/grid (e.g. 10/20/…/90/99 at fixed hue; neutral row) selectable per token.
-  - Neutral + accent: neutral strip + accent chip variant.
-  - Contrast pairs: base on light/dark candidates with WCAG ratio badges (e.g. 7.2:1 AA).
-- **Details line**: selected token hex + role + contrast ratio if available; `Copied #hex` toast on copy;
-  `Added N colours to <palette>` on apply.
-- **Actions/keys inside Harmony**:
-  - `H` / `Esc`: back to picker panel / close.
-  - `Tab`/`Shift+Tab`: cycle harmony pattern/scheme; wheel also cycles.
-  - `←`/`→`: move selection among derived tokens (ring order / row); `↑`/`↓`: move across tone rows or
-    contrast direction where applicable.
-  - `Enter`/`Space`: copy selected token (formatted default format), keep panel open with toast + history.
-  - `1–9/0`: copy derived token #1–#10.
-  - `A`: append all generated tokens (base + derived, deduped, normalized) to the **target palette**
-    (same 64 cap; cap/full message; no evict) and keep panel open with status; does not switch palette.
-  - Click token copies (same as Enter); hover shows hex/role and previews.
-- **Performance (S7)**: harmony panel renders only while open; tokens computed once per base/scheme
-  (OKLCH math for ≤8 tokens, negligible) and cached until selection/scheme changes; no full-screen
-  repaint; panel/loupe move only when layout changes.
+### 2.2 Harmony panel (implemented)
+A stationary larger card replaces the bottom palette panel while Harmony mode is active, fixed bottom
+centre of the work area of the monitor under the cursor; the loupe clamp reserves its band. The top
+scheme strip is a 10-segment position indicator (accent marks the current scheme; Tab/wheel change it),
+and the header shows the localized scheme name with position (`<scheme> · n/10`) plus the target palette
+context.
+- **Centre**: the base colour as a larger rounded swatch at the ring centre for hue schemes; derived
+  tokens sit on the ring by hue offset with a subtle ring arc and connector spokes. Each token is a
+  rounded swatch with a localized role label and lowercase hex. For non-ring schemes the Base token is
+  the first token in the row/grid.
+- **Schemes** (10, localized EN/ES): `Complementary`, `Analogous`, `Split complementary`, `Triadic`,
+  `Tetradic`, `Square`, `Monochromatic`, `Tonal ramp`, `Neutral + accent`, `Contrast pairs`.
+  `Tab`/`Shift+Tab` cycles schemes with wrap-around inside Harmony mode, and the mouse wheel also cycles
+  schemes. Palette `Tab` switching remains only in the normal palette panel; the Harmony hint
+  `Tab: scheme · arrows: select · Enter: copy · A: add to palette · H/Esc: back` states the keys.
+- **Views**:
+  - Hue schemes (Complementary, Analogous, Split complementary, Triadic, Tetradic, Square): radial ring
+    around the centred base with connector spokes.
+  - Monochromatic and Tonal ramp: a centred row of tokens. Monochromatic adds lighter/darker/muted/pale
+    variants; Tonal ramp uses fixed lightness stops 95/80/60/40/20/10 at the base hue/chroma.
+  - Neutral + accent: 4-column neutral rows (lightness 96/82/62/35 at low chroma) plus accent (base) and
+    accent complement.
+  - Contrast pairs: a 3-column grid (Base plus On-base light/dark and Base on light/dark candidates)
+    with WCAG contrast-ratio badges (`x.x:1`, plus `AA` >=4.5 or `AAA` >=7.0) against the base.
+- **Details line**: hovered/selected token role + hex + contrast badge when present; `Copied <formatted
+  value>` toast on copy; append statuses report added/skipped, all present, full/skipped or save failure.
+- **Keys/actions inside Harmony**:
+  - `H` or `Esc`: return to the picker panel.
+  - `Tab`/`Shift+Tab` and mouse wheel: cycle the 10 schemes.
+  - Arrow keys: move selection among tokens — ring order with wrap for hue schemes; left/right wrap and
+    up/down across rows for row/grid schemes (clamped to the last row length).
+  - `Enter`/`Space`: copy the selected token in the default format, keep the panel open with a toast and
+    record it in history.
+  - `1`–`9`/`0`: copy token #1–#10 (selecting it).
+  - Clicking a token copies it (same as Enter); hover shows the token details.
+  - `A`: append all generated tokens (base + derived, lowercase normalized `#rrggbb`) to the target
+    palette through `PaletteStore::add_color`: dedupe within the batch and against the palette, 64-colour
+    cap with no eviction, persist atomically once only when at least one colour is added, and roll back
+    memory if persistence fails. It never switches palette and keeps the panel open with a localized
+    status toast.
+- **Performance (S7)**: tokens are computed once per base/scheme and cached until base/scheme changes;
+  the Harmony surface exists only while mode is active and repaints on state key changes (base, scheme,
+  selection, hover, toast, target name) or position changes, not on unrelated mouse moves.
 
-### 2.3 Colour engine (deterministic, pure Rust module)
-- `color_engine`: sRGB ↔ linear RGB ↔ OKLab ↔ OKLCH conversions; relative luminance and WCAG contrast;
-  chroma-reduction gamut mapping to sRGB; hex/normalized formatting reuse.
-- Harmony generators (pure functions from base OKLCH to token list):
-  - hue offsets per template (angles, wrap 360°), lightness/chroma kept with gamut mapping;
-  - monochromatic L/C ladder;
-  - tonal ramp(s) with fixed hue/chroma and defined L stops (e.g. 10..99, Material-inspired);
-  - neutral+accent (low-chroma neutrals from base hue + accent base/complement);
-  - contrast pairs: iterate L until WCAG >= 4.5 / >= 7 where feasible, report ratio badges;
-  - optional CVD-safe hint/score (hue separation / Okabe–Ito-inspired check) — phase 2.
-- Every token carries: `hex`, `role`/`offset`, optional `contrast_ratio` vs base/background, `in_gamut`
-  before mapping (performance info). Tests: known OKLab/OKLCH values, round trips, gamut mapping
-  (out-of-gamut colours stay in gamut without hue shifts), template angles, tonal stops, contrast ratios,
-  determinism.
-- Scope limits: generated colours are sRGB 8-bit (same capture model as today); no ICC/Display P3/HDR
-  yet; classical templates are guidance, not universal truth (cite O'Donovan/Cohen-Or limits in docs).
+### 2.3 Colour engine (implemented, deterministic pure Rust)
+- `src/color_engine.rs`: sRGB ↔ linear RGB ↔ OKLab ↔ OKLCH conversions (Ottosson / CSS Color 4); WCAG
+  relative luminance and contrast helpers (AA 4.5 text / 3.0 large-UI, AAA 7.0); chroma-reduction gamut
+  mapping at fixed L/h; lowercase `#rrggbb` formatting reused from `color::Rgb`.
+- Harmony generators (`harmony_tokens(base, scheme)`):
+  - hue templates with angles and gamut mapping: complementary 180°, analogous ±30°, split
+    150°/210°, triadic 120°/240°, tetradic 60°/180°/240°, square 90°/180°/270°;
+  - monochromatic lighter/darker/muted/pale variants;
+  - tonal ramp at Material-inspired lightness stops 95/80/60/40/20/10;
+  - neutral + accent (four low-chroma neutral stops 96/82/62/35 plus accent base and accent complement);
+  - contrast pairs (iterative lightness search for WCAG AA/AAA candidates in lighter/darker directions,
+    reporting ratio badges).
+- Every token carries `hex`, `rgb`, `role`, optional `hue_offset_deg`, optional `contrast_ratio`, `is_base`
+  and `in_gamut` (whether gamut mapping reduced chroma). `src/color_picker.rs` adds HSV conversions and
+  the picker field/hue math. Unit tests cover conversions/round trips, gamut mapping, template angles,
+  tonal stops, contrast ratios and determinism.
+- CVD-safe hint/score is deferred and not implemented in this pass.
+- Scope limits: generated colours are sRGB 8-bit (same capture model as the picker); no ICC/Display P3/HDR
+  yet; classical templates are guidance, not universal truth (O'Donovan/Cohen-Or limits apply).
 
 ## 3. UI component kit + Tabler icons
 
-### 3.1 Icons
-- Vendor a small Tabler subset (raw SVG paths, 24×24, 2 px stroke, MIT) in `assets/icons/tabler/`
-  + notice in `THIRD-PARTY-NOTICES.md` (© 2020–2026 Paweł Kuna, MIT).
-- Rendering in the native custom-drawn UI:
-  - Prefer a tiny SVG-path/raster helper rendered by the existing AA raster/headless-Edge asset pipeline:
-    generate alpha-mask PNGs/BGRA at 16/20/24 px (and 1.25×/1.5× for DPI) at build/asset time; tint at
-    runtime to theme text/accent/muted/error, cache by (icon,size,tint).
-  - Fallback: GDI+ path drawing if a vector renderer is simpler; no new runtime dependency required.
-- Initial icon set mapped to components: `color-picker` (pick), `palette` (palettes/target),
-  `copy`/`copy-check`, `plus`, `edit`, `trash`, `check`, `x`, `chevron-left/right` (paging),
-  `arrow-left/right/up/down`, `toggle-left/right`/`switch`, `sun`/`moon`, `history`, `settings`,
-  `contrast`, `droplet`, `lock`.
+### 3.1 Icons (implemented)
+- 22 Tabler outline SVGs (24×24, unchanged) are vendored in `assets/icons/tabler/` with the MIT licence
+  text; attribution is in `THIRD-PARTY-NOTICES.md` (© 2020–2026 Paweł Kuna, MIT).
+- Implemented icon set: `color-picker`, `color-swatch`, `palette`, `copy`, `copy-check`, `plus`, `edit`,
+  `trash`, `check`, `x`, `chevron-left`, `chevron-right`, `arrow-left`, `arrow-right`, `arrow-up`,
+  `arrow-down`, `history`, `settings`, `contrast`, `droplet`, `sun`, `moon`.
+- `tools/render_icons.ps1` (with `-Check`) rasterises the SVGs with headless Chromium to raw 8-bit alpha
+  masks at 16/20/24 px under `assets/icons/masks/` (66 files); `src/icons.rs` embeds them and
+  `ui::paint_icon` tints them at runtime to the theme colour through the AA raster canvas. No new
+  runtime dependency was added.
+- Fractional DPI masks (1.25×/1.5×) and the GDI+ fallback were not needed in this pass and are not
+  implemented.
 
-### 3.2 Component kit (native, token-driven, AA via `raster.rs`)
-Tokens: spacing 4/8/12/16, radii 6/10/14, type scale (11/12/13/15/18), semantic colours from look palette
-(bg/card/text/muted/border >=3:1 interactive/accent/accent_soft/danger/success), focus ring 2 px accent
-(+ contrast halo), motion 120–160 ms, all targets >=24×24 px.
-Components (states: default/hover/pressed/focus/disabled/selected; keyboard model documented):
-- **Button**: variants primary / secondary / ghost / danger / icon-only; sizes sm/md; optional leading
-  Tabler icon; loading/disabled; used across Settings/Overlay/Palette panel.
-- **IconButton**: square icon-only with tooltip + accessible label.
-- **Switch**: pill track + knob, on/off, focus ring, keyboard Space/Enter; replaces the manual toggle.
-- **SegmentedControl / Tabs**: General/Palettes tabs, language/format selectors, scheme selector.
-- **Chip/Badge**: target pill, page indicator, role/offset labels, contrast ratio badges.
-- **SwatchTile**: colour swatch + hex label; selected/hover/pressed/focus; copy affordance.
-- **TextField**: HEX/name inputs, prefix swatch/icon, error inline, focus ring, clear button.
-- **Popover/Menu**: anchored overlay card with title, close icon, shadow/border, click-outside/Esc.
-- **Slider**: hue rail/L/C sliders for picker (keyboard arrows, Home/End, value label, drag alternative).
-- **Tooltip/Toast/StatusLine**.
-- **ColorPicker** (web-like picker opened from the `#rrggbb` + Add colour area in Settings › Palettes):
-  popover anchored to swatch/hex field containing:
-  - 2D colour field (recommended OKLCH L/C plane, with gamut boundary) + hue rail; or classical HSV S/V
-    square + hue slider if chosen (user decision);
-  - live old/new swatch compare; HEX field (+ RGB/HSL/OKLCH readouts/inputs);
-  - Add/Apply + Cancel buttons (plus current-palette swatches quick-pick optional);
-  - keyboard: Tab between field/hue/inputs/buttons, arrows adjust, Enter applies, Esc cancels; pointer
-    drag has single-pointer/keyboard alternative; accessible names; all targets >=24 px.
-- Settings rewrite uses these components instead of ad-hoc painting where practical, preserving existing
-  layout/targets/tests; overlay palette/harmony panels reuse Button/Tabs/Chip/SwatchTile/Toast.
-- Window height/DPI: keep compact 560×700 shell; component kit enables a slightly smaller layout and
-  DPI-aware scaling follow-up (current known 768p risk noted; not solved in this feature unless trivial).
+### 3.2 Component kit (implemented, native token-driven AA via `raster.rs`)
+Implemented in `src/ui.rs` with tokens (spacing 4/8/12/16, radii 6/10/14, target size >=24×24, 2 px focus
+ring with contrast halo, semantic `UiTheme` colours from the look palette) and reusable components:
+- **Buttons**: variants primary / secondary / ghost / danger / icon-only; sm/md heights; optional leading
+  and trailing Tabler icon layout; default/hover/pressed/focus/disabled/armed states; used across Settings.
+- **Switch**: pill track + knob with focus/hover/disabled states (Start with Windows).
+- **Segmented controls / Tabs**: General/Palettes tabs, language and format selectors.
+- **Chips / badges**: palette chips with Target badge, page indicators and status labels.
+- **Swatch tiles**: history and palette colour tiles with selected/hover/pressed/focus rings and swatch
+  labels.
+- **Text fields**: HEX/name inputs with focus, hover, disabled, invalid and caret layout.
+- **Status / toast lines**: semantic error/success colours and toast pill style.
+- Not implemented as shared kit components in this pass: generic Popover/Menu/Tooltip wrappers and free
+  sliders (the ColorPicker owns its popover layout and field/hue interaction).
+- **ColorPicker** (implemented in `src/color_picker.rs` + `src/settings_window.rs`): triggered by the
+  colour preview/icon button beside the HEX field in Settings › Palettes, it opens a popover mounted
+  inside the settings window (380×458, clamped to the client with a 12 px margin) with:
+  - an `OKLCH | HSV` toggle: OKLCH shows an L×C field (gamut-mapped, C up to 0.37) plus a hue rail; HSV
+    shows an S×V square plus a hue slider;
+  - Current/New preview swatches; a HEX input with live validation (`Invalid HEX — use #rrggbb.`);
+    RGB/HSL/OKLCH readouts;
+  - Add colour (new) or Apply (editing) and Cancel/Close; applies through the existing palette
+    add/update path; Esc/click-outside/Cancel closes;
+  - keyboard: Tab/Shift+Tab between close/mode/field/hue/hex/buttons, arrows nudge, Shift+arrows bigger
+    steps, PageUp/PageDown page steps, Enter applies, Esc cancels, mode toggle; pointer drag on field/hue
+    is the single-pointer alternative; targets >=24 px.
+- Settings uses the kit where practical while preserving existing layout, targets and tests; the window
+  remains the restored 560×700 client size. Overlay palette and Harmony panels keep their dedicated
+  stationary surface painters with the same look palette/tokens.
+- DPI-aware fractional scaling (the known 768p risk) remains a follow-up, not part of this pass.
 
 ## 4. Alternatives considered (rejected/simplified)
 - HSL-based wheel generation — perceptually uneven, rejected in favour of OKLCH.
@@ -179,18 +203,18 @@ Components (states: default/hover/pressed/focus/disabled/selected; keyboard mode
   not in initial deterministic core.
 - Separate global hotkey for harmony — rejected (user wants one command, avoid shortcut saturation).
 
-## 5. Delivery plan (after approval)
-- **T12a** colour engine: OKLCH/OKLab ↔ sRGB, gamut mapping, WCAG contrast, harmony templates + tonal /
-  neutral+accent / contrast helpers, pure tests with citations.
-- **T12b** overlay Harmony mode (`H` toggle, stationary larger panel, scheme cycling Tab/wheel, token
-  arrows, Enter/Space/digits copy stay-open, `A` append to target palette, history, EN/ES hints,
-  deterministic tests; pixel pick/panel unchanged outside H).
-- **T12c** UI component kit + Tabler icons pipeline/licensing + refactor existing buttons/switch/
-  segments/swatches in Settings to the kit (visual parity tests/screens).
-- **T12d** ColorPicker popover in Settings › Palettes replacing bare hex+Add flow (OKLCH or HSV per
-  decision) with keyboard/accessibility + integration into add/edit colour.
-- **T12e** docs/screenshots, version bump (next local release, e.g. 0.2.x/0.3.0), review, manual test;
-  deploy only after user approval.
+## 5. Delivery status
+- **T12a** — implemented locally in 0.2.0 (`abeb31c`): colour engine OKLCH/OKLab ↔ sRGB, gamut mapping,
+  WCAG contrast, harmony templates + tonal / neutral+accent / contrast helpers, pure tests.
+- **T12b** — implemented locally in 0.2.0 (`2f0f79f`): overlay Harmony mode (`H` toggle, stationary larger
+  panel, scheme cycling Tab/wheel, token arrows, Enter/Space/digits/click copy stay-open, `A` append to
+  target palette, history, EN/ES hints, deterministic tests; pixel pick/panel unchanged outside `H`).
+- **T12c** — implemented locally in 0.2.0 (`d81a575`): UI component kit + 22 Tabler icons pipeline and
+  MIT licensing + Settings controls refactored to the kit.
+- **T12d** — implemented locally in 0.2.0 (`91c30e7`): ColorPicker popover in Settings › Palettes
+  (OKLCH and HSV modes) with keyboard/pointer accessibility and integration into add/edit colour.
+- **T12e** — documentation and manifest updated locally; version stays `0.2.0` (local, unpublished),
+  dedicated Harmony/ColorPicker screenshots are pending, user test and deploy pending user approval.
 (Existing unfinished deploy of 0.2.0 and RDD escalation of T10e remain tracked separately.)
 
 ## 6. Resolved decisions (from user review)
@@ -205,5 +229,5 @@ Components (states: default/hover/pressed/focus/disabled/selected; keyboard mode
 4. Apply action: **`A` appends generated tokens to the target palette** (base + derived, deduped, cap 64,
    no evict) and keeps the panel open; no new-palette shortcut in the first pass.
 
-Status: design reviewed and decisions closed; implementation (T12a–T12e) awaits the user's go-ahead.
-No source code changed yet.
+Status: T12a–T12d implemented locally in 0.2.0; T12e docs/manifest updated locally. 0.2.0 remains
+unpublished; pending user test, dedicated screenshots and deploy.

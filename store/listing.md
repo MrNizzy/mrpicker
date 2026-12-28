@@ -27,19 +27,19 @@ Community add-on entry (`by: "community"`, `experimental: true`) for
 ## Summary
 
 ```text
-PowerToys-style screen color picker for rustyfiles with colour palettes.
+PowerToys-style screen color picker for rustyfiles with colour palettes, harmony schemes and a colour picker.
 ```
 
 ## Description
 
 ```text
-Pick any pixel on screen with a global hotkey (Ctrl+Alt+C by default) and copy its value as HEX, RGB or HSL. A dimmed full-screen overlay with a magnifier loupe follows the cursor without stealing focus; every pick is auto-saved to the target palette. The overlay also shows a fixed palette panel you can drive with the keyboard to copy swatches in a row, and mrpicker stays in the tray, keeps a 20-colour history, and its settings window follows the rustyfiles look and language.
+Pick any pixel on screen with a global hotkey (Ctrl+Alt+C by default) and copy its value as HEX, RGB or HSL. A dimmed full-screen overlay with a magnifier loupe follows the cursor without stealing focus; every pick is auto-saved to the target palette. The overlay also shows a fixed palette panel you can drive with the keyboard to copy swatches in a row, and H opens a colour Harmony menu with 10 schemes, contrast badges and one-key token add to the target palette. mrpicker stays in the tray, keeps a 20-colour history, ships a native UI component kit with Tabler outline icons, and its Settings > Palettes colour picker offers OKLCH and HSV modes; the window follows the rustyfiles look and language.
 ```
 
 ## Usage
 
 ```text
-Press Ctrl+Alt+C (or left-click the tray icon, or choose Pick color in the tray menu) to open the magnifier overlay and its fixed palette panel. Left-click the screen to copy the sampled colour and save it to the target palette, or use the panel: Tab/Shift+Tab or the wheel switches palettes, arrows select a swatch, Enter/Space copies it, digits 1-9/0 copy swatches 1-10, and clicking a swatch copies it; palette copies keep the overlay open for multiple copies. Press Esc or right-click to close. Open Settings > Palettes to create, edit, rename, delete or select the target palette, and change the hotkey, default format, history, autostart and language. CLI: --pick, --settings, --resident, --quit, --uninstall, --theme <system|light|dark|black>, --lang <code>.
+Press Ctrl+Alt+C (or left-click the tray icon, or choose Pick color in the tray menu) to open the magnifier overlay and its fixed palette panel. Left-click the screen to copy the sampled colour and save it to the target palette, or use the panel: Tab/Shift+Tab or the wheel switches palettes, arrows select a swatch, Enter/Space copies it, digits 1-9/0 copy swatches 1-10, and clicking a swatch copies it; palette copies keep the overlay open for multiple copies. Press H in the overlay to open the Harmony menu (base colour centred, 10 schemes: complementary, analogous, split, triadic, tetradic, square, monochromatic, tonal ramp, neutral+accent, contrast pairs): Tab/Shift+Tab or the wheel cycles schemes, arrows select a token, Enter/Space/digits 1-9/0 or click copies it, and A adds the scheme tokens to the target palette (deduplicated, 64-colour cap, never evicts); H or Esc returns to the picker. Press Esc or right-click to close. Open Settings > Palettes to create, edit, rename, delete or select the target palette, use the colour picker button beside HEX (OKLCH | HSV, previews, HEX validation, RGB/HSL/OKLCH readouts, Add colour/Apply, Cancel), and change the hotkey, default format, history, autostart and language. CLI: --pick, --settings, --resident, --quit, --uninstall, --theme <system|light|dark|black>, --lang <code>.
 ```
 
 ## Behaviour notes (for reviewers)
@@ -75,16 +75,41 @@ Press Ctrl+Alt+C (or left-click the tray icon, or choose Pick color in the tray 
   up to 64 colours over two pages with a `Page x/y` indicator), header
   `Saving to: <palette>` plus hovered hex, selection/hover/pressed rings, empty
   state `This palette has no colours yet`, and hint
-  `Tab: palette · arrows: select · Enter: copy · Esc: close`. Arrow keys move
+  `Tab palette · arrows · Enter copy · H: harmony · Esc close`. Arrow keys move
   the selection (Left/Right wrap, Up/Down move rows; page switches
   automatically), `Enter`/`Space` copy the selected swatch, digits `1`–`9`/`0`
   copy swatches #1–#10, and clicking a swatch copies it. Palette copies use the
   default format, record history, keep the overlay open and show a ~1.2 s
   `Copied <formatted value>` toast so several colours can be copied in a row.
+- Harmony menu: `H` inside the `Ctrl+Alt+C` overlay (also during the pick
+  confirmation) replaces the palette panel with a stationary larger Harmony
+  card. The base colour (active pick confirmation, hovered swatch, selected
+  swatch while over the panel, last copied/selected swatch, or live loupe
+  colour) is centred for radial schemes. 10 schemes: complementary, analogous,
+  split complementary, triadic, tetradic, square, monochromatic, tonal ramp,
+  neutral + accent and contrast pairs. Hue schemes draw a radial ring around the
+  centred base with connector spokes; monochromatic/tonal ramp and neutral +
+  accent use rows; contrast pairs use a grid with WCAG ratio badges (`x.x:1`,
+  `AA`, `AAA`). `Tab`/`Shift+Tab` or the mouse wheel cycle schemes, arrows move
+  the token selection, `Enter`/`Space`/digits `1`–`9`/`0` or clicking a token
+  copy it in the default format, record history, keep the overlay open and show
+  a `Copied <formatted value>` toast. `A` appends the generated tokens (base +
+  derived, lowercase normalized `#rrggbb`) to the target palette with
+  deduplication, the 64-colour cap and no eviction, saving atomically only when
+  at least one colour is added and reporting added/skipped/full/save-failure
+  status. `H` or `Esc` returns to the picker panel; EN/ES hints and statuses are
+  included.
+- UI kit and Tabler icons: Settings uses reusable components (buttons, switch,
+  segmented controls, chips/badges, swatch tiles, text fields, status/toast
+  lines) rendered with the anti-aliased raster canvas. 22 Tabler Icons outline
+  icons (MIT, Copyright (c) 2020–2026 Paweł Kuna) are vendored unchanged under
+  `assets/icons/tabler/` with the MIT licence text and rasterised to 16/20/24
+  px alpha masks under `assets/icons/masks/`, tinted at runtime to the active
+  theme. Attribution is in `THIRD-PARTY-NOTICES.md`.
 - Tray menu: Pick color, History, Settings, Quit (left-click the tray icon
   picks).
 - Settings window: General and Palettes tabs; the single pick hotkey recorder
-  (compact 700 px client height; no second hotkey), default format, opt-in Start
+  (restored 560×700 client size; no second hotkey), default format, opt-in Start
   with Windows, language (System / English / Español), 20-colour history grid
   with Clear and click-to-copy, About. Palettes tab selects target palettes
   (Target badge, no separate Set active), creates/renames/deletes palettes,
@@ -93,6 +118,13 @@ Press Ctrl+Alt+C (or left-click the tray icon, or choose Pick color in the tray 
   controls have visible focus rings, >=24×24 px targets and >=3:1 boundary
   contrast. The window follows the rustyfiles look (theme, accent, text scale)
   and language.
+- ColorPicker popover: the colour picker button beside the HEX field in
+  Settings › Palettes opens a popover with an `OKLCH | HSV` toggle. OKLCH offers
+  an L×C gamut-mapped field plus a hue rail; HSV offers an S×V square plus a hue
+  slider. Both share Current/New preview swatches, a HEX input with validation,
+  RGB/HSL/OKLCH readouts, and Add colour (or Apply when editing) plus Cancel
+  actions, with keyboard navigation (Tab/Shift+Tab, arrows, Enter, Esc) and
+  pointer drag. It reuses the existing colour add/update paths.
 - History keeps the last 20 unique colours, newest first, no timestamps;
   palette swatch copies in the overlay panel also add to history.
 - Data: `%APPDATA%\mrpicker\settings.toml` (override `MRPICKER_CONFIG_DIR`);
@@ -100,9 +132,10 @@ Press Ctrl+Alt+C (or left-click the tray icon, or choose Pick color in the tray 
   `%LOCALAPPDATA%\mrpicker\mrpicker-palettes.json` (both next to rustyfiles
   settings when `RUSTYFILES_CONFIG_DIR` is set). Palette JSON uses
   `"version":2` unchanged, with a one-way additive v1 migration that inserts an
-  empty `Default` palette when absent and keeps the previous target. The removed
-  `palette_hotkey` key in older `settings.toml` files is ignored on read and is
-  not written on save.
+  empty `Default` palette when absent and keeps the previous target. Harmony
+  mode, the UI kit and the ColorPicker popover add no new settings keys or state
+  files. The removed `palette_hotkey` key in older `settings.toml` files is
+  ignored on read and is not written on save.
 - CLI: `--pick`, `--settings`, `--resident`, `--quit`, `--uninstall`,
   `--theme <system|light|dark|black>`, `--lang <code>`; both `--flag value` and
   `--flag=value` forms are accepted and unknown arguments are ignored.
@@ -141,6 +174,11 @@ Licences and attribution:
   unchanged. Full notices: `THIRD-PARTY-NOTICES.md` and
   `assets/ICON-LICENSE.md` (kept beside the icon files and included in the
   repository).
+- UI icons: 22 outline icons from Tabler Icons (https://github.com/tabler/tabler-icons,
+  https://tabler.io/icons), MIT, Copyright (c) 2020–2026 Paweł Kuna. The
+  unchanged SVGs live in `assets/icons/tabler/` with the MIT licence text;
+  `tools/render_icons.ps1` rasterises them to 16/20/24 px alpha masks in
+  `assets/icons/masks/`. Full attribution is in `THIRD-PARTY-NOTICES.md`.
 
 ## PR text for `gelenmedya/rustyfiles` (0.2.0 update)
 
@@ -159,8 +197,12 @@ Updates the existing `mrpicker` entry in `addons.json` in place to `0.2.0` (same
 What changed in 0.2.0:
 - Palettes v2: fresh state seeds an empty `Default` target palette plus editable `Material`, `Tailwind` and `Web` examples. Every successful pick is auto-saved to the target palette (normalized lowercase `#rrggbb`, deduplicated, 64-colour cap, never evicting) with clear `Saved to` / `Already in` / `is full` / `Could not save palette` feedback. The old `S` save key/hint is removed.
 - Unified single-hotkey overlay: `Ctrl+Alt+C` is the only global hotkey (`palette_hotkey` and the separate Quick Palette panel/tray item/Settings row are removed; old `palette_hotkey` keys are ignored). The overlay palette panel is a larger stationary 8×4 card (32 swatches per page, ~28 px tiles, up to 64 colours over two pages with a `Page x/y` indicator) fixed at the bottom centre of the work area of the monitor under the cursor; it never moves with the mouse, and the loupe avoids its band. `Tab`/`Shift+Tab` or the wheel switches the target palette, arrows move the selection across pages, `Enter`/`Space`/digits `1`–`9`/`0`/click copy swatches. Palette copies stay open with a `Copied <formatted value>` toast and record history so several colours can be copied in a row; a screen-pixel click still samples, auto-saves to the target palette, copies and closes.
-- Settings: General and Palettes tabs; one pick hotkey recorder (window back to compact 700 px height); selecting a palette makes it the target (no separate Set active); palette delete and history clear use two-step confirmations; colour editor is a paged 8×4 grid (32/page) with HEX add/edit/remove/reorder and Enter/double-click copy; accessibility polish (focus rings, >=24×24 px targets, >=3:1 control boundaries, localized EN/ES hints and empty states).
+- Harmony menu: `H` in the `Ctrl+Alt+C` overlay opens a stationary larger Harmony card with the base colour centred, 10 schemes (complementary, analogous, split, triadic, tetradic, square, monochromatic, tonal ramp, neutral + accent, contrast pairs), radial/rows views, WCAG contrast badges, `Tab`/wheel scheme cycling, arrow selection, `Enter`/`Space`/digits/click copy with stay-open toast and history, and `A` to append tokens to the target palette (deduplicated, 64-colour cap, never evicts); `H`/`Esc` returns to the picker.
+- UI kit and icons: 22 Tabler Icons outline icons (MIT, Copyright (c) 2020–2026 Paweł Kuna) with runtime-tinted 16/20/24 px alpha masks and reusable native components for buttons, switch, segmented controls, chips, swatch tiles, text fields and status/toast lines. Settings returns to its restored 560×700 client size.
+- ColorPicker popover: Settings › Palettes adds a colour picker trigger beside HEX with an `OKLCH | HSV` toggle (L×C gamut-mapped field + hue rail, or S×V square + hue slider), Current/New previews, HEX validation, RGB/HSL/OKLCH readouts, and Add colour/Apply + Cancel with keyboard and drag support; existing colour add/update paths are reused.
+- Settings: General and Palettes tabs; one pick hotkey recorder (window back to compact 560×700 client size); selecting a palette makes it the target (no separate Set active); palette delete and history clear use two-step confirmations; colour editor is a paged 8×4 grid (32/page) with HEX add/edit/remove/reorder and Enter/double-click copy; accessibility polish (focus rings, >=24×24 px targets, >=3:1 control boundaries, localized EN/ES hints and empty states).
 - Colourful fmicon `color-swatch` logo (PNG/ICO/tray/window/settings header), licensed CC BY 4.0 with attribution to Cristian Muñoz / "7000 Free UI Icons" via fmicon by Prashant Sharma; source code remains MIT. Notices: `THIRD-PARTY-NOTICES.md` and `assets/ICON-LICENSE.md`.
+- Tabler Icons subset (22 outline UI icons), MIT, Copyright (c) 2020–2026 Paweł Kuna, vendored under `assets/icons/tabler/` with the MIT licence text and rasterised into alpha masks. Notices: `THIRD-PARTY-NOTICES.md`.
 
 Links:
 - Release `v0.2.0`: https://github.com/MrNizzy/mrpicker/releases/tag/v0.2.0
@@ -178,7 +220,7 @@ Network: none. mrpicker sends and receives nothing; downloads/updates are handle
 
 Look and language: reads `RUSTYFILES_LOOK` (`look.json` v1) and rustyfiles' `settings.toml`/theme folder when available, with `--theme`/`--lang` as fallback, and follows Windows display language with English fallback. Overlay, palette panel and settings use the resolved look palette/accent/font scale.
 
-What was tried locally (Windows 11, x64, GNU build): `cargo test --locked` (242 passed, 0 failed), `cargo clippy --all-targets --locked -- -D warnings` (clean), `cargo build --release --locked`, `tools/package_addon.ps1 -Arch x64` (zip/entry verified), and visual smoke of the unified overlay (fixed palette panel, arrows + Enter copy toast, Tab palette switch, screen pick) and the Settings General and Palettes tabs. Not tried locally: arm64 build (comes from the CI MSVC matrix only), install/update from a real rustyfiles Add-ons page (pending), and VirusTotal scans (pending upload of both release zips). The T10e settings review was escalated rather than approved, though its implementation tests pass.
+What was tried locally (Windows 11, x64, GNU build): `cargo test --locked` (306 passed, 0 failed), `cargo clippy --all-targets --locked -- -D warnings` (clean), `cargo build --release --locked`, `tools/package_addon.ps1 -Arch x64 -SkipBuild` (zip/entry verified), and visual smoke of the Settings General/Palettes colours and ColorPicker popover, plus the Harmony overlay (schemes, radial/rows views, copy toast, add-to-palette). Not tried locally: install/update from a real rustyfiles Add-ons page (pending), arm64 build (comes from the CI MSVC matrix only), and VirusTotal scans (pending upload of both release zips).
 
 This PR only replaces the single `mrpicker` entry in `addons.json` in place and changes nothing else.
 ```
@@ -211,6 +253,8 @@ with the latest `dist/addons-entry.json` object (both `files.x64` and
       pointing inside its own add-on root.
 - [x] Icon artwork CC BY 4.0 attribution kept with the icon files
       (`assets/ICON-LICENSE.md`), in `THIRD-PARTY-NOTICES.md` and in the README.
+- [x] Tabler Icons MIT notice and licence text kept with the vendored SVGs
+      (`assets/icons/tabler/LICENSE`) and in `THIRD-PARTY-NOTICES.md`.
 - [x] `cargo test --locked` and `cargo clippy --all-targets --locked -- -D warnings`
       pass before publishing.
 - [ ] GitHub `v0.2.0` tag is pushed, the release is published with

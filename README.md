@@ -33,9 +33,10 @@ it).*
 *Settings › Palettes: target palette chips and the paged 8×4 colour editor
 (Enter or double-click a colour to copy it).*
 
-The screenshots use a synthetic colour backdrop and isolated settings; the
-0.2.0 images are being refreshed for the unified overlay and Settings tabs. No
-desktop or personal data is shown.
+The screenshots use a synthetic colour backdrop and isolated settings; no
+desktop or personal data is shown. These existing images cover the picker
+overlay, Settings General and Settings Palettes; dedicated screenshots of the
+Harmony menu and the ColorPicker popover are still pending.
 
 ## Features
 
@@ -64,7 +65,7 @@ desktop or personal data is shown.
   hovered swatch hex; the selected swatch has an accent/contrast ring, hovered
   and pressed swatches have rings, empty palettes show `This palette has no
   colours yet`, and the hint reads
-  `Tab: palette · arrows: select · Enter: copy · Esc: close`.
+  `Tab palette · arrows · Enter copy · H: harmony · Esc close`.
 - Palette panel controls: `Tab`/`Shift+Tab` or the mouse wheel switch the target
   palette (persisted immediately); arrow keys move the swatch selection across
   the full 8-column grid, wrapping Left/Right and moving rows Up/Down while
@@ -73,6 +74,26 @@ desktop or personal data is shown.
   clicking a swatch copies it. Every palette copy uses the default format,
   records the colour in history, keeps the overlay open and shows a ~1.2 s
   `Copied <formatted value>` toast so several colours can be copied in a row.
+- Colour Harmony menu: press `H` in the `Ctrl+Alt+C` overlay (including during
+  the ~1.2 s pick confirmation) to replace the palette panel with a stationary
+  larger Harmony card. The base colour is resolved from the active pick
+  confirmation, a hovered palette swatch, the selected swatch while the pointer
+  is over the panel, the last copied/selected swatch, or finally the live loupe
+  colour. Ten schemes are offered: complementary, analogous, split
+  complementary, triadic, tetradic, square, monochromatic, tonal ramp,
+  neutral + accent and contrast pairs. Hue schemes render on a radial ring with
+  the base colour centred and connector spokes; monochromatic and tonal ramp
+  use rows, neutral + accent uses neutral/accent rows, and contrast pairs use a
+  grid with WCAG ratio badges (`3.1:1`, `4.5:1 AA`, `7.2:1 AAA`). `Tab`/`Shift+Tab`
+  or the wheel cycle schemes, arrow keys move the token selection, and
+  `Enter`/`Space`/digits `1`–`9`/`0` or clicking a token copies it in the default
+  format, records it in history and keeps the overlay open with a
+  `Copied <formatted value>` toast. `A` appends the generated tokens (base plus
+  derived, normalized lowercase `#rrggbb`) to the target palette with
+  deduplication, the 64-colour cap and no eviction, persisting atomically only
+  when at least one colour is added and reporting added/skipped/full/save-error
+  status. `H` or `Esc` returns to the picker panel; the pick hotkey, `Esc` in
+  the picker or right-click closes the overlay. EN/ES strings are included.
 - Automatic palette saving: every successful screen pick is copied, added to
   the 20-colour history, and added to the target palette (normalized lowercase
   `#rrggbb`, deduplicated) and persisted atomically. The confirmation states
@@ -96,8 +117,9 @@ desktop or personal data is shown.
   and Quit. If the pick hotkey cannot be registered, a tray notification warns
   the user and Settings lets them record another chord.
 - Settings window (native Win32, custom-drawn with anti-aliased shapes, compact
-  700 px client height): logo header, General and Palettes tabs, the single
-  pick hotkey recorder (validates a new chord before saving and re-registers
+  560×700 client size restored for the single-hotkey layout): logo header,
+  General and Palettes tabs, the single pick hotkey recorder (validates a new
+  chord before saving and re-registers
   live; conflicts are reported), default format rows with live samples and
   swatch, opt-in Start with Windows toggle, language segmented control
   (System / English / Español), 20-colour history tiles with Clear and
@@ -113,7 +135,23 @@ desktop or personal data is shown.
   changes; clicking a tile selects it, and Enter or double-click copies its
   formatted value (`Copied #rrggbb`). HEX add/edit/remove/reorder controls,
   target/auto-save hints, capacity errors and localized EN/ES statuses are
-  included.
+  included. The colour picker button beside the HEX field opens a popover with
+  an `OKLCH | HSV` toggle: OKLCH uses an L×C gamut-mapped field plus a hue rail,
+  HSV uses an S×V square plus a hue slider. Both modes share Current/New
+  preview swatches, a HEX input with validation, RGB/HSL/OKLCH readouts, and
+  Add colour (or Apply when editing) plus Cancel actions, with keyboard
+  navigation and pointer drag; it reuses the existing colour add/update paths
+  and adds no settings keys or state files.
+- Native UI kit and Tabler icons: Settings uses reusable components (buttons,
+  switch, segmented controls, chips/badges, swatch tiles, text fields and
+  status/toast lines) rendered with the anti-aliased raster canvas. The UI uses
+  22 outline icons from Tabler Icons (MIT, Copyright (c) 2020–2026 Paweł Kuna,
+  https://github.com/tabler/tabler-icons, https://tabler.io/icons), vendored as
+  unchanged SVGs in `assets/icons/tabler/` and rasterised to 16/20/24 px alpha
+  masks in `assets/icons/masks/`, tinted at runtime to the active theme.
+  Attribution and the MIT licence text are in
+  [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) and
+  `assets/icons/tabler/LICENSE`.
 - Accessibility polish: interactive control boundaries meet >=3:1 contrast,
   every interactive control has a visible focus ring and >=24×24 px target,
   destructive confirmations ignore key auto-repeat and disarm safely, and
@@ -215,13 +253,20 @@ $env:MRPICKER_MULTI_INSTANCE = "1"
    swatch (auto-switching pages); `Enter` or `Space` copies the selection;
    `1`–`9`/`0` copy swatches #1–#10; clicking a swatch copies it. Copies use the
    default format, record history and show a ~1.2 s `Copied <formatted value>`
-   toast.
-4. Left-click the screen outside the panel and loupe to sample the pixel: it is
+   toast. Press `H` to switch to the Harmony menu.
+4. In the Harmony menu the base colour is centred for radial schemes (Base
+   token in row/grid schemes). `Tab`/`Shift+Tab` or the wheel cycle the 10
+   schemes; arrows move the token selection; `Enter`/`Space`/digits
+   `1`–`9`/`0` or clicking a token copies it and keeps the overlay open. `A`
+   adds the generated tokens to the target palette (deduplicated, 64-colour cap,
+   never evicting) with a status toast. `H` or `Esc` returns to the palette
+   panel.
+5. Left-click the screen outside the panel and loupe to sample the pixel: it is
    copied, added to history and auto-saved to the target palette, then the
    overlay confirms for ~1.2 s (`Copied #rrggbb · Saved to Default`, `· Already
    in Default`, `· Default is full` or `· Could not save palette`) and closes.
    `Esc`, right-click or pressing the hotkey again closes the overlay.
-5. Right-click the tray icon for **Pick color**, **History**, **Settings** and
+6. Right-click the tray icon for **Pick color**, **History**, **Settings** and
    **Quit**.
 
 Open **Settings** from the tray menu or the add-ons page. In **General** you can
@@ -230,9 +275,10 @@ autostart, override the language, view and clear the 20-colour history, and see
 the version/about line. In **Palettes** you can create, rename, delete or select
 the target palette (selection = target, last palette cannot be deleted), and
 add, edit, remove or reorder colours by HEX in a paged 8×4 grid; Enter or
-double-click a colour tile copies it. The settings window uses the resolved
-rustyfiles theme (light/dark/black or Windows system mode), accent and
-font/text scale when available.
+double-click a colour tile copies it. The colour picker button beside the HEX
+field opens the `OKLCH | HSV` popover described above. The settings window uses
+the resolved rustyfiles theme (light/dark/black or Windows system mode), accent
+and font/text scale when available.
 
 ## Command line
 
@@ -303,6 +349,10 @@ rustyfiles' settings when `RUSTYFILES_CONFIG_DIR` is set, otherwise
   autostart in Settings.
 - `show_name` — bool persisted for forward compatibility; this version has no
   colour-name UI.
+
+Harmony mode and the ColorPicker popover add no new settings keys or state
+files; the existing `settings.toml` keys and palette/history JSON formats are
+unchanged, and the version remains `0.2.0` (local, unpublished).
 
 The former `palette_hotkey` setting was removed with the unified overlay; older
 `settings.toml` files that still contain it are accepted, the key is ignored on
@@ -397,6 +447,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/make_icon.ps1
 Credits and licence:
 
 - mrpicker source code: MIT (`LICENSE`).
+- Tabler Icons outline subset (22 icons): MIT, Copyright (c) 2020–2026 Paweł
+  Kuna, https://github.com/tabler/tabler-icons and https://tabler.io/icons.
+  Unchanged SVGs are in `assets/icons/tabler/` with the MIT licence text; 16/20/
+  24 px alpha masks are generated by `tools/render_icons.ps1` into
+  `assets/icons/masks/`. Full attribution is in
+  [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
 - Icon artwork: adapted from "7000 Free UI Icons" by Cristian Muñoz, shared
   via [fmicon](https://github.com/Kakahaja07/fmicon) by Prashant Sharma
   (Kakahaja07), file `packages/svg/icons/color/color-swatch.svg`; licensed
@@ -472,7 +528,8 @@ Parameters and outputs:
    object (same `id`, version `0.2.0`, new per-arch URLs/SHA-256/sizes and icon
    URL) and open the update PR using the template in `store/listing.md`.
 3. Refresh the screenshots in `docs/` for the 0.2.0 unified overlay (fixed
-   palette panel) and Settings General/Palettes tabs.
+   palette panel), Settings General/Palettes tabs and the new ColorPicker
+   popover/Harmony menu (dedicated Harmony and picker screenshots are pending).
 
 ## Community listing status
 
@@ -490,9 +547,10 @@ Parameters and outputs:
   GitHub Actions (`mrpicker-0.1.0-x64.zip` and `-arm64.zip`), and PR
   [#6847](https://github.com/gelenmedya/rustyfiles/pull/6847) merged into
   `addons.json` on 2026-12-27. Release `v0.2.0` is prepared locally only (version
-  bump, unified single-hotkey overlay, docs, store listing update text,
-  packaging); it is not published yet — tag, CI release, VT scans and the
-  upstream update PR are pending.
+  bump, unified single-hotkey overlay, colour Harmony menu, UI kit/Tabler icons,
+  ColorPicker popover, docs, store listing update text, packaging); it is not
+  published yet — tag, CI release, VT scans and the upstream update PR are
+  pending.
 
 ## License
 
