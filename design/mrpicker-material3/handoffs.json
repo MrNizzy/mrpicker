@@ -3,13 +3,13 @@
   "chosen": "02-expressive-canvas.html",
   "handoffs": {
     "02-expressive-canvas.html": {
-      "status": "in_progress",
+      "status": "implemented",
       "queued": false,
       "sentAt": "2026-12-28T20:46:52.246Z",
       "startedAt": "2026-12-28T20:47:53.030Z",
-      "implementedAt": null,
+      "implementedAt": "2026-12-28T21:32:55.734Z",
       "feature": "odd/tasks/mrpicker.md",
-      "note": "Implementing chosen Expressive Canvas direction in Rust: Harmony click-to-reference + orbit layout, expressive palette overlay, Settings and ColorPicker."
+      "note": "Implemented in Rust: expressive Harmony orbit with click/arrow/digit reference selection, expressive palette overlay, Settings and ColorPicker; 312 tests, clippy clean, visual smoke verified; local only pending user test."
     }
   }
 }
