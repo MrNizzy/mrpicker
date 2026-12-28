@@ -16,6 +16,10 @@ pub const SPACE_16: i32 = 16;
 pub const RADIUS_6: i32 = 6;
 pub const RADIUS_10: i32 = 10;
 pub const RADIUS_14: i32 = 14;
+pub const RADIUS_18: i32 = 18;
+pub const RADIUS_20: i32 = 20;
+pub const RADIUS_24: i32 = 24;
+pub const RADIUS_28: i32 = 28;
 pub const FOCUS_RING_WIDTH: i32 = 2;
 pub const FOCUS_HALO_WIDTH: i32 = 2;
 pub const MIN_TARGET: i32 = 24;
@@ -83,6 +87,9 @@ impl UiRect {
 pub struct UiTheme {
     pub window: Rgb,
     pub card: Rgb,
+    pub surface_low: Rgb,
+    pub surface_high: Rgb,
+    pub surface_highest: Rgb,
     pub text: Rgb,
     pub muted: Rgb,
     pub control: Rgb,
@@ -105,6 +112,9 @@ impl UiTheme {
         Self {
             window: palette.window_bg,
             card: palette.card_bg,
+            surface_low: palette.surface_low,
+            surface_high: palette.surface_high,
+            surface_highest: palette.surface_highest,
             text: palette.text,
             muted: palette.muted_text,
             control: palette.control_bg,
@@ -243,7 +253,7 @@ pub fn resolve_button_style(
     variant: ButtonVariant,
     state: ControlState,
 ) -> SurfaceStyle {
-    let radius = RADIUS_10;
+    let radius = RADIUS_18;
     if state.disabled {
         return SurfaceStyle {
             fill: theme.control,
@@ -466,20 +476,22 @@ pub fn resolve_row_highlight(theme: &UiTheme, state: ControlState) -> Option<Sur
         },
         text: theme.control_text,
         icon: theme.control_text,
-        radius: 9,
+        radius: RADIUS_18,
         focus_halo: None,
     })
 }
 
 /// Knob rectangle inside a switch track for the on/off state.
 pub fn switch_knob_rect(track: UiRect, on: bool) -> UiRect {
-    let knob = 16;
+    let inset = 4;
+    let knob = (track.height - inset * 2).max(12);
     let x = if on {
-        track.right() - 3 - knob
+        track.right() - inset - knob
     } else {
-        track.left + 3
+        track.left + inset
     };
-    UiRect::new(x, track.top + 4, knob, knob)
+    let y = track.top + (track.height - knob) / 2;
+    UiRect::new(x, y, knob, knob)
 }
 
 /// Resolves a switch track + knob style.
@@ -512,7 +524,7 @@ pub fn resolve_switch_style(
     } else if state.hovered {
         theme.hover
     } else {
-        theme.control
+        theme.surface_highest
     };
     let border = if on || state.focused || state.hovered {
         Some((theme.accent, if state.focused { 2 } else { 1 }))
@@ -560,7 +572,7 @@ pub fn resolve_segment_style(
     selected: bool,
     state: ControlState,
 ) -> SurfaceStyle {
-    let radius = 9;
+    let radius = RADIUS_18;
     if state.disabled {
         return SurfaceStyle {
             fill: theme.control,
@@ -592,21 +604,18 @@ pub fn resolve_segment_style(
     } else if selected || state.hovered {
         Some((theme.accent, 1))
     } else {
-        Some((theme.border, 1))
+        None
+    };
+    let idle_text = if state.hovered || state.pressed {
+        theme.text
+    } else {
+        theme.muted
     };
     SurfaceStyle {
         fill,
         border,
-        text: if selected {
-            theme.accent_text
-        } else {
-            theme.control_text
-        },
-        icon: if selected {
-            theme.accent_text
-        } else {
-            theme.control_text
-        },
+        text: if selected { theme.accent_text } else { idle_text },
+        icon: if selected { theme.accent_text } else { idle_text },
         radius,
         focus_halo: if state.focused && selected {
             Some(theme.accent)
@@ -622,7 +631,7 @@ pub fn resolve_chip_style(
     selected: bool,
     state: ControlState,
 ) -> SurfaceStyle {
-    let radius = 8;
+    let radius = RADIUS_14;
     if state.disabled {
         return SurfaceStyle {
             fill: theme.control,
@@ -711,12 +720,12 @@ pub fn resolve_swatch_tile_style(
                 border: Some((theme.disabled_border, 1)),
                 text: theme.disabled_text,
                 icon: theme.disabled_text,
-                radius: 7,
+                radius: RADIUS_14,
                 focus_halo: None,
             },
             swatch_border: theme.disabled_border,
             label: theme.disabled_text,
-            swatch_radius: 4,
+            swatch_radius: RADIUS_6,
         };
     }
     match kind {
@@ -741,12 +750,12 @@ pub fn resolve_swatch_tile_style(
                     border,
                     text: theme.text,
                     icon: theme.text,
-                    radius: 7,
+                    radius: RADIUS_14,
                     focus_halo: None,
                 },
                 swatch_border: theme.border,
                 label: theme.text,
-                swatch_radius: 4,
+                swatch_radius: RADIUS_6,
             }
         }
         SwatchTileKind::Palette => {
@@ -777,12 +786,12 @@ pub fn resolve_swatch_tile_style(
                     border,
                     text: label,
                     icon: label,
-                    radius: 7,
+                    radius: RADIUS_14,
                     focus_halo: None,
                 },
                 swatch_border: theme.border,
                 label,
-                swatch_radius: 4,
+                swatch_radius: RADIUS_6,
             }
         }
     }
@@ -810,7 +819,7 @@ pub fn paint_swatch_tile(
 
 /// Resolves a text field surface (focus ring, hover, disabled, invalid).
 pub fn resolve_text_field_style(theme: &UiTheme, state: TextFieldState) -> TextFieldStyle {
-    let radius = 9;
+    let radius = RADIUS_14;
     if state.disabled {
         return TextFieldStyle {
             surface: SurfaceStyle {
@@ -910,6 +919,60 @@ pub fn paint_icon(canvas: &mut Canvas, icon: Icon, size: IconSize, rect: UiRect,
     crate::icons::draw_icon(canvas, icon, size, target.left, target.top, tint);
 }
 
+/// Paints a rotated rounded-rectangle tile with AA coverage (expressive logo tile).
+#[allow(clippy::too_many_arguments)]
+pub fn paint_tilted_round_rect(
+    canvas: &mut Canvas,
+    center_x: i32,
+    center_y: i32,
+    width: i32,
+    height: i32,
+    radius: i32,
+    angle_deg: f32,
+    fill: Rgb,
+    border: Option<(Rgb, i32)>,
+) {
+    if width <= 0 || height <= 0 {
+        return;
+    }
+    let half_width = width as f32 / 2.0;
+    let half_height = height as f32 / 2.0;
+    let radius = (radius.max(0) as f32)
+        .min(half_width)
+        .min(half_height);
+    let (sin, cos) = angle_deg.to_radians().sin_cos();
+    let reach = (half_width.max(half_height) + 2.0).ceil() as i32;
+    let x_start = (center_x - reach).max(0);
+    let x_end = (center_x + reach).min(canvas.width());
+    let y_start = (center_y - reach).max(0);
+    let y_end = (center_y + reach).min(canvas.height());
+    for y in y_start..y_end {
+        for x in x_start..x_end {
+            let dx = x as f32 + 0.5 - center_x as f32;
+            let dy = y as f32 + 0.5 - center_y as f32;
+            let local_x = dx * cos + dy * sin;
+            let local_y = -dx * sin + dy * cos;
+            let qx = local_x.abs() - (half_width - radius);
+            let qy = local_y.abs() - (half_height - radius);
+            let outside = (qx.max(0.0) * qx.max(0.0) + qy.max(0.0) * qy.max(0.0)).sqrt();
+            let inside = qx.max(qy).min(0.0);
+            let distance = outside + inside - radius;
+            let outer = (0.5 - distance).clamp(0.0, 1.0);
+            if outer <= 0.0 {
+                continue;
+            }
+            match border {
+                Some((border_color, border_width)) if border_width > 0 => {
+                    canvas.blend_pixel(x, y, border_color, outer);
+                    let inner = (0.5 - (distance + border_width as f32)).clamp(0.0, 1.0);
+                    canvas.blend_pixel(x, y, fill, inner);
+                }
+                _ => canvas.blend_pixel(x, y, fill, outer),
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -957,6 +1020,7 @@ mod tests {
         let theme = light_theme();
         let primary = resolve_button_style(&theme, ButtonVariant::Primary, ControlState::normal());
         assert_eq!(primary.fill, theme.accent);
+        assert_eq!(primary.radius, RADIUS_18);
         assert_eq!(primary.text, theme.accent_text);
         assert_eq!(primary.icon, theme.accent_text);
         assert_eq!(primary.border, Some((theme.accent, 1)));
@@ -1125,15 +1189,15 @@ mod tests {
     #[test]
     fn switch_geometry_preserves_track_and_knob() {
         let theme = light_theme();
-        let track = UiRect::new(44, 387, 38, 24);
+        let track = UiRect::new(44, 354, 48, 28);
         let off = resolve_switch_style(&theme, track, false, ControlState::normal());
-        assert_eq!(off.knob, UiRect::new(47, 391, 16, 16));
-        assert_eq!(off.track.fill, theme.control);
+        assert_eq!(off.knob, UiRect::new(48, 358, 20, 20));
+        assert_eq!(off.track.fill, theme.surface_highest);
         assert_eq!(off.track.border, Some((theme.border, 1)));
         assert_eq!(off.knob_color, theme.muted);
 
         let on = resolve_switch_style(&theme, track, true, ControlState::normal());
-        assert_eq!(on.knob, UiRect::new(63, 391, 16, 16));
+        assert_eq!(on.knob, UiRect::new(68, 358, 20, 20));
         assert_eq!(on.track.fill, theme.accent);
         assert_eq!(on.track.border, Some((theme.accent, 1)));
         assert_eq!(on.knob_color, theme.accent_text);
@@ -1186,9 +1250,9 @@ mod tests {
         );
 
         let mut canvas = Canvas::transparent(track.width, track.height);
-        let painted = paint_switch(&mut canvas, &theme, UiRect::new(0, 0, 38, 24), true, ControlState::normal());
+        let painted = paint_switch(&mut canvas, &theme, UiRect::new(0, 0, 48, 28), true, ControlState::normal());
         assert_eq!(painted.track.fill, theme.accent);
-        assert_eq!(canvas.pixel(19, 12).unwrap()[3], 255);
+        assert_eq!(canvas.pixel(24, 14).unwrap()[3], 255);
     }
 
     #[test]
@@ -1235,7 +1299,7 @@ mod tests {
         assert_eq!(selected.fill, theme.accent);
         assert_eq!(selected.text, theme.accent_text);
         assert_eq!(selected.border, Some((theme.accent, 1)));
-        assert_eq!(selected.radius, 9);
+        assert_eq!(selected.radius, RADIUS_18);
         let focused_selected = resolve_segment_style(
             &theme,
             true,
@@ -1280,7 +1344,7 @@ mod tests {
         let chip_selected = resolve_chip_style(&theme, true, ControlState::normal());
         assert_eq!(chip_selected.fill, theme.accent_soft);
         assert_eq!(chip_selected.border, Some((theme.accent, 2)));
-        assert_eq!(chip_selected.radius, 8);
+        assert_eq!(chip_selected.radius, RADIUS_14);
         let chip_focused = resolve_chip_style(
             &theme,
             true,
@@ -1394,7 +1458,7 @@ mod tests {
         assert_eq!(default.text, theme.text);
         assert_eq!(default.placeholder, theme.muted);
         assert_eq!(default.caret, theme.accent);
-        assert_eq!(default.surface.radius, 9);
+        assert_eq!(default.surface.radius, RADIUS_14);
 
         let focused = resolve_text_field_style(
             &theme,
@@ -1470,6 +1534,28 @@ mod tests {
             &resolve_badge_style(&theme, BadgeKind::Target),
         );
         assert_eq!(canvas.pixel(20, 8).unwrap()[0], theme.accent.b);
+    }
+
+    #[test]
+    fn tilted_logo_tile_paints_aa_inside_its_bounds() {
+        let theme = light_theme();
+        let background = theme.window;
+        let mut canvas = Canvas::new(80, 80, background);
+        let fill = theme.accent;
+        paint_tilted_round_rect(
+            &mut canvas,
+            40,
+            40,
+            44,
+            44,
+            15,
+            -5.0,
+            fill,
+            Some((theme.border, 1)),
+        );
+        assert_ne!(canvas.pixel(40, 40).unwrap(), [background.b, background.g, background.r, 255]);
+        assert_eq!(canvas.pixel(2, 2).unwrap(), [background.b, background.g, background.r, 255]);
+        assert_eq!(canvas.pixel(77, 77).unwrap(), [background.b, background.g, background.r, 255]);
     }
 
     #[test]

@@ -332,12 +332,16 @@ pub struct PickerLayout {
 }
 
 impl PickerLayout {
+    fn pad(&self) -> i32 {
+        if self.card.width < 420 { 16 } else { 20 }
+    }
+
     fn inner_left(&self) -> i32 {
-        self.card.left + 16
+        self.card.left + self.pad()
     }
 
     fn inner_right(&self) -> i32 {
-        self.card.right() - 16
+        self.card.right() - self.pad()
     }
 
     fn inner_width(&self) -> i32 {
@@ -345,40 +349,79 @@ impl PickerLayout {
     }
 
     pub fn title(&self) -> UiRect {
-        let close = self.close();
+        let mode_oklch = self.mode_oklch();
         UiRect::new(
             self.inner_left(),
-            self.card.top + 12,
-            (close.left - 10 - self.inner_left()).max(0),
-            30,
+            self.card.top + 16,
+            (mode_oklch.left - 12 - self.inner_left()).max(0),
+            32,
         )
     }
 
     pub fn close(&self) -> UiRect {
-        UiRect::new(self.inner_right() - 30, self.card.top + 12, 30, 30)
+        UiRect::new(self.inner_right() - 32, self.card.top + 16, 32, 32)
     }
 
     pub fn mode_oklch(&self) -> UiRect {
-        UiRect::new(self.inner_left(), self.card.top + 48, 108, 28)
+        let hsv = self.mode_hsv();
+        UiRect::new(hsv.left - 2 - 84, hsv.top, 84, 30)
     }
 
     pub fn mode_hsv(&self) -> UiRect {
-        let oklch = self.mode_oklch();
-        UiRect::new(oklch.right() + 2, oklch.top, 108, 28)
+        let close = self.close();
+        UiRect::new(close.left - 12 - 84, self.card.top + 17, 84, 30)
+    }
+
+    fn body_top(&self) -> i32 {
+        self.card.top + 64
+    }
+
+    fn actions_top(&self) -> i32 {
+        self.card.bottom() - 16 - 36
+    }
+
+    fn left_column_width(&self) -> i32 {
+        ((self.inner_width() * 38) / 100).clamp(128, 184)
+    }
+
+    fn right_column_left(&self) -> i32 {
+        self.inner_left() + self.left_column_width() + 16
     }
 
     fn right_column_width(&self) -> i32 {
-        let usable = (self.inner_width() - 12).max(0);
-        ((usable * 40) / 100).clamp(96, 132).min(usable)
+        (self.inner_right() - self.right_column_left()).max(0)
+    }
+
+    fn hero_rect(&self) -> UiRect {
+        UiRect::new(
+            self.inner_left(),
+            self.body_top(),
+            self.left_column_width(),
+            self.field_height + 176,
+        )
+    }
+
+    fn hero_inner_left(&self) -> i32 {
+        self.inner_left() + 12
+    }
+
+    fn hero_inner_width(&self) -> i32 {
+        (self.left_column_width() - 24).max(0)
+    }
+
+    fn swatch_split(&self) -> (i32, i32) {
+        let inner_h = (self.hero_rect().height - 24).max(0);
+        let available = (inner_h - 50).max(48);
+        let current = ((available * 42) / 100).max(24);
+        let new = (available - current).max(24);
+        (current, new)
     }
 
     pub fn field(&self) -> UiRect {
-        let right = self.right_column_width();
-        let width = (self.inner_width() - 12 - right).max(0);
         UiRect::new(
-            self.inner_left(),
-            self.card.top + 84,
-            width,
+            self.right_column_left(),
+            self.body_top(),
+            self.right_column_width(),
             self.field_height,
         )
     }
@@ -389,72 +432,67 @@ impl PickerLayout {
     }
 
     pub fn current_label(&self) -> UiRect {
-        let field = self.field();
+        let hero = self.hero_rect();
         UiRect::new(
-            field.right() + 12,
-            field.top,
-            self.right_column_width(),
+            self.hero_inner_left(),
+            hero.top + 12,
+            self.hero_inner_width(),
             14,
         )
     }
 
-    fn swatch_height(&self) -> i32 {
-        ((self.field_height - 46) / 2).clamp(24, 44)
-    }
-
     pub fn current_swatch(&self) -> UiRect {
         let label = self.current_label();
-        UiRect::new(
-            label.left,
-            label.bottom() + 4,
-            label.width,
-            self.swatch_height(),
-        )
+        let (current, _) = self.swatch_split();
+        UiRect::new(label.left, label.bottom() + 4, label.width, current)
     }
 
     pub fn new_label(&self) -> UiRect {
         let current = self.current_swatch();
-        UiRect::new(current.left, current.bottom() + 10, current.width, 14)
+        UiRect::new(current.left, current.bottom() + 14, current.width, 14)
     }
 
     pub fn new_swatch(&self) -> UiRect {
         let label = self.new_label();
-        UiRect::new(label.left, label.bottom() + 4, label.width, self.swatch_height())
+        let (_, new) = self.swatch_split();
+        UiRect::new(label.left, label.bottom() + 4, label.width, new)
     }
 
     pub fn hue(&self) -> UiRect {
         let y = self.field_label().bottom() + 8;
-        UiRect::new(
-            self.inner_left(),
-            y,
-            (self.inner_width() - 52 - 8).max(0),
-            24,
-        )
+        let width = (self.right_column_width() - 52 - 8).max(24);
+        UiRect::new(self.right_column_left(), y, width, 26)
     }
 
     pub fn hue_label(&self) -> UiRect {
         let hue = self.hue();
-        UiRect::new(self.inner_right() - 52, hue.top, 52, 24)
+        UiRect::new(self.inner_right() - 52, hue.top, 52, 26)
     }
 
     pub fn hex_label(&self) -> UiRect {
-        let y = self.hue().bottom() + 10;
-        UiRect::new(self.inner_left(), y, 40, 30)
+        let y = self.hue().bottom() + 12;
+        UiRect::new(self.right_column_left(), y, 36, 30)
     }
 
     pub fn hex(&self) -> UiRect {
         let label = self.hex_label();
-        UiRect::new(label.right() + 4, label.top, 160, 30)
+        let width = (self.right_column_width() - 42).max(60);
+        UiRect::new(label.right() + 6, label.top, width, 30)
     }
 
     pub fn status(&self) -> UiRect {
         let hex = self.hex();
-        UiRect::new(self.inner_left(), hex.bottom() + 6, self.inner_width(), 16)
+        UiRect::new(
+            self.right_column_left(),
+            hex.bottom() + 6,
+            self.right_column_width(),
+            16,
+        )
     }
 
     pub fn readout_rgb(&self) -> UiRect {
         let status = self.status();
-        UiRect::new(status.left, status.bottom() + 6, status.width, 16)
+        UiRect::new(status.left, status.bottom() + 8, status.width, 16)
     }
 
     pub fn readout_hsl(&self) -> UiRect {
@@ -468,17 +506,12 @@ impl PickerLayout {
     }
 
     pub fn primary(&self) -> UiRect {
-        UiRect::new(
-            self.inner_right() - 160,
-            self.card.bottom() - 16 - 30,
-            160,
-            30,
-        )
+        UiRect::new(self.inner_right() - 150, self.actions_top(), 150, 36)
     }
 
     pub fn cancel(&self) -> UiRect {
         let primary = self.primary();
-        UiRect::new(primary.left - 8 - 84, primary.top, 84, 30)
+        UiRect::new(primary.left - 10 - 96, primary.top, 96, 36)
     }
 }
 
@@ -487,13 +520,13 @@ pub fn picker_layout(client_w: i32, client_h: i32) -> PickerLayout {
     let margin = 12;
     let available_w = (client_w - margin * 2).max(1);
     let available_h = (client_h - margin * 2).max(1);
-    let card_w = 380.min(available_w);
-    let card_h = 458.min(available_h);
+    let card_w = 508.min(available_w);
+    let card_h = 500.min(available_h);
     let max_left = (client_w - margin - card_w).max(margin);
     let max_top = (client_h - margin - card_h).max(margin);
-    let left = 160.clamp(margin, max_left);
-    let top = 116.clamp(margin, max_top);
-    let field_height = (card_h - 312).clamp(72, 140);
+    let left = ((client_w - card_w) / 2).clamp(margin, max_left);
+    let top = ((client_h - card_h) / 2).clamp(margin, max_top);
+    let field_height = (card_h - 300).clamp(24, 200);
     PickerLayout {
         card: UiRect::new(left, top, card_w, card_h),
         field_height,
@@ -1198,8 +1231,8 @@ mod tests {
         assert!(card.left >= 12 && card.top >= 12);
         assert!(card.right() <= CLIENT_W - 12);
         assert!(card.bottom() <= CLIENT_H - 12);
-        assert!(card.width >= 320 && card.width <= 400);
-        assert!(card.height >= 400);
+        assert!(card.width >= 480 && card.width <= 536);
+        assert!(card.height >= 480 && card.height <= 520);
         assert!(
             card.bottom() <= 600,
             "popover must stay above the footer/status band"
@@ -1259,17 +1292,22 @@ mod tests {
         }
 
         let field = layout.field();
-        assert_eq!(field.width, 204);
-        assert_eq!(field.height, 140);
-        assert_eq!(layout.primary().height, 30);
+        assert!(field.width >= 240, "expressive 2D field is wide enough");
+        assert!(field.height >= 160, "expressive 2D field is tall enough");
+        assert_eq!(layout.primary().height, 36);
+        assert!(layout.title().right() + 8 <= layout.mode_oklch().left);
         assert!(layout.mode_oklch().right() <= layout.mode_hsv().left);
-        assert!(field.right() + 12 <= layout.current_label().left);
+        assert!(layout.mode_hsv().right() + 8 <= layout.close().left);
+        assert!(layout.new_swatch().right() + 12 <= field.left);
         assert_eq!(layout.current_label().width, layout.current_swatch().width);
         assert!(layout.current_label().width >= 120, "preview labels fit EN/ES");
+        assert!(layout.current_swatch().width >= 120);
+        assert!(layout.current_swatch().height >= 64, "current hero block is larger");
+        assert!(layout.new_swatch().height >= 64, "new hero block is larger");
         assert!(layout.current_label().bottom() <= layout.current_swatch().top);
         assert!(layout.current_swatch().bottom() <= layout.new_label().top);
         assert!(layout.new_label().bottom() <= layout.new_swatch().top);
-        assert!(layout.new_swatch().bottom() <= field.bottom());
+        assert!(layout.new_swatch().bottom() <= layout.primary().top);
         assert!(
             layout.field_label().width >= 180,
             "field axis label fits without truncation"
@@ -1314,6 +1352,36 @@ mod tests {
                 ),
                 PickerHit::Primary
             );
+            for rect in [
+                layout.title(),
+                layout.close(),
+                layout.mode_oklch(),
+                layout.mode_hsv(),
+                layout.field(),
+                layout.field_label(),
+                layout.current_label(),
+                layout.current_swatch(),
+                layout.new_label(),
+                layout.new_swatch(),
+                layout.hue(),
+                layout.hue_label(),
+                layout.hex_label(),
+                layout.hex(),
+                layout.status(),
+                layout.readout_rgb(),
+                layout.readout_hsl(),
+                layout.readout_oklch(),
+                layout.primary(),
+                layout.cancel(),
+            ] {
+                assert!(
+                    rect.left >= layout.card.left
+                        && rect.top >= layout.card.top
+                        && rect.right() <= layout.card.right()
+                        && rect.bottom() <= layout.card.bottom(),
+                    "{width}x{height}: content outside clamped card: {rect:?}"
+                );
+            }
         }
     }
 

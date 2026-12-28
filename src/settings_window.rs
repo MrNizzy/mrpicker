@@ -49,141 +49,161 @@ pub const COLOR_COLUMNS: usize = 8;
 pub const COLOR_ROWS: usize = 4;
 pub const COLOR_PAGE_SIZE: usize = COLOR_COLUMNS * COLOR_ROWS;
 
+/// Outer rounded window shell painted inside the client bounds.
+pub fn window_shell_rect() -> UiRect {
+    UiRect::new(6, 6, 548, 688)
+}
+
 pub fn header_logo_rect() -> UiRect {
-    UiRect::new(28, 5, 44, 44)
+    UiRect::new(24, 16, 52, 52)
 }
 
 pub fn header_icon_rect() -> UiRect {
-    UiRect::new(34, 11, 32, 32)
+    UiRect::new(34, 26, 32, 32)
 }
 
 pub fn header_title_rect() -> UiRect {
-    UiRect::new(84, 12, 252, 30)
+    UiRect::new(88, 26, 244, 32)
 }
 
 pub fn header_subtitle_rect() -> UiRect {
-    UiRect::new(84, 42, 252, 18)
+    UiRect::new(88, 58, 244, 16)
 }
 
 pub fn tab_general_rect() -> UiRect {
-    UiRect::new(352, 14, 86, 32)
+    UiRect::new(340, 24, 94, 34)
 }
 
 pub fn tab_palettes_rect() -> UiRect {
-    UiRect::new(444, 14, 86, 32)
+    UiRect::new(440, 24, 96, 34)
+}
+
+/// Pill track backing the segmented General/Palettes tabs.
+pub fn tabs_track_rect() -> UiRect {
+    let left = tab_general_rect().left;
+    let right = tab_palettes_rect().right();
+    UiRect::new(left - 4, 20, right - left + 8, 42)
 }
 
 pub fn header_accent_rect() -> UiRect {
-    UiRect::new(28, 72, 44, 3)
+    UiRect::new(24, 78, 52, 2)
 }
 
 pub fn header_line_rect() -> UiRect {
-    UiRect::new(78, 73, 454, 1)
+    UiRect::new(84, 79, 452, 1)
 }
 
 pub fn hotkey_card_rect() -> UiRect {
-    UiRect::new(28, 84, 504, 98)
+    UiRect::new(28, 88, 504, 94)
 }
 
 pub fn hotkey_title_rect() -> UiRect {
-    UiRect::new(44, 94, 472, 16)
+    UiRect::new(44, 98, 472, 16)
 }
 
 pub fn recorder_rect() -> UiRect {
-    UiRect::new(44, 116, 472, 34)
+    UiRect::new(44, 118, 472, 38)
 }
 
 pub fn hotkey_message_rect() -> UiRect {
-    UiRect::new(44, 156, 472, 17)
+    UiRect::new(44, 160, 472, 18)
 }
 
 pub fn format_card_rect() -> UiRect {
-    UiRect::new(28, 192, 504, 148)
+    UiRect::new(28, 190, 504, 118)
 }
 
 pub fn format_title_rect() -> UiRect {
-    UiRect::new(44, 202, 472, 16)
+    UiRect::new(44, 200, 352, 18)
 }
 
+/// Horizontal expressive format option pills.
 pub fn format_row_rect(index: usize) -> UiRect {
-    UiRect::new(44, 226 + index as i32 * 36, 324, 30)
+    UiRect::new(44 + index as i32 * 160, 228, 152, 70)
 }
 
 pub fn format_indicator_rect(index: usize) -> UiRect {
     let row = format_row_rect(index);
-    UiRect::new(row.left + 12, row.top + 8, 14, 14)
+    UiRect::new(row.right() - 26, row.top + 12, 14, 14)
 }
 
 pub fn format_name_rect(index: usize) -> UiRect {
     let row = format_row_rect(index);
-    UiRect::new(row.left + 34, row.top, 54, row.height)
+    UiRect::new(row.left + 14, row.top + 10, row.width - 46, 18)
 }
 
 pub fn format_sample_rect(index: usize) -> UiRect {
     let row = format_row_rect(index);
-    UiRect::new(row.left + 94, row.top, row.width - 104, row.height)
+    UiRect::new(row.left + 14, row.top + 32, row.width - 28, 22)
 }
 
 pub fn format_preview_rect() -> UiRect {
-    UiRect::new(384, 226, 132, 102)
+    UiRect::new(410, 200, 106, 22)
 }
 
 pub fn behaviour_card_rect() -> UiRect {
-    UiRect::new(28, 350, 246, 80)
+    UiRect::new(28, 316, 246, 88)
 }
 
 pub fn behaviour_title_rect() -> UiRect {
-    UiRect::new(44, 360, 214, 16)
+    UiRect::new(44, 326, 214, 16)
 }
 
 pub fn toggle_rect() -> UiRect {
-    UiRect::new(44, 387, 38, 24)
+    UiRect::new(44, 354, 48, 28)
 }
 
 pub fn autostart_label_rect() -> UiRect {
-    UiRect::new(90, 387, 168, 24)
+    UiRect::new(100, 354, 158, 28)
 }
 
 pub fn autostart_hit_rect() -> UiRect {
-    UiRect::new(44, 382, 214, 34)
+    UiRect::new(44, 348, 214, 40)
 }
 
 pub fn language_card_rect() -> UiRect {
-    UiRect::new(286, 350, 246, 80)
+    UiRect::new(286, 316, 246, 88)
 }
 
 pub fn language_title_rect() -> UiRect {
-    UiRect::new(302, 360, 214, 16)
+    UiRect::new(302, 326, 214, 16)
 }
 
 pub fn language_segment_rect(index: usize) -> UiRect {
-    UiRect::new(303 + index as i32 * 72, 384, 68, 30)
+    UiRect::new(302 + index as i32 * 72, 354, 68, 32)
+}
+
+/// Pill track backing the language segmented control.
+pub fn language_track_rect() -> UiRect {
+    let first = language_segment_rect(0);
+    let last = language_segment_rect(2);
+    UiRect::new(first.left - 4, first.top - 4, last.right() - first.left + 8, 40)
 }
 
 pub fn history_card_rect() -> UiRect {
-    UiRect::new(28, 440, 504, 164)
+    UiRect::new(28, 412, 504, 176)
 }
 
 pub fn history_title_rect() -> UiRect {
-    UiRect::new(44, 450, 240, 18)
+    UiRect::new(44, 420, 240, 18)
 }
 
 pub fn clear_history_rect() -> UiRect {
-    UiRect::new(364, 446, 152, 26)
+    UiRect::new(364, 416, 152, 30)
 }
 
 pub fn history_helper_rect() -> UiRect {
-    UiRect::new(44, 464, 316, 16)
+    UiRect::new(44, 444, 316, 16)
 }
 
 pub fn history_grid_rect() -> UiRect {
-    UiRect::new(44, 488, 472, 110)
+    UiRect::new(44, 464, 472, 110)
 }
 
 pub fn history_tile_rect(index: usize) -> UiRect {
     let column = (index % HISTORY_COLUMNS) as i32;
     let row = (index / HISTORY_COLUMNS) as i32;
-    UiRect::new(44 + column * 96, 488 + row * 28, 88, 26)
+    UiRect::new(44 + column * 96, 464 + row * 28, 88, 26)
 }
 
 pub fn history_tile_swatch_rect(index: usize) -> UiRect {
@@ -197,63 +217,63 @@ pub fn history_tile_label_rect(index: usize) -> UiRect {
 }
 
 pub fn footer_line_rect() -> UiRect {
-    UiRect::new(28, 612, 504, 1)
+    UiRect::new(28, 628, 504, 1)
 }
 
 pub fn about_line_rect() -> UiRect {
-    UiRect::new(28, 620, 504, 18)
+    UiRect::new(28, 636, 504, 18)
 }
 
 pub fn about_desc_rect() -> UiRect {
-    UiRect::new(28, 638, 504, 16)
+    UiRect::new(28, 654, 504, 16)
 }
 
 pub fn status_line_rect() -> UiRect {
-    UiRect::new(28, 660, 504, 18)
+    UiRect::new(28, 674, 504, 18)
 }
 
 pub fn palettes_card_rect() -> UiRect {
-    UiRect::new(28, 84, 504, 246)
+    UiRect::new(28, 88, 504, 262)
 }
 
 pub fn palettes_title_rect() -> UiRect {
-    UiRect::new(44, 90, 240, 16)
+    UiRect::new(44, 96, 300, 18)
 }
 
 pub fn palette_new_rect() -> UiRect {
-    UiRect::new(44, 110, 76, 28)
+    UiRect::new(44, 118, 88, 30)
 }
 
 pub fn palette_rename_rect() -> UiRect {
-    UiRect::new(126, 110, 88, 28)
+    UiRect::new(140, 118, 98, 30)
 }
 
 pub fn palette_delete_rect() -> UiRect {
-    UiRect::new(220, 110, 150, 28)
+    UiRect::new(246, 118, 164, 30)
 }
 
 pub fn palette_name_field_rect() -> UiRect {
-    UiRect::new(44, 142, 336, 30)
+    UiRect::new(44, 152, 336, 30)
 }
 
 pub fn palette_name_save_rect() -> UiRect {
-    UiRect::new(388, 142, 62, 30)
+    UiRect::new(388, 152, 64, 30)
 }
 
 pub fn palette_name_cancel_rect() -> UiRect {
-    UiRect::new(458, 142, 58, 30)
+    UiRect::new(458, 152, 58, 30)
 }
 
 pub fn palette_info_rect() -> UiRect {
-    UiRect::new(44, 142, 472, 30)
+    UiRect::new(44, 152, 472, 30)
 }
 
 pub fn palettes_target_hint_rect() -> UiRect {
-    UiRect::new(44, 174, 472, 16)
+    UiRect::new(44, 188, 472, 16)
 }
 
 pub fn palette_list_rect() -> UiRect {
-    UiRect::new(44, 194, 472, 128)
+    UiRect::new(44, 212, 472, 128)
 }
 
 pub fn palette_empty_rect() -> UiRect {
@@ -263,7 +283,7 @@ pub fn palette_empty_rect() -> UiRect {
 pub fn palette_chip_rect(index: usize) -> UiRect {
     let column = (index % PALETTE_COLUMNS) as i32;
     let row = (index / PALETTE_COLUMNS) as i32;
-    UiRect::new(44 + column * 119, 194 + row * 26, 115, 24)
+    UiRect::new(44 + column * 119, 212 + row * 26, 115, 24)
 }
 
 pub fn palette_chip_label_rect(index: usize) -> UiRect {
@@ -287,15 +307,15 @@ pub fn palette_chip_target_rect(index: usize) -> UiRect {
 }
 
 pub fn color_card_rect() -> UiRect {
-    UiRect::new(28, 338, 504, 268)
+    UiRect::new(28, 358, 504, 262)
 }
 
 pub fn color_title_rect() -> UiRect {
-    UiRect::new(44, 346, 472, 16)
+    UiRect::new(44, 366, 472, 18)
 }
 
 pub fn color_grid_rect() -> UiRect {
-    UiRect::new(44, 366, 472, 126)
+    UiRect::new(44, 388, 472, 126)
 }
 
 pub fn color_empty_rect() -> UiRect {
@@ -306,7 +326,7 @@ pub fn color_empty_rect() -> UiRect {
 pub fn color_tile_rect(slot: usize) -> UiRect {
     let column = (slot % COLOR_COLUMNS) as i32;
     let row = (slot / COLOR_COLUMNS) as i32;
-    UiRect::new(44 + column * 59, 366 + row * 32, 55, 30)
+    UiRect::new(44 + column * 59, 388 + row * 32, 55, 30)
 }
 
 pub fn color_tile_swatch_rect(slot: usize) -> UiRect {
@@ -320,48 +340,48 @@ pub fn color_tile_label_rect(slot: usize) -> UiRect {
 }
 
 pub fn color_page_prev_rect() -> UiRect {
-    UiRect::new(44, 498, 30, 24)
+    UiRect::new(44, 520, 30, 26)
 }
 
 pub fn color_page_label_rect() -> UiRect {
-    UiRect::new(80, 498, 100, 24)
+    UiRect::new(80, 520, 100, 26)
 }
 
 pub fn color_page_next_rect() -> UiRect {
-    UiRect::new(186, 498, 30, 24)
+    UiRect::new(186, 520, 30, 26)
 }
 
 /// Clickable colour preview/icon button that opens the ColorPicker popover.
 pub fn color_picker_button_rect() -> UiRect {
-    UiRect::new(44, 528, 30, 30)
+    UiRect::new(44, 550, 30, 30)
 }
 
 pub fn hex_field_rect() -> UiRect {
-    UiRect::new(80, 528, 118, 30)
+    UiRect::new(80, 550, 118, 30)
 }
 
 pub fn color_primary_rect() -> UiRect {
-    UiRect::new(204, 528, 104, 30)
+    UiRect::new(204, 550, 104, 30)
 }
 
 pub fn color_remove_rect() -> UiRect {
-    UiRect::new(314, 528, 58, 30)
+    UiRect::new(314, 550, 58, 30)
 }
 
 pub fn color_move_left_rect() -> UiRect {
-    UiRect::new(378, 528, 64, 30)
+    UiRect::new(378, 550, 64, 30)
 }
 
 pub fn color_move_right_rect() -> UiRect {
-    UiRect::new(448, 528, 68, 30)
+    UiRect::new(448, 550, 68, 30)
 }
 
 pub fn palette_hint_rect() -> UiRect {
-    UiRect::new(44, 564, 472, 18)
+    UiRect::new(44, 586, 472, 16)
 }
 
 pub fn palette_copy_hint_rect() -> UiRect {
-    UiRect::new(44, 584, 472, 16)
+    UiRect::new(44, 604, 472, 14)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -1939,15 +1959,15 @@ mod platform {
                 }
             };
             Self {
-                title: make(22.0, 600),
-                subtitle: make(12.0, 400),
-                section: make(12.0, 600),
-                body: make(13.0, 400),
-                body_strong: make(13.0, 600),
+                title: make(26.0, 700),
+                subtitle: make(12.5, 400),
+                section: make(12.5, 700),
+                body: make(13.5, 400),
+                body_strong: make(13.5, 700),
                 small: make(12.0, 400),
-                small_strong: make(12.0, 600),
-                tiny: make(10.0, 600),
-                control: make(14.0, 600),
+                small_strong: make(12.0, 700),
+                tiny: make(10.5, 600),
+                control: make(18.0, 600),
             }
         }
     }
@@ -3435,14 +3455,26 @@ mod platform {
     fn draw_card(scene: &mut Scene, palette: &SettingsPalette, rect: UiRect) {
         scene.fill_round_rect(
             rect,
-            14,
-            palette.card_bg,
+            24,
+            palette.surface_high,
             Some((palette.card_border, 1)),
         );
     }
 
     fn paint_header(ctx: &SettingsContext, scene: &mut Scene) {
         let palette = &ctx.palette;
+        let logo = header_logo_rect();
+        ui::paint_tilted_round_rect(
+            &mut scene.canvas,
+            logo.left + logo.width / 2,
+            logo.top + logo.height / 2,
+            logo.width,
+            logo.height,
+            17,
+            -5.0,
+            palette.accent_soft,
+            Some((palette.accent, 1)),
+        );
         if let Some(icon) = ctx.big_icon.as_ref() {
             scene.icon(icon.handle(), header_icon_rect());
         }
@@ -3471,6 +3503,13 @@ mod platform {
     }
 
     fn paint_tabs(ctx: &SettingsContext, scene: &mut Scene) {
+        let palette = &ctx.palette;
+        scene.fill_round_rect(
+            tabs_track_rect(),
+            21,
+            palette.control_bg,
+            Some((palette.card_border, 1)),
+        );
         let tabs = [
             (SettingsTab::General, tab_general_rect(), i18n::SETTINGS_TAB_GENERAL),
             (SettingsTab::Palettes, tab_palettes_rect(), i18n::SETTINGS_TAB_PALETTES),
@@ -3497,7 +3536,7 @@ mod platform {
             let style = ui::resolve_segment_style(&ctx.theme, selected, state);
             ui::paint_surface(&mut scene.canvas, rect, &style);
             scene.text(
-                ctx.fonts.small_strong,
+                ctx.fonts.body_strong,
                 i18n::tr(ctx.lang, key),
                 rect,
                 style.text,
@@ -3727,34 +3766,29 @@ mod platform {
             } else {
                 theme.control
             };
-            let (border_color, border_width) = if focused {
-                (theme.accent, 2)
-            } else if is_selected || hovered {
-                (theme.accent, 1)
+            let border = if focused || is_selected {
+                Some((theme.accent, 2))
+            } else if hovered || pressed {
+                Some((theme.accent, 1))
             } else {
-                (theme.border, 1)
+                Some((theme.border, 1))
             };
             let surface = ui::SurfaceStyle {
                 fill,
-                border: Some((border_color, border_width)),
+                border,
                 text: theme.text,
                 icon: theme.text,
-                radius: 9,
-                focus_halo: None,
+                radius: 18,
+                focus_halo: if focused { Some(theme.accent) } else { None },
             };
             ui::paint_surface(&mut scene.canvas, row, &surface);
 
             let indicator = format_indicator_rect(index);
-            let indicator_border = if is_selected {
-                theme.accent
-            } else {
-                theme.border
-            };
-            let indicator_width = if is_selected { 2 } else { 1 };
+            let indicator_border = if is_selected { theme.accent } else { theme.muted };
             scene.fill_ellipse(
                 indicator,
                 fill,
-                Some((indicator_border, indicator_width)),
+                Some((indicator_border, if is_selected { 2 } else { 1 })),
             );
             if is_selected {
                 let dot = UiRect::new(indicator.left + 4, indicator.top + 4, 6, 6);
@@ -3762,10 +3796,14 @@ mod platform {
             }
 
             scene.text(
-                ctx.fonts.small_strong,
+                ctx.fonts.body_strong,
                 name,
                 format_name_rect(index),
-                theme.text,
+                if is_selected {
+                    theme.text
+                } else {
+                    theme.control_text
+                },
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
             scene.text(
@@ -3782,7 +3820,7 @@ mod platform {
         }
 
         let preview = format_preview_rect();
-        scene.fill_round_rect(preview, 12, sample, Some((theme.border, 1)));
+        scene.fill_round_rect(preview, 11, sample, Some((theme.border, 1)));
         let hex = sample.to_hex();
         scene.text(
             ctx.fonts.small_strong,
@@ -3844,6 +3882,12 @@ mod platform {
             DT_LEFT | DT_VCENTER | DT_SINGLELINE,
         );
 
+        scene.fill_round_rect(
+            language_track_rect(),
+            20,
+            palette.control_bg,
+            Some((palette.card_border, 1)),
+        );
         let selected = i18n::language_choice(ctx.host().config.language.as_deref());
         let choices = [
             (LanguageChoice::System, LANGUAGE_SYSTEM),
@@ -3912,9 +3956,9 @@ mod platform {
             let empty = history_grid_rect();
             scene.fill_round_rect(
                 empty,
-                10,
+                18,
                 theme.control,
-                Some((theme.border, 1)),
+                Some((theme.card_border, 1)),
             );
             let hotkey = current_hotkey_text(ctx);
             scene.text(
@@ -4141,9 +4185,9 @@ mod platform {
             let empty = palette_empty_rect();
             scene.fill_round_rect(
                 empty,
-                10,
+                18,
                 theme.control,
-                Some((theme.border, 1)),
+                Some((theme.card_border, 1)),
             );
             scene.text(
                 ctx.fonts.body,
@@ -4239,7 +4283,7 @@ mod platform {
         } else {
             (theme.border, 1)
         };
-        scene.fill_round_rect(rect, 8, color, Some(border));
+        scene.fill_round_rect(rect, 12, color, Some(border));
         ui::paint_icon(
             &mut scene.canvas,
             Icon::ColorPicker,
@@ -4278,9 +4322,9 @@ mod platform {
             let empty = color_empty_rect();
             scene.fill_round_rect(
                 empty,
-                10,
+                18,
                 theme.control,
-                Some((theme.border, 1)),
+                Some((theme.card_border, 1)),
             );
             scene.text(
                 ctx.fonts.body,
@@ -4293,9 +4337,9 @@ mod platform {
             let empty = color_empty_rect();
             scene.fill_round_rect(
                 empty,
-                10,
+                18,
                 theme.control,
-                Some((theme.border, 1)),
+                Some((theme.card_border, 1)),
             );
             scene.text(
                 ctx.fonts.body,
@@ -4563,16 +4607,16 @@ mod platform {
         let theme = &ctx.theme;
         let lang = ctx.lang;
         let card = layout.card;
-        let shadow = mix_rgb(palette.window_bg, Rgb::new(0, 0, 0), 0.28);
+        let shadow = mix_rgb(palette.window_bg, Rgb::new(0, 0, 0), 0.38);
         scene.fill_round_rect(
-            UiRect::new(card.left + 2, card.top + 4, card.width, card.height).inflated(2),
-            16,
+            UiRect::new(card.left + 3, card.top + 7, card.width, card.height),
+            28,
             shadow,
             None,
         );
-        scene.fill_round_rect(card, 14, palette.card_bg, Some((theme.border, 1)));
+        scene.fill_round_rect(card, 28, palette.card_bg, Some((palette.card_border, 1)));
         scene.text(
-            ctx.fonts.body_strong,
+            ctx.fonts.title,
             i18n::tr(lang, i18n::PICKER_TITLE),
             layout.title(),
             theme.text,
@@ -4593,6 +4637,20 @@ mod platform {
             close_state,
         );
 
+        let mode_track_left = layout.mode_oklch().left.min(layout.mode_hsv().left);
+        let mode_track_right = layout.mode_oklch().right().max(layout.mode_hsv().right());
+        let mode_track = UiRect::new(
+            mode_track_left - 4,
+            layout.mode_oklch().top - 4,
+            mode_track_right - mode_track_left + 8,
+            38,
+        );
+        scene.fill_round_rect(
+            mode_track,
+            19,
+            palette.control_bg,
+            Some((palette.card_border, 1)),
+        );
         let mode_segments = [
             (
                 PickerMode::Oklch,
@@ -4628,10 +4686,60 @@ mod platform {
             );
         }
 
+        // Expressive colour hero: big Current vs New preview blocks.
+        let current_label_rect = layout.current_label();
+        let current_rect = layout.current_swatch();
+        let new_label_rect = layout.new_label();
+        let after_rect = layout.new_swatch();
+        let hero_rect = UiRect::new(
+            current_label_rect.left - 12,
+            current_label_rect.top - 12,
+            current_label_rect.width + 24,
+            after_rect.bottom() + 12 - (current_label_rect.top - 12),
+        );
+        scene.fill_round_rect(
+            hero_rect,
+            24,
+            palette.surface_high,
+            Some((palette.card_border, 1)),
+        );
+        scene.text(
+            ctx.fonts.tiny,
+            i18n::tr(lang, i18n::PICKER_CURRENT),
+            current_label_rect,
+            theme.muted,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+        let before = picker.original;
+        let after = picker.rgb;
+        scene.fill_round_rect(current_rect, 16, before, Some((theme.border, 1)));
+        scene.text(
+            ctx.fonts.body_strong,
+            &before.to_hex(),
+            current_rect,
+            contrast_text(before),
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+        scene.text(
+            ctx.fonts.tiny,
+            &color_picker::picker_new_label(lang),
+            new_label_rect,
+            theme.muted,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+        scene.fill_round_rect(after_rect, 20, after, Some((theme.accent, 2)));
+        scene.text(
+            ctx.fonts.title,
+            &after.to_hex(),
+            after_rect,
+            contrast_text(after),
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+
         let field = layout.field();
         let field_focused = ctx.has_focus && picker.focus == PickerFocus::Field;
         if field_focused {
-            scene.fill_round_rect(field.inflated(2), 10, theme.accent, None);
+            scene.fill_round_rect(field.inflated(3), 23, theme.accent, None);
         }
         let mode = picker.mode;
         let field_hue = match mode {
@@ -4648,7 +4756,7 @@ mod platform {
             field.top,
             field.width,
             field.height,
-            8,
+            20,
             field_border,
             |u, v| match mode {
                 PickerMode::Oklch => color_picker::oklch_field_sample(
@@ -4667,10 +4775,10 @@ mod platform {
         for step in [0.25_f32, 0.5, 0.75] {
             let x = field.left + (field.width as f32 * step).round() as i32;
             let y = field.top + (field.height as f32 * step).round() as i32;
-            for py in (field.top + 2)..(field.bottom() - 2) {
+            for py in (field.top + 3)..(field.bottom() - 3) {
                 scene.canvas.blend_pixel(x, py, theme.muted, 0.16);
             }
-            for px in (field.left + 2)..(field.right() - 2) {
+            for px in (field.left + 3)..(field.right() - 3) {
                 scene.canvas.blend_pixel(px, y, theme.muted, 0.16);
             }
         }
@@ -4682,22 +4790,22 @@ mod platform {
         };
         let marker_x = ((f64::from(field.left) + marker_u * f64::from(field.width)).round()
             as i32)
-            .clamp(field.left + 7, field.right() - 7);
+            .clamp(field.left + 11, field.right() - 11);
         let marker_y = ((f64::from(field.top) + marker_v * f64::from(field.height)).round()
             as i32)
-            .clamp(field.top + 7, field.bottom() - 7);
+            .clamp(field.top + 11, field.bottom() - 11);
         scene.fill_ellipse(
-            UiRect::new(marker_x - 7, marker_y - 7, 14, 14),
+            UiRect::new(marker_x - 11, marker_y - 11, 22, 22),
             Rgb::new(20, 20, 20),
             None,
         );
         scene.fill_ellipse(
-            UiRect::new(marker_x - 6, marker_y - 6, 12, 12),
+            UiRect::new(marker_x - 9, marker_y - 9, 18, 18),
             Rgb::new(255, 255, 255),
             None,
         );
         scene.fill_ellipse(
-            UiRect::new(marker_x - 3, marker_y - 3, 6, 6),
+            UiRect::new(marker_x - 6, marker_y - 6, 12, 12),
             picker.rgb,
             None,
         );
@@ -4715,47 +4823,11 @@ mod platform {
             DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
         );
 
-        // Old/new comparison swatches.
-        scene.text(
-            ctx.fonts.tiny,
-            i18n::tr(lang, i18n::PICKER_CURRENT),
-            layout.current_label(),
-            theme.muted,
-            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
-        );
-        scene.text(
-            ctx.fonts.tiny,
-            &color_picker::picker_new_label(lang),
-            layout.new_label(),
-            theme.muted,
-            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
-        );
-        let before = picker.original;
-        let after = picker.rgb;
-        let before_rect = layout.current_swatch();
-        scene.fill_round_rect(before_rect, 8, before, Some((theme.border, 1)));
-        scene.text(
-            ctx.fonts.small,
-            &before.to_hex(),
-            before_rect,
-            contrast_text(before),
-            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
-        );
-        let after_rect = layout.new_swatch();
-        scene.fill_round_rect(after_rect, 8, after, Some((theme.border, 1)));
-        scene.text(
-            ctx.fonts.body_strong,
-            &after.to_hex(),
-            after_rect,
-            contrast_text(after),
-            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
-        );
-
         // Hue rail.
         let rail = layout.hue();
         let hue_focused = ctx.has_focus && picker.focus == PickerFocus::Hue;
         if hue_focused {
-            scene.fill_round_rect(rail.inflated(2), 10, theme.accent, None);
+            scene.fill_round_rect(rail.inflated(3), 16, theme.accent, None);
         }
         let rail_border = if hue_focused {
             Some((theme.accent, 2))
@@ -4767,7 +4839,7 @@ mod platform {
             rail.top,
             rail.width,
             rail.height,
-            8,
+            13,
             rail_border,
             |u, _v| match mode {
                 PickerMode::Oklch => color_picker::oklch_hue_rail_sample(f64::from(u)),
@@ -4776,10 +4848,10 @@ mod platform {
         );
         let hue_u = color_picker::hue_rail_marker_u(picker.current_hue_deg()) as f32;
         let hue_x = (rail.left as f32 + hue_u * rail.width as f32).round() as i32;
-        let hue_x = hue_x.clamp(rail.left + 4, rail.right() - 4);
+        let hue_x = hue_x.clamp(rail.left + 5, rail.right() - 5);
         scene.fill_round_rect(
-            UiRect::new(hue_x - 4, rail.top - 2, 8, rail.height + 4),
-            4,
+            UiRect::new(hue_x - 5, rail.top - 3, 10, rail.height + 6),
+            5,
             Rgb::new(255, 255, 255),
             Some((Rgb::new(20, 20, 20), 1)),
         );
@@ -4860,6 +4932,20 @@ mod platform {
             );
         }
 
+        let readout_rgb = layout.readout_rgb();
+        let readout_oklch = layout.readout_oklch();
+        let readout_box = UiRect::new(
+            readout_rgb.left - 10,
+            readout_rgb.top - 6,
+            readout_rgb.width + 20,
+            readout_oklch.bottom() + 6 - (readout_rgb.top - 6),
+        );
+        scene.fill_round_rect(
+            readout_box,
+            16,
+            palette.surface_high,
+            Some((palette.card_border, 1)),
+        );
         let readouts = picker.readouts();
         let readout_lines = [
             (
@@ -4930,7 +5016,7 @@ mod platform {
 
     fn paint_footer(ctx: &SettingsContext, scene: &mut Scene) {
         let palette = &ctx.palette;
-        scene.fill_rect(footer_line_rect(), palette.card_border);
+        scene.fill_round_rect(footer_line_rect(), 1, palette.card_border, None);
         let about = i18n::tr_fmt(
             ctx.lang,
             ABOUT_VERSION_FORMAT,
@@ -4952,10 +5038,17 @@ mod platform {
         );
         if !ctx.status_text.is_empty() {
             let color = ui::status_line_color(&ctx.theme, ctx.status_is_error);
+            let pill = status_line_rect();
+            scene.fill_round_rect(
+                pill,
+                12,
+                palette.control_bg,
+                Some((palette.card_border, 1)),
+            );
             scene.text(
                 ctx.fonts.small_strong,
                 &ctx.status_text,
-                status_line_rect(),
+                pill,
                 color,
                 DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
@@ -4964,6 +5057,12 @@ mod platform {
 
     fn paint_scene(ctx: &SettingsContext, width: i32, height: i32) -> Scene {
         let mut scene = Scene::new(width.max(0), height.max(0), ctx.palette.window_bg);
+        scene.fill_round_rect(
+            window_shell_rect(),
+            28,
+            ctx.palette.card_bg,
+            Some((ctx.palette.card_border, 1)),
+        );
         paint_header(ctx, &mut scene);
         match ctx.tab {
             SettingsTab::General => {
@@ -5640,6 +5739,34 @@ mod tests {
     }
 
     #[test]
+    fn expressive_window_shell_header_and_pill_tracks_stay_inside_the_client() {
+        let client = UiRect::new(0, 0, CLIENT_W, CLIENT_H);
+        let shell = window_shell_rect();
+        assert_inside(shell, client, "window shell");
+        assert!(shell.width >= 540 && shell.height >= 680);
+        assert_inside(header_logo_rect(), shell, "logo tile");
+        assert!(header_logo_rect().width >= 48 && header_logo_rect().height >= 48);
+        assert_inside(header_icon_rect(), header_logo_rect(), "logo icon");
+        assert_inside(tabs_track_rect(), shell, "tabs track");
+        assert_inside(tab_general_rect(), tabs_track_rect(), "general tab");
+        assert_inside(tab_palettes_rect(), tabs_track_rect(), "palettes tab");
+        assert!(tab_general_rect().right() + 4 <= tab_palettes_rect().left);
+        assert_inside(language_track_rect(), language_card_rect(), "language track");
+        for index in 0..3 {
+            assert_inside(
+                language_segment_rect(index),
+                language_track_rect(),
+                "language segment inside track",
+            );
+        }
+        assert_inside(toggle_rect(), autostart_hit_rect(), "expressive switch");
+        assert!(toggle_rect().width >= 44 && toggle_rect().height >= 28);
+        assert!(format_row_rect(0).width >= 140);
+        assert_eq!(format_row_rect(0).top, format_row_rect(2).top);
+        assert!(history_grid_rect().bottom() < footer_line_rect().top);
+    }
+
+    #[test]
     fn card_children_stay_inside_their_cards_without_overlap() {
         let hotkey = hotkey_card_rect();
         assert_inside(hotkey_title_rect(), hotkey, "hotkey title");
@@ -5662,9 +5789,22 @@ mod tests {
             );
         }
         assert_inside(format_preview_rect(), format, "format preview");
-        assert_eq!(format_row_rect(0).top, format_preview_rect().top);
-        assert_eq!(format_row_rect(2).bottom(), format_preview_rect().bottom());
-        assert!(format_row_rect(0).right() + 8 <= format_preview_rect().left);
+        assert!(format_title_rect().right() + 8 <= format_preview_rect().left);
+        assert!(format_preview_rect().bottom() <= format_row_rect(0).top);
+        for index in 0..3 {
+            assert!(
+                format_name_rect(index).bottom() <= format_sample_rect(index).top,
+                "format pill name and sample stack cleanly"
+            );
+            if index < 2 {
+                assert!(
+                    format_row_rect(index).right() + 8 <= format_row_rect(index + 1).left,
+                    "format pills sit in a horizontal expressive row"
+                );
+            }
+        }
+        assert_eq!(format_row_rect(0).top, format_row_rect(2).top);
+        assert_eq!(format_row_rect(0).bottom(), format_row_rect(2).bottom());
 
         for (index, _) in [
             LanguageChoice::System,

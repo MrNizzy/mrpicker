@@ -311,6 +311,12 @@ pub fn effective_language(resolved: Option<&str>, windows_locale: Option<&str>) 
 pub struct SettingsPalette {
     pub window_bg: Rgb,
     pub card_bg: Rgb,
+    /// Inset tonal surface for fields and sunken containers.
+    pub surface_low: Rgb,
+    /// Raised tonal surface for expressive cards and grouped panels.
+    pub surface_high: Rgb,
+    /// Highest tonal step for tracks and strong inset surfaces.
+    pub surface_highest: Rgb,
     pub text: Rgb,
     pub muted_text: Rgb,
     pub control_bg: Rgb,
@@ -398,21 +404,24 @@ pub fn resolve_settings_palette(
     let (mut palette, soft_t) = if is_black {
         (
             SettingsPalette {
-                window_bg: Rgb::new(6, 6, 8),
-                card_bg: Rgb::new(15, 15, 18),
-                text: Rgb::new(245, 245, 247),
-                muted_text: Rgb::new(160, 162, 172),
-                control_bg: Rgb::new(23, 23, 28),
-                control_text: Rgb::new(245, 245, 247),
-                hover_bg: Rgb::new(30, 31, 37),
-                pressed_bg: Rgb::new(38, 40, 48),
-                border: Rgb::new(104, 107, 120),
-                card_border: Rgb::new(32, 32, 38),
-                accent: Rgb::new(76, 194, 255),
+                window_bg: Rgb::new(10, 7, 9),
+                card_bg: Rgb::new(20, 13, 17),
+                surface_low: Rgb::new(30, 20, 25),
+                surface_high: Rgb::new(40, 26, 33),
+                surface_highest: Rgb::new(52, 35, 44),
+                text: Rgb::new(252, 235, 240),
+                muted_text: Rgb::new(216, 185, 196),
+                control_bg: Rgb::new(30, 20, 25),
+                control_text: Rgb::new(252, 235, 240),
+                hover_bg: Rgb::new(40, 26, 33),
+                pressed_bg: Rgb::new(52, 35, 44),
+                border: Rgb::new(190, 158, 168),
+                card_border: Rgb::new(74, 52, 62),
+                accent: Rgb::new(255, 179, 92),
                 accent_soft: Rgb::new(0, 0, 0),
                 accent_text: Rgb::new(0, 0, 0),
-                error: Rgb::new(255, 153, 164),
-                disabled_border: Rgb::new(32, 32, 38),
+                error: Rgb::new(255, 143, 154),
+                disabled_border: Rgb::new(74, 52, 62),
                 disabled_text: Rgb::new(0, 0, 0),
             },
             0.20,
@@ -420,21 +429,24 @@ pub fn resolve_settings_palette(
     } else if is_dark {
         (
             SettingsPalette {
-                window_bg: Rgb::new(20, 21, 25),
-                card_bg: Rgb::new(29, 31, 37),
-                text: Rgb::new(240, 242, 247),
-                muted_text: Rgb::new(166, 171, 184),
-                control_bg: Rgb::new(39, 42, 50),
-                control_text: Rgb::new(240, 242, 247),
-                hover_bg: Rgb::new(47, 51, 61),
-                pressed_bg: Rgb::new(55, 60, 72),
-                border: Rgb::new(110, 116, 132),
-                card_border: Rgb::new(47, 50, 59),
-                accent: Rgb::new(76, 194, 255),
+                window_bg: Rgb::new(20, 13, 17),
+                card_bg: Rgb::new(29, 19, 24),
+                surface_low: Rgb::new(39, 26, 33),
+                surface_high: Rgb::new(51, 34, 43),
+                surface_highest: Rgb::new(64, 44, 54),
+                text: Rgb::new(252, 235, 240),
+                muted_text: Rgb::new(230, 198, 209),
+                control_bg: Rgb::new(39, 26, 33),
+                control_text: Rgb::new(252, 235, 240),
+                hover_bg: Rgb::new(51, 34, 43),
+                pressed_bg: Rgb::new(64, 44, 54),
+                border: Rgb::new(198, 166, 176),
+                card_border: Rgb::new(99, 72, 83),
+                accent: Rgb::new(255, 179, 92),
                 accent_soft: Rgb::new(0, 0, 0),
                 accent_text: Rgb::new(0, 0, 0),
-                error: Rgb::new(255, 130, 140),
-                disabled_border: Rgb::new(47, 50, 59),
+                error: Rgb::new(255, 143, 154),
+                disabled_border: Rgb::new(99, 72, 83),
                 disabled_text: Rgb::new(0, 0, 0),
             },
             0.16,
@@ -442,21 +454,24 @@ pub fn resolve_settings_palette(
     } else {
         (
             SettingsPalette {
-                window_bg: Rgb::new(242, 243, 247),
-                card_bg: Rgb::new(255, 255, 255),
-                text: Rgb::new(24, 26, 32),
-                muted_text: Rgb::new(98, 103, 115),
-                control_bg: Rgb::new(247, 248, 251),
-                control_text: Rgb::new(24, 26, 32),
-                hover_bg: Rgb::new(238, 241, 247),
-                pressed_bg: Rgb::new(227, 232, 242),
-                border: Rgb::new(122, 128, 144),
-                card_border: Rgb::new(228, 230, 236),
-                accent: Rgb::new(0, 103, 192),
+                window_bg: Rgb::new(244, 238, 241),
+                card_bg: Rgb::new(255, 251, 253),
+                surface_low: Rgb::new(247, 240, 243),
+                surface_high: Rgb::new(243, 231, 237),
+                surface_highest: Rgb::new(233, 220, 226),
+                text: Rgb::new(34, 16, 22),
+                muted_text: Rgb::new(98, 80, 90),
+                control_bg: Rgb::new(243, 234, 238),
+                control_text: Rgb::new(34, 16, 22),
+                hover_bg: Rgb::new(236, 224, 230),
+                pressed_bg: Rgb::new(227, 212, 220),
+                border: Rgb::new(122, 101, 112),
+                card_border: Rgb::new(230, 216, 223),
+                accent: Rgb::new(154, 74, 0),
                 accent_soft: Rgb::new(0, 0, 0),
                 accent_text: Rgb::new(255, 255, 255),
-                error: Rgb::new(196, 43, 28),
-                disabled_border: Rgb::new(228, 230, 236),
+                error: Rgb::new(179, 38, 30),
+                disabled_border: Rgb::new(230, 216, 223),
                 disabled_text: Rgb::new(0, 0, 0),
             },
             0.14,
@@ -1078,6 +1093,50 @@ hg_blur = 1
                 "{theme:?}: disabled border stays visible"
             );
         }
+    }
+
+    #[test]
+    fn expressive_surface_tokens_follow_theme_contrast_and_accent() {
+        for (theme, dark) in [
+            (Theme::Light, false),
+            (Theme::Dark, true),
+            (Theme::Black, true),
+        ] {
+            let p = resolve_settings_palette(theme, dark, None);
+            assert_ne!(p.surface_low, p.card_bg, "{theme:?}: low tone differs");
+            assert_ne!(p.surface_high, p.card_bg, "{theme:?}: high tone differs");
+            assert_ne!(p.surface_highest, p.surface_high, "{theme:?}: highest tone differs");
+            for (background, label) in [
+                (p.surface_low, "surface_low"),
+                (p.surface_high, "surface_high"),
+                (p.surface_highest, "surface_highest"),
+                (p.accent_soft, "accent_soft"),
+            ] {
+                assert!(
+                    contrast_ratio(p.text, background) >= 4.5,
+                    "{theme:?}: text vs {label} = {:.2}",
+                    contrast_ratio(p.text, background)
+                );
+                assert!(
+                    contrast_ratio(p.muted_text, background) >= 4.5,
+                    "{theme:?}: muted vs {label} = {:.2}",
+                    contrast_ratio(p.muted_text, background)
+                );
+            }
+            assert!(
+                contrast_ratio(p.border, p.surface_high) >= 3.0,
+                "{theme:?}: border vs surface_high"
+            );
+        }
+
+        let base = resolve_settings_palette(Theme::Dark, true, None);
+        let custom = resolve_settings_palette(Theme::Dark, true, Some("#7c5cff"));
+        assert_eq!(custom.surface_low, base.surface_low);
+        assert_eq!(custom.surface_high, base.surface_high);
+        assert_eq!(custom.surface_highest, base.surface_highest);
+        assert_eq!(custom.accent, Rgb::new(124, 92, 255));
+        assert_eq!(custom.accent_text, contrast_text(custom.accent));
+        assert_ne!(custom.accent_soft, base.accent_soft);
     }
 
     #[test]
