@@ -226,7 +226,7 @@ L36 (user): same request verbatim as S18 (research + design first; no coding unt
 | T13a | Expressive Canvas: Harmony selection-as-reference + expressive Harmony and palette overlay (overlay.rs, i18n.rs, raster.rs) + tests | S19, S20, S21, S22 | gentle-ai-worker | fc65830 |
 | T13b | Expressive Canvas: Settings window and ColorPicker restyled (settings_window.rs, color_picker.rs, ui.rs, look.rs) + tests | S19, S21, S22 | gentle-ai-worker | 57208c4 |
 | T13d | Parent visual verification, docs/screenshots/manifest/local zip for expressive 0.2.0 | S19, S21, S22, S10 | deferred | 11004bd |
-| T13e | Harmony screen click samples pixel as new reference base and regenerates tokens staying in Harmony + tests | S23, S20, S22 | inline | pending |
+| T13e | Harmony screen click samples pixel as new reference base and regenerates tokens staying in Harmony + tests | S23, S20, S22 | inline | 404db6e |
 
 L37 (answers): harmony key = "H"; picker = "Ambos con toggle OKLCH / HSV"; patterns = "Rueda + tonal + neutro + contraste (recomendado)" (10 schemes, CVD later); apply = "A agrega al target (recomendado)". Design doc updated (docs/design/harmony-and-ui-kit.md); no code yet, awaiting go-ahead.
 
@@ -251,3 +251,5 @@ L46 (evidence): T13a/T13b Expressive Canvas implemented locally: Harmony click/a
 L47 (evidence): T13d refreshed docs/screenshots/manifest for Expressive 0.2.0 (README, store listing, package summary/description/usage, dev manifest, design docs; new docs/overlay.png, harmony.png, palettes.png, settings.png, picker.png with synthetic backdrop). Full package rebuilt with current binary: dist/mrpicker-0.2.0-x64.zip 683,697 bytes sha256 003bf3c18c986e3f16132356d541620e33f2a8a09fbf87f04c713519a21a5b7e; 312 tests pass, clippy clean. Local only, no deploy (L32); pending user test.
 
 L48 (user feedback): "Cuando estoy en esta vista lo ideal sería que si vuelvo a dar clic en la pantalla el color de referencia de la armonía se actualice por el que me marca el picker [Image #1] y tengo que volver a salirme de ese menú con H para volverle a dar, el clic no hace nada" — implemented in T13e per S23.
+
+L49 (evidence): T13e Harmony screen-click sampling: clicks outside the Harmony card/loupe sample the screen pixel as new reference base and regenerate tokens while staying in Harmony; card/loupe clicks consumed; no copy/history/auto-save on that click. classify_harmony_click updated with inside_loupe + SampleReference; README/design updated; 312 tests pass, clippy clean; visual smoke on two-colour synthetic test confirmed reference switched to sampled colour and Harmony stayed open.
