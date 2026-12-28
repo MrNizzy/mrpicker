@@ -7,6 +7,7 @@ use crate::history::HISTORY_LIMIT;
 use crate::i18n::{self, Lang, LanguageChoice};
 use crate::look::SettingsPalette;
 use crate::palettes::{MAX_NAME_LEN, MAX_PALETTES, PaletteError, PaletteStore};
+pub use crate::ui::UiRect;
 
 pub const CLIENT_W: i32 = 560;
 pub const CLIENT_H: i32 = 700;
@@ -47,37 +48,6 @@ pub const PALETTE_ROWS: usize = 5;
 pub const COLOR_COLUMNS: usize = 8;
 pub const COLOR_ROWS: usize = 4;
 pub const COLOR_PAGE_SIZE: usize = COLOR_COLUMNS * COLOR_ROWS;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct UiRect {
-    pub left: i32,
-    pub top: i32,
-    pub width: i32,
-    pub height: i32,
-}
-
-impl UiRect {
-    pub const fn new(left: i32, top: i32, width: i32, height: i32) -> Self {
-        Self {
-            left,
-            top,
-            width,
-            height,
-        }
-    }
-
-    pub const fn right(&self) -> i32 {
-        self.left + self.width
-    }
-
-    pub const fn bottom(&self) -> i32 {
-        self.top + self.height
-    }
-
-    pub const fn contains(&self, x: i32, y: i32) -> bool {
-        x >= self.left && x < self.right() && y >= self.top && y < self.bottom()
-    }
-}
 
 pub fn header_logo_rect() -> UiRect {
     UiRect::new(28, 5, 44, 44)
@@ -1695,6 +1665,10 @@ mod platform {
     use crate::format::ColorFormat;
     use crate::history;
     use crate::host::HostState;
+    use crate::icons::{self, Icon};
+    use crate::ui::{
+        self, BadgeKind, ButtonVariant, ControlState, SwatchTileKind, TextFieldState, UiTheme,
+    };
     use crate::hotkey::{
         HOTKEY_ID, Hotkey, HotkeyErrorKind, HotkeyRegistration, build_chord, is_modifier_vk,
         modifier_bits, parse_hotkey_or_default,
@@ -1798,6 +1772,7 @@ mod platform {
         host_hwnd: HWND,
         lang: Lang,
         palette: SettingsPalette,
+        theme: UiTheme,
         fonts: Fonts,
         small_icon: Option<AppIcon>,
         big_icon: Option<AppIcon>,
@@ -1833,6 +1808,7 @@ mod platform {
                 look::system_uses_dark_theme(),
                 host.look.accent.as_deref(),
             );
+            let theme = UiTheme::from_palette(&palette);
             let fonts = Fonts::new(&host.look);
             let autostart_on = crate::autostart::is_on();
             let lang = host.lang;
@@ -1843,6 +1819,7 @@ mod platform {
                 host_hwnd,
                 lang,
                 palette,
+                theme,
                 fonts,
                 small_icon,
                 big_icon,
@@ -3123,7 +3100,6 @@ mod platform {
     }
 
     fn paint_tabs(ctx: &SettingsContext, scene: &mut Scene) {
-        let palette = &ctx.palette;
         let tabs = [
             (SettingsTab::General, tab_general_rect(), i18n::SETTINGS_TAB_GENERAL),
             (SettingsTab::Palettes, tab_palettes_rect(), i18n::SETTINGS_TAB_PALETTES),
@@ -3141,113 +3117,142 @@ mod platform {
                         SettingsTab::Palettes => ctx.palettes_ui.focus == PaletteFocus::TabPalettes,
                     },
                 };
-            let hovered = ctx.hover == HitTarget::Tab(tab);
-            let pressed = ctx.pressed == HitTarget::Tab(tab);
-            let fill = if selected {
-                palette.accent
-            } else if pressed {
-                palette.pressed_bg
-            } else if hovered {
-                palette.hover_bg
-            } else {
-                palette.control_bg
+            let state = ControlState {
+                hovered: ctx.hover == HitTarget::Tab(tab),
+                pressed: ctx.pressed == HitTarget::Tab(tab),
+                focused,
+                ..ControlState::normal()
             };
-            if focused && selected {
-                scene.focus_halo(rect, 9, palette.accent);
-            }
-            let (border, border_width) = if focused {
-                (focus_ring_inner(palette, selected), 2)
-            } else if selected || hovered {
-                (palette.accent, 1)
-            } else {
-                (palette.border, 1)
-            };
-            scene.fill_round_rect(rect, 9, fill, Some((border, border_width)));
+            let style = ui::resolve_segment_style(&ctx.theme, selected, state);
+            ui::paint_surface(&mut scene.canvas, rect, &style);
             scene.text(
                 ctx.fonts.small_strong,
                 i18n::tr(ctx.lang, key),
                 rect,
-                if selected {
-                    palette.accent_text
-                } else {
-                    palette.control_text
-                },
+                style.text,
                 DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
         }
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn paint_button(
+    fn paint_kit_button(
         ctx: &SettingsContext,
         scene: &mut Scene,
         rect: UiRect,
         label: &str,
-        enabled: bool,
-        focused: bool,
-        hovered: bool,
-        pressed: bool,
-        primary: bool,
-        danger: bool,
+        variant: ButtonVariant,
+        state: ControlState,
+        leading: Option<Icon>,
+        trailing: Option<Icon>,
     ) {
-        let palette = &ctx.palette;
-        let focused = focused && enabled;
-        if focused && (primary || danger) {
-            scene.focus_halo(rect, 10, palette.accent);
+        let style = ui::resolve_button_style(&ctx.theme, variant, state);
+        ui::paint_surface(&mut scene.canvas, rect, &style);
+        let layout = ui::button_layout(rect, variant, leading.is_some(), trailing.is_some());
+        if let (Some(icon), Some(icon_rect)) = (leading, layout.leading_icon) {
+            icons::draw_icon(
+                &mut scene.canvas,
+                icon,
+                layout.icon_size,
+                icon_rect.left,
+                icon_rect.top,
+                style.icon,
+            );
         }
-        let (fill, border, border_width, text_color) = if !enabled {
-            (
-                palette.control_bg,
-                palette.disabled_border,
-                1,
-                palette.disabled_text,
-            )
-        } else if danger {
-            let fill = if pressed {
-                palette.pressed_bg
-            } else if hovered {
-                palette.hover_bg
-            } else {
-                palette.control_bg
-            };
-            (fill, palette.error, 2, palette.error)
-        } else if primary {
-            let border = if focused {
-                palette.accent_text
-            } else {
-                palette.accent
-            };
-            (
-                palette.accent,
-                border,
-                if focused { 2 } else { 1 },
-                palette.accent_text,
-            )
+        if let (Some(icon), Some(icon_rect)) = (trailing, layout.trailing_icon) {
+            icons::draw_icon(
+                &mut scene.canvas,
+                icon,
+                layout.icon_size,
+                icon_rect.left,
+                icon_rect.top,
+                style.icon,
+            );
+        }
+        if let Some(label_rect) = layout.label
+            && !label.is_empty()
+        {
+            scene.text(
+                ctx.fonts.small_strong,
+                label,
+                label_rect,
+                style.text,
+                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        }
+    }
+
+    fn paint_icon_button(
+        ctx: &SettingsContext,
+        scene: &mut Scene,
+        rect: UiRect,
+        icon: Icon,
+        accessible_label: &str,
+        state: ControlState,
+    ) {
+        // No tooltip layer exists in the settings window yet; the accessible
+        // label is kept at every call site for future metadata/automation.
+        let _ = accessible_label;
+        let style = ui::resolve_button_style(&ctx.theme, ButtonVariant::IconOnly, state);
+        ui::paint_surface(&mut scene.canvas, rect, &style);
+        let layout = ui::button_layout(rect, ButtonVariant::IconOnly, true, false);
+        if let Some(icon_rect) = layout.leading_icon {
+            icons::draw_icon(
+                &mut scene.canvas,
+                icon,
+                layout.icon_size,
+                icon_rect.left,
+                icon_rect.top,
+                style.icon,
+            );
+        }
+    }
+
+    fn paint_section_title(
+        ctx: &SettingsContext,
+        scene: &mut Scene,
+        title: &str,
+        rect: UiRect,
+        icon: Option<Icon>,
+        color: Rgb,
+    ) {
+        if let Some(icon) = icon {
+            let icon_rect = UiRect::new(
+                rect.left,
+                rect.top + (rect.height - 16) / 2,
+                16,
+                16,
+            );
+            icons::draw_icon(
+                &mut scene.canvas,
+                icon,
+                crate::icons::IconSize::Px16,
+                icon_rect.left,
+                icon_rect.top,
+                color,
+            );
+            let text_rect = UiRect::new(
+                rect.left + 22,
+                rect.top,
+                (rect.width - 22).max(0),
+                rect.height,
+            );
+            scene.text(
+                ctx.fonts.section,
+                title,
+                text_rect,
+                color,
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
         } else {
-            let fill = if pressed {
-                palette.pressed_bg
-            } else if hovered {
-                palette.hover_bg
-            } else {
-                palette.control_bg
-            };
-            let (border, border_width) = if focused {
-                focus_ring_style(palette)
-            } else if hovered {
-                (palette.accent, 1)
-            } else {
-                (palette.border, 1)
-            };
-            (fill, border, border_width, palette.control_text)
-        };
-        scene.fill_round_rect(rect, 10, fill, Some((border, border_width)));
-        scene.text(
-            ctx.fonts.small_strong,
-            label,
-            rect,
-            text_color,
-            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
-        );
+            scene.text(
+                ctx.fonts.section,
+                title,
+                rect,
+                color,
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE,
+            );
+        }
     }
 
     fn paint_hotkey_card(ctx: &SettingsContext, scene: &mut Scene) {
@@ -3267,34 +3272,27 @@ mod platform {
         let focused = ctx.has_focus && ctx.focus == FOCUS_RECORDER;
         let hovered = ctx.hover == HitTarget::Control(FOCUS_RECORDER);
         let pressed = ctx.pressed == HitTarget::Control(FOCUS_RECORDER);
-        let fill = if recording_pick {
-            palette.accent_soft
-        } else if pressed {
-            palette.pressed_bg
-        } else if hovered {
-            palette.hover_bg
-        } else {
-            palette.control_bg
-        };
-        let border_color = if recording_pick || focused || hovered {
-            palette.accent
-        } else {
-            palette.border
-        };
-        let border_width = if recording_pick || focused { 2 } else { 1 };
-        scene.fill_round_rect(
-            recorder,
-            10,
-            fill,
-            Some((border_color, border_width)),
+        let mut field_style = ui::resolve_text_field_style(
+            &ctx.theme,
+            TextFieldState {
+                focused: recording_pick || focused,
+                hovered,
+                pressed,
+                disabled: false,
+                invalid: false,
+            },
         );
+        if recording_pick {
+            field_style.surface.fill = palette.accent_soft;
+            field_style.surface.border = Some((palette.accent, 2));
+            field_style.surface.focus_halo = None;
+            field_style.text = palette.accent;
+            field_style.placeholder = palette.muted_text;
+            field_style.caret = palette.accent;
+        }
+        ui::paint_text_field(&mut scene.canvas, recorder, &field_style);
         let chord = current_hotkey_text(ctx);
         let label = recorder_label(recording_pick, ctx.lang, &chord);
-        let text_color = if recording_pick {
-            palette.accent
-        } else {
-            palette.control_text
-        };
         let text_rect = UiRect::new(
             recorder.left + 16,
             recorder.top,
@@ -3305,7 +3303,7 @@ mod platform {
             ctx.fonts.control,
             &label,
             text_rect,
-            text_color,
+            field_style.text,
             DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
         );
 
@@ -3323,11 +3321,11 @@ mod platform {
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
         }
-
     }
 
     fn paint_format_card(ctx: &SettingsContext, scene: &mut Scene) {
         let palette = &ctx.palette;
+        let theme = &ctx.theme;
         let card = format_card_rect();
         draw_card(scene, palette, card);
         scene.text(
@@ -3350,27 +3348,36 @@ mod platform {
             let hovered = ctx.hover == HitTarget::Control(control_index);
             let pressed = ctx.pressed == HitTarget::Control(control_index);
             let fill = if is_selected {
-                palette.accent_soft
+                theme.accent_soft
             } else if pressed {
-                palette.pressed_bg
+                theme.pressed
             } else if hovered {
-                palette.hover_bg
+                theme.hover
             } else {
-                palette.control_bg
+                theme.control
             };
-            let border_color = if is_selected || focused || hovered {
-                palette.accent
+            let (border_color, border_width) = if focused {
+                (theme.accent, 2)
+            } else if is_selected || hovered {
+                (theme.accent, 1)
             } else {
-                palette.border
+                (theme.border, 1)
             };
-            let border_width = if focused { 2 } else { 1 };
-            scene.fill_round_rect(row, 9, fill, Some((border_color, border_width)));
+            let surface = ui::SurfaceStyle {
+                fill,
+                border: Some((border_color, border_width)),
+                text: theme.text,
+                icon: theme.text,
+                radius: 9,
+                focus_halo: None,
+            };
+            ui::paint_surface(&mut scene.canvas, row, &surface);
 
             let indicator = format_indicator_rect(index);
             let indicator_border = if is_selected {
-                palette.accent
+                theme.accent
             } else {
-                palette.border
+                theme.border
             };
             let indicator_width = if is_selected { 2 } else { 1 };
             scene.fill_ellipse(
@@ -3380,14 +3387,14 @@ mod platform {
             );
             if is_selected {
                 let dot = UiRect::new(indicator.left + 4, indicator.top + 4, 6, 6);
-                scene.fill_ellipse(dot, palette.accent, Some((palette.accent, 1)));
+                scene.fill_ellipse(dot, theme.accent, Some((theme.accent, 1)));
             }
 
             scene.text(
                 ctx.fonts.small_strong,
                 name,
                 format_name_rect(index),
-                palette.text,
+                theme.text,
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
             scene.text(
@@ -3395,16 +3402,16 @@ mod platform {
                 value,
                 format_sample_rect(index),
                 if is_selected {
-                    palette.text
+                    theme.text
                 } else {
-                    palette.muted_text
+                    theme.muted
                 },
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
         }
 
         let preview = format_preview_rect();
-        scene.fill_round_rect(preview, 12, sample, Some((palette.border, 1)));
+        scene.fill_round_rect(preview, 12, sample, Some((theme.border, 1)));
         let hex = sample.to_hex();
         scene.text(
             ctx.fonts.small_strong,
@@ -3417,6 +3424,7 @@ mod platform {
 
     fn paint_behaviour_card(ctx: &SettingsContext, scene: &mut Scene) {
         let palette = &ctx.palette;
+        let theme = &ctx.theme;
         draw_card(scene, palette, behaviour_card_rect());
         scene.text(
             ctx.fonts.section,
@@ -3429,61 +3437,27 @@ mod platform {
         let focused = ctx.has_focus && ctx.focus == FOCUS_AUTOSTART;
         let hovered = ctx.hover == HitTarget::Control(FOCUS_AUTOSTART);
         let pressed = ctx.pressed == HitTarget::Control(FOCUS_AUTOSTART);
-        if focused || hovered || pressed {
-            let row = autostart_hit_rect();
-            let row_fill = if pressed {
-                palette.pressed_bg
-            } else if hovered && !focused {
-                palette.hover_bg
-            } else {
-                palette.accent_soft
-            };
-            let row_border = if focused {
-                Some(focus_ring_style(palette))
-            } else {
-                None
-            };
-            scene.fill_round_rect(row, 9, row_fill, row_border);
+        let state = ControlState {
+            hovered,
+            pressed,
+            focused,
+            ..ControlState::normal()
+        };
+        if let Some(row_style) = ui::resolve_row_highlight(theme, state) {
+            ui::paint_surface(&mut scene.canvas, autostart_hit_rect(), &row_style);
         }
-        let track = toggle_rect();
-        let track_fill = if ctx.autostart_on {
-            palette.accent
-        } else if pressed {
-            palette.pressed_bg
-        } else if hovered {
-            palette.hover_bg
-        } else {
-            palette.control_bg
-        };
-        let track_border = if ctx.autostart_on || focused || hovered {
-            palette.accent
-        } else {
-            palette.border
-        };
-        let track_width = if focused { 2 } else { 1 };
-        scene.fill_round_rect(
-            track,
-            12,
-            track_fill,
-            Some((track_border, track_width)),
+        ui::paint_switch(
+            &mut scene.canvas,
+            theme,
+            toggle_rect(),
+            ctx.autostart_on,
+            state,
         );
-        let knob_x = if ctx.autostart_on {
-            track.right() - 3 - 16
-        } else {
-            track.left + 3
-        };
-        let knob = UiRect::new(knob_x, track.top + 4, 16, 16);
-        let knob_fill = if ctx.autostart_on {
-            palette.accent_text
-        } else {
-            palette.muted_text
-        };
-        scene.fill_ellipse(knob, knob_fill, Some((knob_fill, 1)));
         scene.text(
             ctx.fonts.body_strong,
             i18n::tr(ctx.lang, AUTOSTART_LABEL),
             autostart_label_rect(),
-            palette.text,
+            theme.text,
             DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
         );
     }
@@ -3510,37 +3484,19 @@ mod platform {
             let is_selected = choice == selected;
             let control_index = FOCUS_LANG_SYSTEM + index;
             let focused = ctx.has_focus && ctx.focus == control_index;
-            let hovered = ctx.hover == HitTarget::Control(control_index);
-            let pressed = ctx.pressed == HitTarget::Control(control_index);
-            let fill = if is_selected {
-                palette.accent
-            } else if pressed {
-                palette.pressed_bg
-            } else if hovered {
-                palette.hover_bg
-            } else {
-                palette.control_bg
+            let state = ControlState {
+                hovered: ctx.hover == HitTarget::Control(control_index),
+                pressed: ctx.pressed == HitTarget::Control(control_index),
+                focused,
+                ..ControlState::normal()
             };
-            if focused && is_selected {
-                scene.focus_halo(segment, 9, palette.accent);
-            }
-            let (border_color, border_width) = if focused {
-                (focus_ring_inner(palette, is_selected), 2)
-            } else if is_selected || hovered {
-                (palette.accent, 1)
-            } else {
-                (palette.border, 1)
-            };
-            scene.fill_round_rect(segment, 9, fill, Some((border_color, border_width)));
+            let style = ui::resolve_segment_style(&ctx.theme, is_selected, state);
+            ui::paint_surface(&mut scene.canvas, segment, &style);
             scene.text(
                 ctx.fonts.small_strong,
                 i18n::tr(ctx.lang, key),
                 segment,
-                if is_selected {
-                    palette.accent_text
-                } else {
-                    palette.control_text
-                },
+                style.text,
                 DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
         }
@@ -3548,30 +3504,37 @@ mod platform {
 
     fn paint_history_card(ctx: &SettingsContext, scene: &mut Scene) {
         let palette = &ctx.palette;
+        let theme = &ctx.theme;
         draw_card(scene, palette, history_card_rect());
-        scene.text(
-            ctx.fonts.section,
+        paint_section_title(
+            ctx,
+            scene,
             i18n::tr(ctx.lang, HISTORY_SECTION),
             history_title_rect(),
+            Some(Icon::History),
             palette.muted_text,
-            DT_LEFT | DT_VCENTER | DT_SINGLELINE,
         );
 
         let entries = ctx.host().history.entries();
         let has_history = !entries.is_empty();
         let clear_armed = ctx.destructive.is_armed(DestructiveKind::ClearHistory);
         let clear = clear_history_rect();
-        paint_button(
+        let clear_state = ControlState {
+            hovered: ctx.hover == HitTarget::Control(FOCUS_CLEAR_HISTORY),
+            pressed: ctx.pressed == HitTarget::Control(FOCUS_CLEAR_HISTORY),
+            focused: ctx.has_focus && ctx.focus == FOCUS_CLEAR_HISTORY,
+            armed: clear_armed,
+            ..ControlState::normal()
+        };
+        paint_kit_button(
             ctx,
             scene,
             clear,
             &clear_label(clear_armed, ctx.lang),
-            true,
-            ctx.has_focus && ctx.focus == FOCUS_CLEAR_HISTORY,
-            ctx.hover == HitTarget::Control(FOCUS_CLEAR_HISTORY),
-            ctx.pressed == HitTarget::Control(FOCUS_CLEAR_HISTORY),
-            false,
-            clear_armed,
+            ButtonVariant::Secondary,
+            clear_state,
+            Some(Icon::Trash),
+            None,
         );
 
         if !has_history {
@@ -3579,15 +3542,15 @@ mod platform {
             scene.fill_round_rect(
                 empty,
                 10,
-                palette.control_bg,
-                Some((palette.border, 1)),
+                theme.control,
+                Some((theme.border, 1)),
             );
             let hotkey = current_hotkey_text(ctx);
             scene.text(
                 ctx.fonts.body,
                 &history_empty_text(ctx.lang, &hotkey),
                 empty,
-                palette.muted_text,
+                theme.muted,
                 DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
             return;
@@ -3597,7 +3560,7 @@ mod platform {
             ctx.fonts.small,
             i18n::tr(ctx.lang, i18n::HISTORY_COPY_HINT),
             history_helper_rect(),
-            palette.muted_text,
+            theme.muted,
             DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
         );
 
@@ -3607,32 +3570,25 @@ mod platform {
                 continue;
             };
             let tile = history_tile_rect(index);
-            let hovered = ctx.hover == HitTarget::HistoryTile(index);
-            let pressed = ctx.pressed == HitTarget::HistoryTile(index);
-            let focused = history_focus && ctx.history_selected == Some(index);
-            let fill = if pressed {
-                palette.pressed_bg
-            } else if hovered {
-                palette.hover_bg
-            } else {
-                palette.control_bg
+            let state = ControlState {
+                hovered: ctx.hover == HitTarget::HistoryTile(index),
+                pressed: ctx.pressed == HitTarget::HistoryTile(index),
+                focused: history_focus && ctx.history_selected == Some(index),
+                ..ControlState::normal()
             };
-            let (border_color, border_width) = if focused {
-                focus_ring_style(palette)
-            } else if hovered || pressed {
-                (palette.accent, 1)
-            } else {
-                (palette.border, 1)
-            };
-            scene.fill_round_rect(tile, 7, fill, Some((border_color, border_width)));
-
-            let swatch = history_tile_swatch_rect(index);
-            scene.fill_round_rect(swatch, 4, rgb, Some((palette.border, 1)));
+            let style = ui::resolve_swatch_tile_style(theme, SwatchTileKind::History, state);
+            ui::paint_swatch_tile(
+                &mut scene.canvas,
+                tile,
+                history_tile_swatch_rect(index),
+                rgb,
+                &style,
+            );
             scene.text(
                 ctx.fonts.small,
                 hex,
                 history_tile_label_rect(index),
-                palette.text,
+                style.label,
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
         }
@@ -3640,120 +3596,138 @@ mod platform {
 
     fn paint_palettes_card(ctx: &SettingsContext, scene: &mut Scene) {
         let palette_theme = &ctx.palette;
+        let theme = &ctx.theme;
         let store = &ctx.host().palettes;
         let ui = &ctx.palettes_ui;
         let lang = ctx.lang;
         draw_card(scene, palette_theme, palettes_card_rect());
-        scene.text(
-            ctx.fonts.section,
+        paint_section_title(
+            ctx,
+            scene,
             i18n::tr(lang, i18n::SETTINGS_TAB_PALETTES),
             palettes_title_rect(),
+            Some(Icon::Palette),
             palette_theme.muted_text,
-            DT_LEFT | DT_VCENTER | DT_SINGLELINE,
         );
 
         let selected_palette = ui.selected_palette(store);
         let new_enabled = store.palettes.len() < MAX_PALETTES;
         let has_selection = selected_palette.is_some();
         let delete_armed = ctx.destructive.is_armed(DestructiveKind::DeletePalette);
-        paint_button(
+        paint_kit_button(
             ctx,
             scene,
             palette_new_rect(),
             i18n::tr(lang, i18n::PALETTES_NEW),
-            new_enabled,
-            ctx.has_focus && ui.focus == PaletteFocus::New,
-            ctx.hover == HitTarget::PaletteNew,
-            ctx.pressed == HitTarget::PaletteNew,
-            false,
-            false,
+            ButtonVariant::Secondary,
+            ControlState {
+                hovered: ctx.hover == HitTarget::PaletteNew,
+                pressed: ctx.pressed == HitTarget::PaletteNew,
+                focused: ctx.has_focus && ui.focus == PaletteFocus::New,
+                disabled: !new_enabled,
+                ..ControlState::normal()
+            },
+            Some(Icon::Plus),
+            None,
         );
-        paint_button(
+        paint_kit_button(
             ctx,
             scene,
             palette_rename_rect(),
             i18n::tr(lang, i18n::PALETTES_RENAME),
-            has_selection,
-            ctx.has_focus && ui.focus == PaletteFocus::Rename,
-            ctx.hover == HitTarget::PaletteRename,
-            ctx.pressed == HitTarget::PaletteRename,
-            false,
-            false,
+            ButtonVariant::Secondary,
+            ControlState {
+                hovered: ctx.hover == HitTarget::PaletteRename,
+                pressed: ctx.pressed == HitTarget::PaletteRename,
+                focused: ctx.has_focus && ui.focus == PaletteFocus::Rename,
+                disabled: !has_selection,
+                ..ControlState::normal()
+            },
+            Some(Icon::Edit),
+            None,
         );
-        paint_button(
+        paint_kit_button(
             ctx,
             scene,
             palette_delete_rect(),
             &delete_label(delete_armed, lang),
-            has_selection,
-            ctx.has_focus && ui.focus == PaletteFocus::Delete,
-            ctx.hover == HitTarget::PaletteDelete,
-            ctx.pressed == HitTarget::PaletteDelete,
-            false,
-            delete_armed,
+            ButtonVariant::Secondary,
+            ControlState {
+                hovered: ctx.hover == HitTarget::PaletteDelete,
+                pressed: ctx.pressed == HitTarget::PaletteDelete,
+                focused: ctx.has_focus && ui.focus == PaletteFocus::Delete,
+                disabled: !has_selection,
+                armed: delete_armed,
+                ..ControlState::normal()
+            },
+            Some(Icon::Trash),
+            None,
         );
 
         if let Some(edit) = ui.name_edit.as_ref() {
             let field = palette_name_field_rect();
-            let focused = true;
-            let fill = palette_theme.control_bg;
-            let border = palette_theme.accent;
-            scene.fill_round_rect(field, 9, fill, Some((border, if focused { 2 } else { 1 })));
-            let text_rect = UiRect::new(
-                field.left + 10,
-                field.top,
-                field.width - 20,
-                field.height,
+            let field_style = ui::resolve_text_field_style(
+                theme,
+                TextFieldState {
+                    focused: true,
+                    ..TextFieldState::default()
+                },
             );
+            ui::paint_text_field(&mut scene.canvas, field, &field_style);
+            let layout = ui::text_field_layout(field);
             if edit.buffer.as_str().is_empty() {
                 scene.text(
                     ctx.fonts.body,
                     i18n::tr(lang, i18n::PALETTES_NAME_PLACEHOLDER),
-                    text_rect,
-                    palette_theme.muted_text,
+                    layout.text_rect,
+                    field_style.placeholder,
                     DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
                 );
             } else {
                 scene.text(
                     ctx.fonts.body_strong,
                     edit.buffer.as_str(),
-                    text_rect,
-                    palette_theme.text,
+                    layout.text_rect,
+                    field_style.text,
                     DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
                 );
             }
             scene.caret(
                 ctx.fonts.body_strong,
                 edit.buffer.as_str(),
-                field.left + 10,
-                field.top + 7,
-                field.height - 14,
-                field.right() - 8,
-                palette_theme.accent,
+                layout.caret_left,
+                layout.caret_top,
+                layout.caret_height,
+                layout.caret_max_right,
+                field_style.caret,
             );
-            paint_button(
+            paint_kit_button(
                 ctx,
                 scene,
                 palette_name_save_rect(),
                 i18n::tr(lang, i18n::PALETTES_SAVE),
-                true,
-                false,
-                ctx.hover == HitTarget::PaletteNameSave,
-                ctx.pressed == HitTarget::PaletteNameSave,
-                true,
-                false,
+                ButtonVariant::Primary,
+                ControlState {
+                    hovered: ctx.hover == HitTarget::PaletteNameSave,
+                    pressed: ctx.pressed == HitTarget::PaletteNameSave,
+                    ..ControlState::normal()
+                },
+                None,
+                None,
             );
-            paint_button(
+            paint_kit_button(
                 ctx,
                 scene,
                 palette_name_cancel_rect(),
                 i18n::tr(lang, i18n::PALETTES_CANCEL),
-                true,
-                false,
-                ctx.hover == HitTarget::PaletteNameCancel,
-                ctx.pressed == HitTarget::PaletteNameCancel,
-                false,
-                false,
+                ButtonVariant::Secondary,
+                ControlState {
+                    hovered: ctx.hover == HitTarget::PaletteNameCancel,
+                    pressed: ctx.pressed == HitTarget::PaletteNameCancel,
+                    ..ControlState::normal()
+                },
+                None,
+                None,
             );
         } else {
             let info = if let Some(palette) = selected_palette {
@@ -3776,9 +3750,9 @@ mod platform {
                 &info,
                 palette_info_rect(),
                 if has_selection {
-                    palette_theme.text
+                    theme.text
                 } else {
-                    palette_theme.muted_text
+                    theme.muted
                 },
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
@@ -3788,7 +3762,7 @@ mod platform {
             ctx.fonts.small,
             i18n::tr(lang, i18n::PALETTES_TARGET_HINT),
             palettes_target_hint_rect(),
-            palette_theme.muted_text,
+            theme.muted,
             DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
         );
 
@@ -3797,14 +3771,14 @@ mod platform {
             scene.fill_round_rect(
                 empty,
                 10,
-                palette_theme.control_bg,
-                Some((palette_theme.border, 1)),
+                theme.control,
+                Some((theme.border, 1)),
             );
             scene.text(
                 ctx.fonts.body,
                 i18n::tr(lang, i18n::PALETTES_EMPTY),
                 empty,
-                palette_theme.muted_text,
+                theme.muted,
                 DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
             return;
@@ -3814,38 +3788,26 @@ mod platform {
             let chip = palette_chip_rect(index);
             let selected = ui.selected_palette.as_deref() == Some(palette.id.as_str());
             let target = store.active.as_deref() == Some(palette.id.as_str());
-            let hovered = ctx.hover == HitTarget::PaletteChip(index);
-            let pressed = ctx.pressed == HitTarget::PaletteChip(index);
             let focused = ctx.has_focus && ui.focus == PaletteFocus::PaletteList && selected;
-            let fill = if selected {
-                palette_theme.accent_soft
-            } else if pressed {
-                palette_theme.pressed_bg
-            } else if hovered {
-                palette_theme.hover_bg
-            } else {
-                palette_theme.control_bg
+            let state = ControlState {
+                hovered: ctx.hover == HitTarget::PaletteChip(index),
+                pressed: ctx.pressed == HitTarget::PaletteChip(index),
+                focused,
+                ..ControlState::normal()
             };
-            let (border, border_width) = if focused {
-                focus_ring_style(palette_theme)
-            } else if selected {
-                (palette_theme.accent, 2)
-            } else if hovered || pressed {
-                (palette_theme.accent, 1)
-            } else {
-                (palette_theme.border, 1)
-            };
-            scene.fill_round_rect(chip, 8, fill, Some((border, border_width)));
+            let style = ui::resolve_chip_style(theme, selected, state);
+            ui::paint_surface(&mut scene.canvas, chip, &style);
             scene.text(
                 ctx.fonts.small_strong,
                 &palette.name,
                 palette_chip_label_rect(index),
-                palette_theme.text,
+                style.text,
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
             if target {
                 let pill = palette_chip_target_rect(index);
-                scene.fill_round_rect(pill, 7, palette_theme.accent, None);
+                let badge = ui::resolve_badge_style(theme, BadgeKind::Target);
+                ui::paint_badge(&mut scene.canvas, pill, &badge);
                 let text_rect = UiRect::new(
                     pill.left + 2,
                     pill.top,
@@ -3856,7 +3818,7 @@ mod platform {
                     ctx.fonts.tiny,
                     i18n::tr(lang, i18n::PALETTES_TARGET),
                     text_rect,
-                    palette_theme.accent_text,
+                    badge.text,
                     DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
                 );
             } else {
@@ -3864,7 +3826,7 @@ mod platform {
                     ctx.fonts.small,
                     &palette.colors.len().to_string(),
                     palette_chip_count_rect(index),
-                    palette_theme.muted_text,
+                    theme.muted,
                     DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
                 );
             }
@@ -3873,6 +3835,7 @@ mod platform {
 
     fn paint_color_card(ctx: &SettingsContext, scene: &mut Scene) {
         let palette_theme = &ctx.palette;
+        let theme = &ctx.theme;
         let store = &ctx.host().palettes;
         let ui = &ctx.palettes_ui;
         let lang = ctx.lang;
@@ -3883,12 +3846,13 @@ mod platform {
         } else {
             i18n::tr(lang, i18n::PALETTES_COLORS_SECTION).to_string()
         };
-        scene.text(
-            ctx.fonts.section,
+        paint_section_title(
+            ctx,
+            scene,
             &title,
             color_title_rect(),
-            palette_theme.muted_text,
-            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            Some(Icon::ColorSwatch),
+            theme.muted,
         );
 
         let colors_len = selected_palette
@@ -3899,14 +3863,14 @@ mod platform {
             scene.fill_round_rect(
                 empty,
                 10,
-                palette_theme.control_bg,
-                Some((palette_theme.border, 1)),
+                theme.control,
+                Some((theme.border, 1)),
             );
             scene.text(
                 ctx.fonts.body,
                 i18n::tr(lang, i18n::PALETTES_NO_SELECTION),
                 empty,
-                palette_theme.muted_text,
+                theme.muted,
                 DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
         } else if colors_len == 0 {
@@ -3914,14 +3878,14 @@ mod platform {
             scene.fill_round_rect(
                 empty,
                 10,
-                palette_theme.control_bg,
-                Some((palette_theme.border, 1)),
+                theme.control,
+                Some((theme.border, 1)),
             );
             scene.text(
                 ctx.fonts.body,
                 i18n::tr(lang, i18n::PALETTES_COLORS_EMPTY),
                 empty,
-                palette_theme.muted_text,
+                theme.muted,
                 DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
         } else if let Some(palette) = selected_palette {
@@ -3938,44 +3902,29 @@ mod platform {
                     };
                     let tile = color_tile_rect(slot);
                     let selected = ui.selected_color == Some(index);
-                    let hovered = ctx.hover == HitTarget::ColorTile(index);
-                    let pressed = ctx.pressed == HitTarget::ColorTile(index);
                     let focused =
                         ctx.has_focus && ui.focus == PaletteFocus::ColorGrid && selected;
-                    let fill = if selected {
-                        palette_theme.accent_soft
-                    } else if pressed {
-                        palette_theme.pressed_bg
-                    } else if hovered {
-                        palette_theme.hover_bg
-                    } else {
-                        palette_theme.control_bg
+                    let state = ControlState {
+                        hovered: ctx.hover == HitTarget::ColorTile(index),
+                        pressed: ctx.pressed == HitTarget::ColorTile(index),
+                        focused,
+                        selected,
+                        ..ControlState::normal()
                     };
-                    let (border, border_width) = if focused {
-                        focus_ring_style(palette_theme)
-                    } else if selected {
-                        (palette_theme.accent, 2)
-                    } else if hovered {
-                        (palette_theme.accent, 1)
-                    } else {
-                        (palette_theme.border, 1)
-                    };
-                    scene.fill_round_rect(tile, 7, fill, Some((border, border_width)));
-                    scene.fill_round_rect(
+                    let style =
+                        ui::resolve_swatch_tile_style(theme, SwatchTileKind::Palette, state);
+                    ui::paint_swatch_tile(
+                        &mut scene.canvas,
+                        tile,
                         color_tile_swatch_rect(slot),
-                        4,
                         rgb,
-                        Some((palette_theme.border, 1)),
+                        &style,
                     );
                     scene.text(
                         ctx.fonts.small,
                         hex,
                         color_tile_label_rect(slot),
-                        if selected {
-                            palette_theme.text
-                        } else {
-                            palette_theme.muted_text
-                        },
+                        style.label,
                         DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
                     );
                 }
@@ -3986,36 +3935,40 @@ mod platform {
             let page_count = color_page_count(colors_len);
             let prev_enabled = ui.page > 0;
             let next_enabled = ui.page + 1 < page_count;
-            paint_button(
+            paint_icon_button(
                 ctx,
                 scene,
                 color_page_prev_rect(),
-                "‹",
-                prev_enabled,
-                ctx.has_focus && ui.focus == PaletteFocus::PagePrev,
-                ctx.hover == HitTarget::ColorPagePrev,
-                ctx.pressed == HitTarget::ColorPagePrev,
-                false,
-                false,
+                Icon::ChevronLeft,
+                i18n::tr(lang, i18n::PALETTES_PREV_PAGE),
+                ControlState {
+                    hovered: ctx.hover == HitTarget::ColorPagePrev,
+                    pressed: ctx.pressed == HitTarget::ColorPagePrev,
+                    focused: ctx.has_focus && ui.focus == PaletteFocus::PagePrev,
+                    disabled: !prev_enabled,
+                    ..ControlState::normal()
+                },
             );
-            paint_button(
+            paint_icon_button(
                 ctx,
                 scene,
                 color_page_next_rect(),
-                "›",
-                next_enabled,
-                ctx.has_focus && ui.focus == PaletteFocus::PageNext,
-                ctx.hover == HitTarget::ColorPageNext,
-                ctx.pressed == HitTarget::ColorPageNext,
-                false,
-                false,
+                Icon::ChevronRight,
+                i18n::tr(lang, i18n::PALETTES_NEXT_PAGE),
+                ControlState {
+                    hovered: ctx.hover == HitTarget::ColorPageNext,
+                    pressed: ctx.pressed == HitTarget::ColorPageNext,
+                    focused: ctx.has_focus && ui.focus == PaletteFocus::PageNext,
+                    disabled: !next_enabled,
+                    ..ControlState::normal()
+                },
             );
             let page_label = palette_page_label(lang, ui.page + 1, page_count);
             scene.text(
                 ctx.fonts.small_strong,
                 &page_label,
                 color_page_label_rect(),
-                palette_theme.muted_text,
+                theme.muted,
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
         }
@@ -4029,55 +3982,35 @@ mod platform {
         let hex_field = hex_field_rect();
         let hex_hovered = ctx.hover == HitTarget::HexField;
         let hex_pressed = ctx.pressed == HitTarget::HexField;
-        let hex_fill = if !has_palette {
-            palette_theme.control_bg
-        } else if hex_pressed {
-            palette_theme.pressed_bg
-        } else if hex_hovered {
-            palette_theme.hover_bg
-        } else {
-            palette_theme.control_bg
-        };
-        let hex_border = if !has_palette {
-            palette_theme.disabled_border
-        } else if hex_focused {
-            focus_ring_style(palette_theme).0
-        } else if hex_hovered {
-            palette_theme.accent
-        } else {
-            palette_theme.border
-        };
-        let hex_border_width = if hex_focused && has_palette { 2 } else { 1 };
-        scene.fill_round_rect(
-            hex_field,
-            9,
-            hex_fill,
-            Some((hex_border, hex_border_width)),
+        let invalid = has_palette
+            && !ui.hex_text.as_str().is_empty()
+            && crate::color::parse_hex(ui.hex_text.as_str()).is_none();
+        let field_style = ui::resolve_text_field_style(
+            theme,
+            TextFieldState {
+                focused: hex_focused && has_palette,
+                hovered: hex_hovered,
+                pressed: hex_pressed,
+                disabled: !has_palette,
+                invalid,
+            },
         );
-        let hex_text_rect = UiRect::new(
-            hex_field.left + 10,
-            hex_field.top,
-            hex_field.width - 20,
-            hex_field.height,
-        );
+        ui::paint_text_field(&mut scene.canvas, hex_field, &field_style);
+        let layout = ui::text_field_layout(hex_field);
         if ui.hex_text.as_str().is_empty() {
             scene.text(
                 ctx.fonts.body,
                 i18n::tr(lang, i18n::PALETTES_HEX_PLACEHOLDER),
-                hex_text_rect,
-                palette_theme.muted_text,
+                layout.text_rect,
+                field_style.placeholder,
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
         } else {
             scene.text(
                 ctx.fonts.body_strong,
                 ui.hex_text.as_str(),
-                hex_text_rect,
-                if has_palette {
-                    palette_theme.text
-                } else {
-                    palette_theme.muted_text
-                },
+                layout.text_rect,
+                field_style.text,
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
         }
@@ -4085,11 +4018,11 @@ mod platform {
             scene.caret(
                 ctx.fonts.body_strong,
                 ui.hex_text.as_str(),
-                hex_field.left + 10,
-                hex_field.top + 7,
-                hex_field.height - 14,
-                hex_field.right() - 8,
-                palette_theme.accent,
+                layout.caret_left,
+                layout.caret_top,
+                layout.caret_height,
+                layout.caret_max_right,
+                field_style.caret,
             );
         }
 
@@ -4098,69 +4031,91 @@ mod platform {
         } else {
             i18n::tr(lang, i18n::PALETTES_ADD_COLOR)
         };
-        paint_button(
+        let primary_icon = if ui.selected_color.is_some() {
+            Icon::Check
+        } else {
+            Icon::Plus
+        };
+        paint_kit_button(
             ctx,
             scene,
             color_primary_rect(),
             primary_label,
-            has_palette,
-            ctx.has_focus && ui.focus == PaletteFocus::Primary,
-            ctx.hover == HitTarget::ColorPrimary,
-            ctx.pressed == HitTarget::ColorPrimary,
-            true,
-            false,
+            ButtonVariant::Primary,
+            ControlState {
+                hovered: ctx.hover == HitTarget::ColorPrimary,
+                pressed: ctx.pressed == HitTarget::ColorPrimary,
+                focused: ctx.has_focus && ui.focus == PaletteFocus::Primary,
+                disabled: !has_palette,
+                ..ControlState::normal()
+            },
+            Some(primary_icon),
+            None,
         );
-        paint_button(
+        paint_kit_button(
             ctx,
             scene,
             color_remove_rect(),
             i18n::tr(lang, i18n::PALETTES_REMOVE_COLOR),
-            valid_color,
-            ctx.has_focus && ui.focus == PaletteFocus::Remove,
-            ctx.hover == HitTarget::ColorRemove,
-            ctx.pressed == HitTarget::ColorRemove,
-            false,
-            false,
+            ButtonVariant::Secondary,
+            ControlState {
+                hovered: ctx.hover == HitTarget::ColorRemove,
+                pressed: ctx.pressed == HitTarget::ColorRemove,
+                focused: ctx.has_focus && ui.focus == PaletteFocus::Remove,
+                disabled: !valid_color,
+                ..ControlState::normal()
+            },
+            None,
+            None,
         );
-        paint_button(
+        paint_kit_button(
             ctx,
             scene,
             color_move_left_rect(),
             i18n::tr(lang, i18n::PALETTES_MOVE_LEFT),
-            valid_color && ui.selected_color.is_some_and(|index| index > 0),
-            ctx.has_focus && ui.focus == PaletteFocus::MoveLeft,
-            ctx.hover == HitTarget::ColorMoveLeft,
-            ctx.pressed == HitTarget::ColorMoveLeft,
-            false,
-            false,
+            ButtonVariant::Secondary,
+            ControlState {
+                hovered: ctx.hover == HitTarget::ColorMoveLeft,
+                pressed: ctx.pressed == HitTarget::ColorMoveLeft,
+                focused: ctx.has_focus && ui.focus == PaletteFocus::MoveLeft,
+                disabled: !(valid_color
+                    && ui.selected_color.is_some_and(|index| index > 0)),
+                ..ControlState::normal()
+            },
+            None,
+            None,
         );
-        paint_button(
+        paint_kit_button(
             ctx,
             scene,
             color_move_right_rect(),
             i18n::tr(lang, i18n::PALETTES_MOVE_RIGHT),
-            valid_color
-                && ui
-                    .selected_color
-                    .is_some_and(|index| index + 1 < colors_len),
-            ctx.has_focus && ui.focus == PaletteFocus::MoveRight,
-            ctx.hover == HitTarget::ColorMoveRight,
-            ctx.pressed == HitTarget::ColorMoveRight,
-            false,
-            false,
+            ButtonVariant::Secondary,
+            ControlState {
+                hovered: ctx.hover == HitTarget::ColorMoveRight,
+                pressed: ctx.pressed == HitTarget::ColorMoveRight,
+                focused: ctx.has_focus && ui.focus == PaletteFocus::MoveRight,
+                disabled: !(valid_color
+                    && ui
+                        .selected_color
+                        .is_some_and(|index| index + 1 < colors_len)),
+                ..ControlState::normal()
+            },
+            None,
+            None,
         );
         scene.text(
             ctx.fonts.small,
             i18n::tr(lang, i18n::PALETTES_HEX_HINT),
             palette_hint_rect(),
-            palette_theme.muted_text,
+            theme.muted,
             DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
         );
         scene.text(
             ctx.fonts.small,
             i18n::tr(lang, i18n::PALETTES_COPY_HINT),
             palette_copy_hint_rect(),
-            palette_theme.muted_text,
+            theme.muted,
             DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
         );
     }
@@ -4188,11 +4143,7 @@ mod platform {
             DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
         );
         if !ctx.status_text.is_empty() {
-            let color = if ctx.status_is_error {
-                palette.error
-            } else {
-                palette.accent
-            };
+            let color = ui::status_line_color(&ctx.theme, ctx.status_is_error);
             scene.text(
                 ctx.fonts.small_strong,
                 &ctx.status_text,

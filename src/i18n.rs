@@ -164,6 +164,8 @@ pub const PALETTES_MOVE_RIGHT: &str = "palettes.move_right";
 pub const PALETTES_HEX_HINT: &str = "palettes.hex_hint";
 pub const PALETTES_COPY_HINT: &str = "palettes.copy_hint";
 pub const PALETTES_PAGE_FORMAT: &str = "palettes.page_format";
+pub const PALETTES_PREV_PAGE: &str = "palettes.prev_page";
+pub const PALETTES_NEXT_PAGE: &str = "palettes.next_page";
 pub const PALETTES_NAME_PLACEHOLDER: &str = "palettes.name_placeholder";
 pub const PALETTES_HEX_PLACEHOLDER: &str = "palettes.hex_placeholder";
 pub const PALETTES_NEW_NAME_FORMAT: &str = "palettes.new_name_format";
@@ -302,9 +304,9 @@ const EN_TABLE: &[(&str, &str)] = &[
     ("overlay.harmony.role.base_on_dark", "Base on dark"),
     (SETTINGS_TAB_GENERAL, "General"),
     (SETTINGS_TAB_PALETTES, "Palettes"),
-    (PALETTES_EMPTY, "No palettes yet — create one with + New."),
+    (PALETTES_EMPTY, "No palettes yet — create one with New."),
     (PALETTES_TARGET_HINT, "The target palette receives every new pick."),
-    (PALETTES_NEW, "+ New"),
+    (PALETTES_NEW, "New"),
     (PALETTES_RENAME, "Rename"),
     (PALETTES_DELETE, "Delete"),
     (PALETTES_DELETE_CONFIRM, "Confirm delete?"),
@@ -324,6 +326,8 @@ const EN_TABLE: &[(&str, &str)] = &[
     (PALETTES_HEX_HINT, "Select a colour to edit, remove or move it. Type a HEX value and press Add colour."),
     (PALETTES_COPY_HINT, "Enter or double-click: copy colour"),
     (PALETTES_PAGE_FORMAT, "Page {}/{}"),
+    (PALETTES_PREV_PAGE, "Previous page"),
+    (PALETTES_NEXT_PAGE, "Next page"),
     (PALETTES_NAME_PLACEHOLDER, "Palette name"),
     (PALETTES_HEX_PLACEHOLDER, "#rrggbb"),
     (PALETTES_NEW_NAME_FORMAT, "Palette {}"),
@@ -462,9 +466,9 @@ const ES_TABLE: &[(&str, &str)] = &[
     ("overlay.harmony.role.base_on_dark", "Base sobre oscuro"),
     (SETTINGS_TAB_GENERAL, "General"),
     (SETTINGS_TAB_PALETTES, "Paletas"),
-    (PALETTES_EMPTY, "Aún no hay paletas: crea una con + Nueva."),
+    (PALETTES_EMPTY, "Aún no hay paletas: crea una con Nueva."),
     (PALETTES_TARGET_HINT, "La paleta destino recibe cada nueva captura."),
-    (PALETTES_NEW, "+ Nueva"),
+    (PALETTES_NEW, "Nueva"),
     (PALETTES_RENAME, "Renombrar"),
     (PALETTES_DELETE, "Eliminar"),
     (PALETTES_DELETE_CONFIRM, "¿Confirmar eliminación?"),
@@ -484,6 +488,8 @@ const ES_TABLE: &[(&str, &str)] = &[
     (PALETTES_HEX_HINT, "Selecciona un color para editarlo, quitarlo o moverlo. Escribe un valor HEX y pulsa Añadir color."),
     (PALETTES_COPY_HINT, "Intro o doble clic: copiar color"),
     (PALETTES_PAGE_FORMAT, "Página {}/{}"),
+    (PALETTES_PREV_PAGE, "Página anterior"),
+    (PALETTES_NEXT_PAGE, "Página siguiente"),
     (PALETTES_NAME_PLACEHOLDER, "Nombre de paleta"),
     (PALETTES_HEX_PLACEHOLDER, "#rrggbb"),
     (PALETTES_NEW_NAME_FORMAT, "Paleta {}"),
@@ -870,10 +876,14 @@ mod tests {
         assert_eq!(tr(Lang::Es, SETTINGS_TAB_GENERAL), "General");
         assert_eq!(tr(Lang::En, SETTINGS_TAB_PALETTES), "Palettes");
         assert_eq!(tr(Lang::Es, SETTINGS_TAB_PALETTES), "Paletas");
-        assert_eq!(tr(Lang::En, PALETTES_EMPTY), "No palettes yet — create one with + New.");
-        assert_eq!(tr(Lang::Es, PALETTES_EMPTY), "Aún no hay paletas: crea una con + Nueva.");
-        assert_eq!(tr(Lang::En, PALETTES_NEW), "+ New");
-        assert_eq!(tr(Lang::Es, PALETTES_NEW), "+ Nueva");
+        assert_eq!(tr(Lang::En, PALETTES_EMPTY), "No palettes yet — create one with New.");
+        assert_eq!(tr(Lang::Es, PALETTES_EMPTY), "Aún no hay paletas: crea una con Nueva.");
+        assert_eq!(tr(Lang::En, PALETTES_NEW), "New");
+        assert_eq!(tr(Lang::Es, PALETTES_NEW), "Nueva");
+        assert_eq!(tr(Lang::En, PALETTES_PREV_PAGE), "Previous page");
+        assert_eq!(tr(Lang::Es, PALETTES_PREV_PAGE), "Página anterior");
+        assert_eq!(tr(Lang::En, PALETTES_NEXT_PAGE), "Next page");
+        assert_eq!(tr(Lang::Es, PALETTES_NEXT_PAGE), "Página siguiente");
         assert_eq!(tr(Lang::En, PALETTES_RENAME), "Rename");
         assert_eq!(tr(Lang::Es, PALETTES_RENAME), "Renombrar");
         assert_eq!(tr(Lang::En, PALETTES_DELETE), "Delete");
@@ -941,6 +951,8 @@ mod tests {
             PALETTES_COLORS_TITLE_TARGET_FORMAT,
             PALETTES_COPY_HINT,
             PALETTES_PAGE_FORMAT,
+            PALETTES_PREV_PAGE,
+            PALETTES_NEXT_PAGE,
             PALETTES_COLORS_EMPTY,
             PALETTES_ADD_COLOR,
             PALETTES_APPLY_COLOR,

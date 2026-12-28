@@ -17,6 +17,7 @@ mod history;
 mod host;
 mod hotkey;
 mod i18n;
+mod icons;
 mod instance;
 mod launcher;
 mod layout;
@@ -27,6 +28,7 @@ mod paths;
 mod raster;
 mod settings_window;
 mod tray;
+mod ui;
 
 use args::Command;
 

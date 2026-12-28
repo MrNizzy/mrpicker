@@ -145,6 +145,53 @@ impl Canvas {
         Some([pixel[0], pixel[1], pixel[2], pixel[3]])
     }
 
+    /// Blends a tinted row-major 8-bit alpha mask at `(left, top)`.
+    ///
+    /// `mask` must contain at least `width * height` bytes; pixels outside the
+    /// canvas are clipped.
+    pub fn draw_alpha_mask(
+        &mut self,
+        left: i32,
+        top: i32,
+        width: i32,
+        height: i32,
+        mask: &[u8],
+        color: Rgb,
+    ) {
+        if width <= 0 || height <= 0 {
+            return;
+        }
+        let required = width as usize * height as usize;
+        if mask.len() < required {
+            return;
+        }
+        for y in 0..height {
+            let py = top + y;
+            if py < 0 || py >= self.height {
+                continue;
+            }
+            for x in 0..width {
+                let px = left + x;
+                if px < 0 || px >= self.width {
+                    continue;
+                }
+                let alpha = mask[(y as usize) * (width as usize) + x as usize];
+                if alpha == 0 {
+                    continue;
+                }
+                let a = f32::from(alpha) / 255.0;
+                self.composite(
+                    px,
+                    py,
+                    f32::from(color.b) * a,
+                    f32::from(color.g) * a,
+                    f32::from(color.r) * a,
+                    a,
+                );
+            }
+        }
+    }
+
     fn composite(&mut self, x: i32, y: i32, src_b: f32, src_g: f32, src_r: f32, src_a: f32) {
         if src_a <= 0.0 || x < 0 || y < 0 || x >= self.width || y >= self.height {
             return;

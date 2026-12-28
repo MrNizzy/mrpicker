@@ -22,5 +22,26 @@ if changes were made. Keeping this notice with redistributed copies of the icon
 files satisfies the credit requirement; a copy is kept beside the icon files in
 `assets/ICON-LICENSE.md`.
 
+## Tabler Icons (UI icon subset)
+
+The outline UI icons vendored under `assets/icons/tabler/` and their
+rasterised alpha masks under `assets/icons/masks/` are from Tabler Icons:
+
+- Source: https://github.com/tabler/tabler-icons
+- Website: https://tabler.io/icons
+- Files used (24×24 outline SVGs, kept unchanged): `palette`, `color-picker`,
+  `color-swatch`, `copy`, `copy-check`, `plus`, `edit`, `trash`, `check`, `x`,
+  `chevron-left`, `chevron-right`, `arrow-left`, `arrow-right`, `arrow-up`,
+  `arrow-down`, `history`, `settings`, `contrast`, `droplet`, `sun`, `moon`
+- Copyright (c) 2020–2026 Paweł Kuna
+- Licence: MIT (https://opensource.org/licenses/MIT); the full licence text is
+  kept beside the vendor files in `assets/icons/tabler/LICENSE`.
+
+Changes made: the alpha channel of each vendored SVG is rasterised at 16, 20
+and 24 px into raw 8-bit alpha masks with headless Chromium
+(`tools/render_icons.ps1`); at runtime the masks are tinted to the active
+theme colour.
+
 The mrpicker source code is licensed under the MIT licence (`LICENSE`); the
-icon artwork is licensed under CC BY 4.0 as described above.
+icon artwork is licensed under CC BY 4.0 as described above, and the vendored
+Tabler UI icons are licensed under the MIT licence as described above.
