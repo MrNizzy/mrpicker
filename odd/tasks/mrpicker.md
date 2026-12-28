@@ -204,3 +204,16 @@ L33 (user): "¿Por qué no hacer que todo sea en un solo comando?, para evitar s
 L34 (evidence): T11a unified single-hotkey overlay: removed palette_hotkey/Quick Palette panel/tray/config/settings row; overlay palette panel now fixed bottom-centre of work area (no auto move), larger 8x4 grid (28px tiles, pages), Tab/Shift+Tab palette, arrows select, Enter/Space/digits/click copy staying open with toast+history, pixel click auto-save/closes; settings compact 700px single hotkey. Visual smoke: panel, arrows+Enter Copied #a855f7 stay-open, Tab -> Material; 242 tests pass, clippy clean, release 1,293,824 bytes.
 
 L35 (evidence): T11b docs/screenshots for unified single-hotkey 0.2.0: README/store listing/manifest text updated (no Ctrl+Alt+P/Quick Palette), docs/palettes.png added, manifest regenerated (x64 zip 604,775 bytes sha256 b11eac8e…6c6331); 242 tests pass. Local commit 7de4661; NOT deployed (L32 limit).
+
+S18 Colour theory harmony menu + UI component kit + Tabler icons: user request verbatim: "Investiguemos papers sobre la teoría del color, quiero que en el overlay con alguna tecla como el tab o las flechas (distinta) se pueda abrir otro menú para rueda crómatica y otras variantes que permitan generar una paleta adecuada al color a elegir del usuario, es decir, sale el picker y ya luego aparece la rueda cromatica con el color seleccionado en el centro y los colores acordes a el alrededor de ese color seleccionado, primero averiguemos todo sobre la teoría del color y otros patrones distintos a la rueda crómatica para adaptarlos y otra cosa que me gustaría es que la UI tenga mejor diseño, usemos iconos como estos: https://icon-sets.iconify.design/tabler/ hagamos componentes para botones, switch, un menú para seleccionar un color como un picker web en esta opción [Image #1], etc. No codifiquemos aún, primero investiguemos, proponemos el diseño y si todo está bien, procedemos". Design doc: docs/design/harmony-and-ui-kit.md (draft for review; no source changes yet).
+
+L36 (user): same request verbatim as S18 (research + design first; no coding until approved).
+| T12a | Colour engine: OKLCH/OKLab<->sRGB, gamut mapping, WCAG contrast, hue templates + mono/tonal/neutral/contrast helpers + tests | S18, S10 | deferred | pending |
+| T12b | Overlay Harmony mode key H toggle, stationary panel, schemes, token navigation/copy/apply to target palette, i18n/tests | S18, S17, S10 | deferred | pending |
+| T12c | UI component kit (buttons/switch/segmented/chip/tile/textfield/popover/slider/toast) + Tabler icons pipeline/licence + settings integration | S18, S15, S10 | deferred | pending |
+| T12d | ColorPicker popover in Settings Palettes (2D field + hue rail + inputs + preview) integrated with add/edit colour | S18, S9, S15, S10 | deferred | pending |
+| T12e | Docs/screenshots, version/local release prep, review, manual test; deploy only after user OK | S18, S10 | deferred | pending |
+
+L37 (answers): harmony key = "H"; picker = "Ambos con toggle OKLCH / HSV"; patterns = "Rueda + tonal + neutro + contraste (recomendado)" (10 schemes, CVD later); apply = "A agrega al target (recomendado)". Design doc updated (docs/design/harmony-and-ui-kit.md); no code yet, awaiting go-ahead.
+
+L38 (user): "Ok, continua" — approved the harmony menu + UI kit design; implement T12a–T12e locally (no deploy until user tests).
