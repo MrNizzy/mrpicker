@@ -10,6 +10,7 @@ mod autostart;
 mod capture;
 mod clipboard;
 mod color;
+mod color_engine;
 mod config;
 mod format;
 mod history;
