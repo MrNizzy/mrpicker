@@ -191,3 +191,5 @@ L29 (evidence): T10d Quick Palette panel: configurable palette_hotkey (default C
 L30 (evidence): T10d review approved after one bounded correction (modifier-aware Quick Palette keyboard hook so modified keys/hotkey/Alt+Tab/Win+arrow pass through, commit 880038c); 262 tests green, clippy clean.
 
 L31 (evidence): T10e settings UI: palette selection = target (Set active removed, Target pill/title/helper), Enter/double-click colour copy with hint, paged 8x4 colour grid (32/page, page controls/reset/add-jump/navigation), Quick Palette hotkey recorder with validate/conflict/disable/live re-register, layout height 790; advisory fixes (history Up preserves column, destructive confirm ignores auto-repeat, disarmed timer not rearmed). Visual smoke verified General and Palettes tabs; 269 tests pass, clippy clean, release 1,344,512 bytes.
+
+L32 (user): "No hagas despliegue hasta yo probarlo"

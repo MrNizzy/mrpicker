@@ -144,21 +144,21 @@ try {
         icon         = $iconUrl
         experimental = $true
         uninstall    = '--uninstall'
-        summary      = 'PowerToys-style screen color picker for rustyfiles.'
-        description  = 'Pick any pixel on screen with a global hotkey (Ctrl+Alt+C by default) and copy its value as HEX, RGB or HSL. A dimmed full-screen overlay with a magnifier loupe follows the cursor without stealing focus from the app you came from. mrpicker stays in the tray, keeps a 20-colour history, and its settings window follows the rustyfiles look and language.'
-        usage        = 'Press Ctrl+Alt+C (or left-click the tray icon, or choose Pick color in the tray menu) to open the magnifier overlay, then left-click to copy the sampled colour. Press Esc or right-click to cancel. Open Settings from the tray menu to change the hotkey, default format, history, autostart and language. CLI: --pick, --settings, --resident, --quit, --uninstall, --theme <system|light|dark|black>, --lang <code>.'
+        summary      = 'PowerToys-style screen color picker for rustyfiles with colour palettes.'
+        description  = 'Pick any pixel on screen with a global hotkey (Ctrl+Alt+C by default) and copy its value as HEX, RGB or HSL. A dimmed full-screen overlay with a magnifier loupe follows the cursor without stealing focus; every pick is auto-saved to the target palette. Manage named colour palettes, or open the Quick Palette panel (Ctrl+Alt+P) to copy swatches in a row. mrpicker stays in the tray, keeps a 20-colour history, and its settings window follows the rustyfiles look and language.'
+        usage        = 'Press Ctrl+Alt+C (or left-click the tray icon, or choose Pick color in the tray menu) to open the magnifier overlay, then left-click to copy the sampled colour and save it to the target palette. Switch palettes with Left/Right or the wheel; press 1-9/0 to copy a palette swatch. Press Esc or right-click to cancel. Press Ctrl+Alt+P (or choose Quick palette in the tray menu) for a grid of the target palette''s colours. Open Settings > Palettes to create, edit, rename, delete or select the target palette, and change the hotkeys, default format, history, autostart and language. CLI: --pick, --settings, --resident, --quit, --uninstall, --theme <system|light|dark|black>, --lang <code>.'
         files        = $files
     }
 
-    # ConvertTo-Json on Windows PowerShell escapes <, > and & as \uXXXX; keep
+    # ConvertTo-Json on Windows PowerShell escapes <, >, & and ' as \uXXXX; keep
     # the manifest copy readable and byte-for-byte consistent with listing.md.
-    $entryJson = ($entry | ConvertTo-Json -Depth 10).Replace('\u003c', '<').Replace('\u003e', '>').Replace('\u0026', '&')
+    $entryJson = ($entry | ConvertTo-Json -Depth 10).Replace('\u003c', '<').Replace('\u003e', '>').Replace('\u0026', '&').Replace('\u0027', "'")
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($entryPath, $entryJson, $utf8NoBom)
 
     $devPath = Join-Path $root 'tools\dev-addons.json'
     # rustyfiles reads the add-on list as an object with an "addons" array.
-    $devJson = (ConvertTo-Json -InputObject ([ordered]@{ addons = @($entry) }) -Depth 10).Replace('\u003c', '<').Replace('\u003e', '>').Replace('\u0026', '&')
+    $devJson = (ConvertTo-Json -InputObject ([ordered]@{ addons = @($entry) }) -Depth 10).Replace('\u003c', '<').Replace('\u003e', '>').Replace('\u0026', '&').Replace('\u0027', "'")
     [System.IO.File]::WriteAllText($devPath, $devJson, $utf8NoBom)
 
     Write-Host "Target: $Target"

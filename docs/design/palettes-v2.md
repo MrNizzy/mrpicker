@@ -1,6 +1,7 @@
-# Palettes v2 — design proposal (review before coding)
+# Palettes v2 — design proposal (implemented in 0.2.0)
 
-Status: draft for review. No code written for this design yet.
+Status: implemented in mrpicker 0.2.0 (T10a–T10e implementation; T10f release
+prep). The design text below is kept as originally reviewed.
 Scope: mrpicker 0.2.x palettes model, pick flow, overlay palette bar, quick copy, settings Palettes tab.
 
 ## 1. What is wrong today (analysis)
