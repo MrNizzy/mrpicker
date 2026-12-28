@@ -4,7 +4,8 @@
 
 use crate::capture::{CaptureError, VirtualScreen};
 use crate::color::Rgb;
-use crate::i18n::Lang;
+use crate::color_engine::{HarmonyScheme, HarmonyToken, harmony_tokens};
+use crate::i18n::{Lang, harmony_role_label, harmony_scheme_name};
 use crate::look::contrast_text;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicIsize, Ordering};
@@ -90,6 +91,56 @@ pub const PANEL_TILE_RADIUS: i32 = 6;
 pub const PANEL_PAGE_INDICATOR_W: i32 = 64;
 pub const PANEL_PAGE_GAP: i32 = 6;
 
+// Harmony card: a larger stationary bottom panel replacing the palette panel
+// while Harmony mode is active. Fixed size for every scheme so the dock and
+// loupe reservation never jump when the scheme changes.
+pub const HARMONY_CARD_W: i32 = 452;
+pub const HARMONY_PAD_X: i32 = 18;
+pub const HARMONY_PAD_TOP: i32 = 10;
+pub const HARMONY_HEADER_H: i32 = 16;
+pub const HARMONY_STRIP_GAP: i32 = 6;
+pub const HARMONY_STRIP_H: i32 = 8;
+pub const HARMONY_STRIP_GAP_X: i32 = 4;
+pub const HARMONY_STRIP_WIDTH: i32 = HARMONY_CARD_W - HARMONY_PAD_X * 2;
+pub const HARMONY_STRIP_SEGMENT_W: i32 =
+    (HARMONY_STRIP_WIDTH - (HarmonyScheme::ALL.len() as i32 - 1) * HARMONY_STRIP_GAP_X)
+        / HarmonyScheme::ALL.len() as i32;
+pub const HARMONY_CONTENT_GAP: i32 = 10;
+pub const HARMONY_CONTENT_TOP: i32 =
+    HARMONY_PAD_TOP + HARMONY_HEADER_H + HARMONY_STRIP_GAP + HARMONY_STRIP_H + HARMONY_CONTENT_GAP;
+pub const HARMONY_CONTENT_H: i32 = 236;
+pub const HARMONY_MODULE_GAP: i32 = 8;
+pub const HARMONY_DETAILS_H: i32 = 18;
+pub const HARMONY_TOAST_GAP: i32 = 6;
+pub const HARMONY_TOAST_H: i32 = 18;
+pub const HARMONY_HINT_GAP: i32 = 4;
+pub const HARMONY_HINT_H: i32 = 14;
+pub const HARMONY_PAD_BOTTOM: i32 = 10;
+pub const HARMONY_DETAILS_TOP: i32 =
+    HARMONY_CONTENT_TOP + HARMONY_CONTENT_H + HARMONY_MODULE_GAP;
+pub const HARMONY_TOAST_TOP: i32 =
+    HARMONY_DETAILS_TOP + HARMONY_DETAILS_H + HARMONY_TOAST_GAP;
+pub const HARMONY_HINT_TOP: i32 =
+    HARMONY_TOAST_TOP + HARMONY_TOAST_H + HARMONY_HINT_GAP;
+pub const HARMONY_CARD_H: i32 = HARMONY_HINT_TOP + HARMONY_HINT_H + HARMONY_PAD_BOTTOM;
+pub const HARMONY_CARD_RADIUS: i32 = 14;
+pub const HARMONY_SHADOW_MARGIN: i32 = 10;
+pub const HARMONY_DOCK_GAP: i32 = 24;
+pub const HARMONY_BASE_SIZE: i32 = 64;
+pub const HARMONY_RING_TOKEN_SIZE: i32 = 36;
+pub const HARMONY_RING_RADIUS: i32 = 88;
+pub const HARMONY_TILE_SIZE: i32 = 56;
+pub const HARMONY_TILE_GAP: i32 = 10;
+pub const HARMONY_TILE_LABEL_H: i32 = 28;
+pub const HARMONY_NEUTRAL_ROW_GAP: i32 = 14;
+pub const HARMONY_CONTRAST_TILE_W: i32 = 116;
+pub const HARMONY_CONTRAST_TILE_H: i32 = 64;
+pub const HARMONY_CONTRAST_GAP_X: i32 = 16;
+pub const HARMONY_CONTRAST_GAP_Y: i32 = 12;
+pub const HARMONY_CONTRAST_LABEL_H: i32 = 28;
+pub const HARMONY_SURFACE_W: i32 = HARMONY_CARD_W + HARMONY_SHADOW_MARGIN * 2;
+pub const HARMONY_SURFACE_H: i32 = HARMONY_CARD_H + HARMONY_SHADOW_MARGIN * 2;
+
 const _: () = {
     assert!(GRID_LEFT >= 0 && GRID_TOP >= 0);
     assert!(GRID_LEFT + GRID_PX == CARD_W - PANEL_PAD);
@@ -110,6 +161,10 @@ const _: () = {
     assert!(PANEL_CARD_W == 302);
     assert!(PANEL_GRID_TOP == 32);
     assert!(PALETTE_TOAST_MS >= 900 && PALETTE_TOAST_MS <= 1500);
+    assert!(HARMONY_STRIP_SEGMENT_W > 0);
+    assert!(HARMONY_STRIP_WIDTH == HARMONY_STRIP_SEGMENT_W * 10 + HARMONY_STRIP_GAP_X * 9);
+    assert!(HARMONY_BASE_SIZE >= 28 && HARMONY_RING_TOKEN_SIZE >= 28);
+    assert!(HARMONY_TILE_SIZE >= 28 && HARMONY_CONTRAST_TILE_W >= 28);
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -877,19 +932,52 @@ pub fn move_palette_selection(
     })
 }
 
+/// Which panel the single-hotkey overlay currently shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum OverlayMode {
+    #[default]
+    Picker,
+    Harmony,
+}
+
 /// Keyboard action while the pick overlay is open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OverlayKey {
     Close,
+    Back,
+    ToggleHarmony,
     CyclePalette(i8),
+    CycleScheme(i8),
     MoveSelection(SelectionMove),
     CopySelected,
     CopyIndex(usize),
+    AppendToPalette,
+    /// Global pick hotkey / right click: always closes the whole overlay.
+    GlobalCancel,
 }
+
+/// High-level command after resolving a key for the active overlay mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OverlayCommand {
+    Cancel,
+    EnterHarmony,
+    LeaveHarmony,
+    CyclePalette(i8),
+    CycleScheme(i8),
+    MoveSelection(SelectionMove),
+    CopySelected,
+    CopyIndex(usize),
+    AppendToPalette,
+    Ignore,
+}
+
+const VK_H_CODE: u32 = 0x48;
+const VK_A_CODE: u32 = 0x41;
 
 /// Modifier-aware keyboard mapping for the unified overlay: Tab/Shift+Tab
 /// cycle palettes, arrows move the grid selection, Enter/Space copy the
-/// selected swatch, digits 1–9/0 copy swatches #1–#10 and Esc closes.
+/// selected swatch, digits 1–9/0 copy swatches #1–#10, H opens Harmony and
+/// Esc closes. A is only consumed in Harmony mode by the harmony mapping.
 /// Keys carrying Ctrl, Alt or Win are never consumed so the global hotkey and
 /// OS shortcuts keep working.
 pub fn map_overlay_key_with_modifiers(
@@ -905,6 +993,7 @@ pub fn map_overlay_key_with_modifiers(
     match vk {
         VK_ESCAPE_CODE => Some(OverlayKey::Close),
         VK_TAB_CODE => Some(OverlayKey::CyclePalette(if shift { -1 } else { 1 })),
+        VK_H_CODE if !shift => Some(OverlayKey::ToggleHarmony),
         VK_ENTER_CODE | VK_SPACE_CODE if !shift => Some(OverlayKey::CopySelected),
         VK_LEFT_CODE if !shift => Some(OverlayKey::MoveSelection(SelectionMove::Left)),
         VK_UP_CODE if !shift => Some(OverlayKey::MoveSelection(SelectionMove::Up)),
@@ -917,6 +1006,90 @@ pub fn map_overlay_key_with_modifiers(
 
 pub fn map_overlay_key(vk: u32, shift: bool) -> Option<OverlayKey> {
     map_overlay_key_with_modifiers(vk, shift, false, false, false)
+}
+
+/// Modifier-aware mapping inside Harmony mode: Tab/Shift+Tab cycle schemes,
+/// arrows move token selection, Enter/Space copy the selected token, digits
+/// 1–9/0 copy derived token #1–#10 (base is token #0), A appends all tokens,
+/// H toggles back and Esc returns to the picker.
+pub fn map_harmony_key_with_modifiers(
+    vk: u32,
+    shift: bool,
+    ctrl: bool,
+    alt: bool,
+    win: bool,
+) -> Option<OverlayKey> {
+    if ctrl || alt || win {
+        return None;
+    }
+    match vk {
+        VK_ESCAPE_CODE => Some(OverlayKey::Back),
+        VK_TAB_CODE => Some(OverlayKey::CycleScheme(if shift { -1 } else { 1 })),
+        VK_H_CODE if !shift => Some(OverlayKey::ToggleHarmony),
+        VK_A_CODE if !shift => Some(OverlayKey::AppendToPalette),
+        VK_ENTER_CODE | VK_SPACE_CODE if !shift => Some(OverlayKey::CopySelected),
+        VK_LEFT_CODE if !shift => Some(OverlayKey::MoveSelection(SelectionMove::Left)),
+        VK_UP_CODE if !shift => Some(OverlayKey::MoveSelection(SelectionMove::Up)),
+        VK_RIGHT_CODE if !shift => Some(OverlayKey::MoveSelection(SelectionMove::Right)),
+        VK_DOWN_CODE if !shift => Some(OverlayKey::MoveSelection(SelectionMove::Down)),
+        other if !shift => harmony_token_index_for_digit(other).map(OverlayKey::CopyIndex),
+        _ => None,
+    }
+}
+
+pub fn map_harmony_key(vk: u32, shift: bool) -> Option<OverlayKey> {
+    map_harmony_key_with_modifiers(vk, shift, false, false, false)
+}
+
+pub fn map_overlay_key_for_mode(
+    mode: OverlayMode,
+    vk: u32,
+    shift: bool,
+    ctrl: bool,
+    alt: bool,
+    win: bool,
+) -> Option<OverlayKey> {
+    match mode {
+        OverlayMode::Picker => map_overlay_key_with_modifiers(vk, shift, ctrl, alt, win),
+        OverlayMode::Harmony => map_harmony_key_with_modifiers(vk, shift, ctrl, alt, win),
+    }
+}
+
+/// Pure dispatch table for the overlay mode state machine. H toggles between
+/// Picker and Harmony, Esc returns from Harmony (Back) or cancels from Picker
+/// (Close), and GlobalCancel (global hotkey / right click) always cancels the
+/// whole overlay regardless of mode.
+pub fn resolve_overlay_command(mode: OverlayMode, key: OverlayKey) -> OverlayCommand {
+    match key {
+        OverlayKey::GlobalCancel => OverlayCommand::Cancel,
+        OverlayKey::ToggleHarmony => match mode {
+            OverlayMode::Picker => OverlayCommand::EnterHarmony,
+            OverlayMode::Harmony => OverlayCommand::LeaveHarmony,
+        },
+        OverlayKey::Close => match mode {
+            OverlayMode::Picker => OverlayCommand::Cancel,
+            OverlayMode::Harmony => OverlayCommand::LeaveHarmony,
+        },
+        OverlayKey::Back => match mode {
+            OverlayMode::Harmony => OverlayCommand::LeaveHarmony,
+            OverlayMode::Picker => OverlayCommand::Cancel,
+        },
+        OverlayKey::CyclePalette(direction) => match mode {
+            OverlayMode::Picker => OverlayCommand::CyclePalette(direction),
+            OverlayMode::Harmony => OverlayCommand::CycleScheme(direction),
+        },
+        OverlayKey::CycleScheme(direction) => match mode {
+            OverlayMode::Harmony => OverlayCommand::CycleScheme(direction),
+            OverlayMode::Picker => OverlayCommand::CyclePalette(direction),
+        },
+        OverlayKey::MoveSelection(movement) => OverlayCommand::MoveSelection(movement),
+        OverlayKey::CopySelected => OverlayCommand::CopySelected,
+        OverlayKey::CopyIndex(index) => OverlayCommand::CopyIndex(index),
+        OverlayKey::AppendToPalette => match mode {
+            OverlayMode::Harmony => OverlayCommand::AppendToPalette,
+            OverlayMode::Picker => OverlayCommand::Ignore,
+        },
+    }
 }
 
 /// Resolution of a left click inside the overlay.
@@ -950,6 +1123,823 @@ pub fn classify_overlay_click(
             }
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Harmony mode (pure state, layout, actions and status helpers)
+// ---------------------------------------------------------------------------
+
+/// Cycles the 10 schemes in `HarmonyScheme::ALL` order with wrap-around.
+pub fn cycle_harmony_scheme(scheme: HarmonyScheme, direction: i8) -> HarmonyScheme {
+    let len = HarmonyScheme::ALL.len() as isize;
+    let index = HarmonyScheme::ALL
+        .iter()
+        .position(|&candidate| candidate == scheme)
+        .unwrap_or(0) as isize;
+    let next = (index + isize::from(direction)).rem_euclid(len) as usize;
+    HarmonyScheme::ALL[next]
+}
+
+/// Digits `1`–`9` target derived tokens #1–#9 and `0` targets derived token
+/// #10; the base is token #0 and is copied through selection/Enter/click.
+pub fn harmony_token_index_for_digit(vk: u32) -> Option<usize> {
+    digit_swatch_index(vk).map(|index| index + 1)
+}
+
+/// Cached harmony state for one base colour and scheme. Tokens are only
+/// recomputed when the base or scheme actually changes; selection is clamped
+/// whenever the token list shrinks after a scheme/base change.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HarmonyState {
+    base: Rgb,
+    scheme: HarmonyScheme,
+    tokens: Vec<HarmonyToken>,
+    selected: usize,
+}
+
+impl HarmonyState {
+    pub fn new(base: Rgb, scheme: HarmonyScheme) -> Self {
+        Self {
+            base,
+            scheme,
+            tokens: harmony_tokens(base, scheme),
+            selected: 0,
+        }
+    }
+
+    pub fn base(&self) -> Rgb {
+        self.base
+    }
+
+    pub fn scheme(&self) -> HarmonyScheme {
+        self.scheme
+    }
+
+    pub fn tokens(&self) -> &[HarmonyToken] {
+        &self.tokens
+    }
+
+    pub fn selected_index(&self) -> Option<usize> {
+        (self.selected < self.tokens.len()).then_some(self.selected)
+    }
+
+    pub fn selected_token(&self) -> Option<&HarmonyToken> {
+        self.tokens.get(self.selected)
+    }
+
+    pub fn token_for_digit(&self, vk: u32) -> Option<usize> {
+        let index = harmony_token_index_for_digit(vk)?;
+        (index < self.tokens.len()).then_some(index)
+    }
+
+    pub fn set_base(&mut self, base: Rgb) {
+        if self.base == base {
+            return;
+        }
+        self.base = base;
+        self.recompute();
+    }
+
+    pub fn set_scheme(&mut self, scheme: HarmonyScheme) {
+        if self.scheme == scheme {
+            return;
+        }
+        self.scheme = scheme;
+        self.recompute();
+    }
+
+    pub fn cycle_scheme(&mut self, direction: i8) {
+        let next = cycle_harmony_scheme(self.scheme, direction);
+        self.set_scheme(next);
+    }
+
+    pub fn select(&mut self, index: usize) -> bool {
+        if index >= self.tokens.len() || index == self.selected {
+            return false;
+        }
+        self.selected = index;
+        true
+    }
+
+    pub fn move_selection(&mut self, movement: SelectionMove) -> bool {
+        let next = move_harmony_selection(
+            self.selected_index(),
+            movement,
+            self.tokens.len(),
+            self.scheme,
+        );
+        match next {
+            Some(index) if index != self.selected && index < self.tokens.len() => {
+                self.selected = index;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn recompute(&mut self) {
+        self.tokens = harmony_tokens(self.base, self.scheme);
+        if self.tokens.is_empty() {
+            self.selected = 0;
+        } else if self.selected >= self.tokens.len() {
+            self.selected = self.tokens.len() - 1;
+        }
+    }
+}
+
+/// Visual layout family of a Harmony scheme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HarmonyLayoutKind {
+    /// Hue-wheel schemes: base swatch centred, derived tokens on a ring at
+    /// their hue offsets.
+    RadialRing,
+    /// Single row of swatch tiles (monochromatic / tonal ramp).
+    Row,
+    /// Neutrals row (up to 4) plus a second row for accent tokens.
+    NeutralRows,
+    /// Contrast-pair tiles with ratio badges, up to 3 columns.
+    ContrastGrid,
+}
+
+pub fn harmony_layout_kind(scheme: HarmonyScheme) -> HarmonyLayoutKind {
+    match scheme {
+        HarmonyScheme::Complementary
+        | HarmonyScheme::Analogous
+        | HarmonyScheme::SplitComplementary
+        | HarmonyScheme::Triadic
+        | HarmonyScheme::Tetradic
+        | HarmonyScheme::Square => HarmonyLayoutKind::RadialRing,
+        HarmonyScheme::Monochromatic | HarmonyScheme::TonalRamp => HarmonyLayoutKind::Row,
+        HarmonyScheme::NeutralAccent => HarmonyLayoutKind::NeutralRows,
+        HarmonyScheme::ContrastPairs => HarmonyLayoutKind::ContrastGrid,
+    }
+}
+
+pub fn harmony_content_rect() -> Rect {
+    Rect {
+        left: HARMONY_PAD_X,
+        top: HARMONY_CONTENT_TOP,
+        width: HARMONY_CARD_W - HARMONY_PAD_X * 2,
+        height: HARMONY_CONTENT_H,
+    }
+}
+
+fn harmony_ring_center() -> (i32, i32) {
+    let content = harmony_content_rect();
+    (
+        content.left + content.width / 2,
+        content.top + content.height / 2,
+    )
+}
+
+fn harmony_ring_token_center(index: usize, token: &HarmonyToken) -> (i32, i32) {
+    let (cx, cy) = harmony_ring_center();
+    if index == 0 {
+        return (cx, cy);
+    }
+    let offset = f64::from(token.hue_offset_deg.unwrap_or(0.0));
+    let angle = (offset - 90.0).to_radians();
+    (
+        (f64::from(cx) + f64::from(HARMONY_RING_RADIUS) * angle.cos()).round() as i32,
+        (f64::from(cy) + f64::from(HARMONY_RING_RADIUS) * angle.sin()).round() as i32,
+    )
+}
+
+fn harmony_row_rects(
+    tokens: &[HarmonyToken],
+    scheme: HarmonyScheme,
+) -> Vec<Rect> {
+    let count = tokens.len();
+    if count == 0 {
+        return Vec::new();
+    }
+    let content = harmony_content_rect();
+    match harmony_layout_kind(scheme) {
+        HarmonyLayoutKind::Row => {
+            let total_w = count as i32 * HARMONY_TILE_SIZE
+                + (count as i32 - 1) * HARMONY_TILE_GAP;
+            let left = content.left + (content.width - total_w) / 2;
+            let top = content.top
+                + (content.height - (HARMONY_TILE_SIZE + HARMONY_TILE_LABEL_H)) / 2;
+            (0..count)
+                .map(|index| Rect {
+                    left: left + index as i32 * (HARMONY_TILE_SIZE + HARMONY_TILE_GAP),
+                    top,
+                    width: HARMONY_TILE_SIZE,
+                    height: HARMONY_TILE_SIZE,
+                })
+                .collect()
+        }
+        HarmonyLayoutKind::NeutralRows => {
+            let columns = 4usize;
+            let rows = count.div_ceil(columns);
+            let total_h = rows as i32 * (HARMONY_TILE_SIZE + HARMONY_TILE_LABEL_H)
+                + (rows as i32 - 1) * HARMONY_NEUTRAL_ROW_GAP;
+            let top0 = content.top + (content.height - total_h) / 2;
+            let mut rects = Vec::with_capacity(count);
+            for row in 0..rows {
+                let start = row * columns;
+                let row_len = (count - start).min(columns);
+                let row_w = row_len as i32 * HARMONY_TILE_SIZE
+                    + (row_len as i32 - 1) * HARMONY_TILE_GAP;
+                let left = content.left + (content.width - row_w) / 2;
+                let top = top0
+                    + row as i32
+                        * (HARMONY_TILE_SIZE + HARMONY_TILE_LABEL_H + HARMONY_NEUTRAL_ROW_GAP);
+                for col in 0..row_len {
+                    rects.push(Rect {
+                        left: left + col as i32 * (HARMONY_TILE_SIZE + HARMONY_TILE_GAP),
+                        top,
+                        width: HARMONY_TILE_SIZE,
+                        height: HARMONY_TILE_SIZE,
+                    });
+                }
+            }
+            rects
+        }
+        HarmonyLayoutKind::ContrastGrid => {
+            let columns = 3usize;
+            let rows = count.div_ceil(columns);
+            let total_h = rows as i32 * (HARMONY_CONTRAST_TILE_H + HARMONY_CONTRAST_LABEL_H)
+                + (rows as i32 - 1) * HARMONY_CONTRAST_GAP_Y;
+            let top0 = content.top + (content.height - total_h) / 2;
+            let mut rects = Vec::with_capacity(count);
+            for row in 0..rows {
+                let start = row * columns;
+                let row_len = (count - start).min(columns);
+                let row_w = row_len as i32 * HARMONY_CONTRAST_TILE_W
+                    + (row_len as i32 - 1) * HARMONY_CONTRAST_GAP_X;
+                let left = content.left + (content.width - row_w) / 2;
+                let top = top0
+                    + row as i32
+                        * (HARMONY_CONTRAST_TILE_H
+                            + HARMONY_CONTRAST_LABEL_H
+                            + HARMONY_CONTRAST_GAP_Y);
+                for col in 0..row_len {
+                    rects.push(Rect {
+                        left: left + col as i32 * (HARMONY_CONTRAST_TILE_W + HARMONY_CONTRAST_GAP_X),
+                        top,
+                        width: HARMONY_CONTRAST_TILE_W,
+                        height: HARMONY_CONTRAST_TILE_H,
+                    });
+                }
+            }
+            rects
+        }
+        HarmonyLayoutKind::RadialRing => Vec::new(),
+    }
+}
+
+/// Card-local rectangles for every harmony token in token-vector order.
+pub fn harmony_token_rects(tokens: &[HarmonyToken], scheme: HarmonyScheme) -> Vec<Rect> {
+    if tokens.is_empty() {
+        return Vec::new();
+    }
+    match harmony_layout_kind(scheme) {
+        HarmonyLayoutKind::RadialRing => tokens
+            .iter()
+            .enumerate()
+            .map(|(index, token)| {
+                let (cx, cy) = harmony_ring_token_center(index, token);
+                let size = if index == 0 {
+                    HARMONY_BASE_SIZE
+                } else {
+                    HARMONY_RING_TOKEN_SIZE
+                };
+                Rect {
+                    left: cx - size / 2,
+                    top: cy - size / 2,
+                    width: size,
+                    height: size,
+                }
+            })
+            .collect(),
+        _ => harmony_row_rects(tokens, scheme),
+    }
+}
+
+/// Card-local label rectangle under a non-ring token tile (role + hex).
+pub fn harmony_token_label_rect(
+    tokens: &[HarmonyToken],
+    scheme: HarmonyScheme,
+    index: usize,
+) -> Option<Rect> {
+    if harmony_layout_kind(scheme) == HarmonyLayoutKind::RadialRing {
+        return None;
+    }
+    let tile = harmony_token_rects(tokens, scheme).into_iter().nth(index)?;
+    Some(Rect {
+        left: tile.left,
+        top: tile.bottom() + 1,
+        width: tile.width,
+        height: HARMONY_TILE_LABEL_H - 2,
+    })
+}
+
+/// Moves token selection consistently per layout: ring wraps around token
+/// order in every direction; rows/grids move left/right linearly with wrap
+/// and up/down across rows (clamping to the last row's length).
+pub fn move_harmony_selection(
+    current: Option<usize>,
+    movement: SelectionMove,
+    token_count: usize,
+    scheme: HarmonyScheme,
+) -> Option<usize> {
+    if token_count == 0 {
+        return None;
+    }
+    let Some(current) = current.filter(|&index| index < token_count) else {
+        return Some(0);
+    };
+    let last = token_count - 1;
+    let kind = harmony_layout_kind(scheme);
+    if kind == HarmonyLayoutKind::RadialRing {
+        return Some(match movement {
+            SelectionMove::Left | SelectionMove::Up => {
+                if current == 0 {
+                    last
+                } else {
+                    current - 1
+                }
+            }
+            SelectionMove::Right | SelectionMove::Down => {
+                if current == last {
+                    0
+                } else {
+                    current + 1
+                }
+            }
+        });
+    }
+    let columns = match kind {
+        HarmonyLayoutKind::Row => token_count,
+        HarmonyLayoutKind::NeutralRows => 4,
+        HarmonyLayoutKind::ContrastGrid => 3,
+        HarmonyLayoutKind::RadialRing => unreachable!(),
+    };
+    Some(match movement {
+        SelectionMove::Left => {
+            if current == 0 {
+                last
+            } else {
+                current - 1
+            }
+        }
+        SelectionMove::Right => {
+            if current == last {
+                0
+            } else {
+                current + 1
+            }
+        }
+        SelectionMove::Up => {
+            let row = current / columns;
+            if row == 0 {
+                current
+            } else {
+                let target_row = row - 1;
+                let row_start = target_row * columns;
+                let row_len = (token_count - row_start).min(columns);
+                row_start + (current % columns).min(row_len - 1)
+            }
+        }
+        SelectionMove::Down => {
+            let row = current / columns;
+            let last_row = last / columns;
+            if row >= last_row {
+                current
+            } else {
+                let target_row = row + 1;
+                let row_start = target_row * columns;
+                let row_len = (token_count - row_start).min(columns);
+                row_start + (current % columns).min(row_len - 1)
+            }
+        }
+    })
+}
+
+/// Hover/pressed state for Harmony token tiles.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct HarmonyHover {
+    pub hovered: Option<usize>,
+    pub pressed: Option<usize>,
+}
+
+impl HarmonyHover {
+    pub fn update_hover(
+        &mut self,
+        point: (i32, i32),
+        position: (i32, i32),
+        tokens: &[HarmonyToken],
+        scheme: HarmonyScheme,
+    ) -> bool {
+        let next = harmony_token_at(point, position, tokens, scheme);
+        let mut changed = next != self.hovered;
+        self.hovered = next;
+        if self.pressed.is_some() && self.pressed != next {
+            self.pressed = None;
+            changed = true;
+        }
+        changed
+    }
+
+    pub fn on_click_token(&mut self, index: usize) -> bool {
+        let changed = self.hovered.is_some() || self.pressed != Some(index);
+        self.hovered = None;
+        self.pressed = Some(index);
+        changed
+    }
+
+    pub fn clear_pressed(&mut self) -> bool {
+        let changed = self.pressed.is_some();
+        self.pressed = None;
+        changed
+    }
+
+    pub fn reset(&mut self) -> bool {
+        let changed = *self != Self::default();
+        *self = Self::default();
+        changed
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HarmonyPanelHit {
+    Token(usize),
+    Empty,
+    Outside,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HarmonyClickAction {
+    CopyToken(usize),
+    Consume,
+}
+
+impl HarmonyClickAction {
+    pub fn keeps_overlay_open(self) -> bool {
+        true
+    }
+}
+
+/// Inside Harmony mode clicks never sample the screen or close the overlay:
+/// clicking a token copies it; clicking the card background or anywhere else
+/// on screen is consumed as a no-op.
+pub fn classify_harmony_click(hit: HarmonyPanelHit) -> HarmonyClickAction {
+    match hit {
+        HarmonyPanelHit::Token(index) => HarmonyClickAction::CopyToken(index),
+        HarmonyPanelHit::Empty | HarmonyPanelHit::Outside => HarmonyClickAction::Consume,
+    }
+}
+
+/// Stationary bottom-centre position of the Harmony card surface.
+pub fn harmony_panel_surface_position(work: Rect) -> (i32, i32) {
+    let card_left = work.left + (work.width - HARMONY_CARD_W) / 2;
+    let max_x = work.right().saturating_sub(HARMONY_SURFACE_W).max(work.left);
+    let x = (card_left - HARMONY_SHADOW_MARGIN).clamp(work.left, max_x);
+    let card_top = work
+        .bottom()
+        .saturating_sub(HARMONY_DOCK_GAP)
+        .saturating_sub(HARMONY_CARD_H);
+    let max_y = work
+        .bottom()
+        .saturating_sub(HARMONY_SURFACE_H)
+        .max(work.top);
+    let y = (card_top - HARMONY_SHADOW_MARGIN).clamp(work.top, max_y);
+    (x, y)
+}
+
+pub fn harmony_panel_card_screen_rect(position: (i32, i32)) -> Rect {
+    Rect {
+        left: position.0.saturating_add(HARMONY_SHADOW_MARGIN),
+        top: position.1.saturating_add(HARMONY_SHADOW_MARGIN),
+        width: HARMONY_CARD_W,
+        height: HARMONY_CARD_H,
+    }
+}
+
+pub fn harmony_panel_reservation(work_area: Rect) -> PanelReservation {
+    PanelReservation {
+        edge: harmony_panel_surface_position(work_area).1,
+    }
+}
+
+pub fn harmony_token_screen_rect(
+    position: (i32, i32),
+    tokens: &[HarmonyToken],
+    scheme: HarmonyScheme,
+    index: usize,
+) -> Option<Rect> {
+    let rect = harmony_token_rects(tokens, scheme).into_iter().nth(index)?;
+    Some(Rect {
+        left: position.0.saturating_add(HARMONY_SHADOW_MARGIN + rect.left),
+        top: position.1.saturating_add(HARMONY_SHADOW_MARGIN + rect.top),
+        width: rect.width,
+        height: rect.height,
+    })
+}
+
+pub fn harmony_token_at(
+    point: (i32, i32),
+    position: (i32, i32),
+    tokens: &[HarmonyToken],
+    scheme: HarmonyScheme,
+) -> Option<usize> {
+    harmony_token_rects(tokens, scheme)
+        .into_iter()
+        .position(|rect| {
+            let screen = Rect {
+                left: position.0.saturating_add(HARMONY_SHADOW_MARGIN + rect.left),
+                top: position.1.saturating_add(HARMONY_SHADOW_MARGIN + rect.top),
+                width: rect.width,
+                height: rect.height,
+            };
+            screen.contains(point.0, point.1)
+        })
+}
+
+pub fn harmony_panel_hit_test(
+    point: (i32, i32),
+    position: (i32, i32),
+    tokens: &[HarmonyToken],
+    scheme: HarmonyScheme,
+) -> HarmonyPanelHit {
+    if let Some(index) = harmony_token_at(point, position, tokens, scheme) {
+        return HarmonyPanelHit::Token(index);
+    }
+    let card = harmony_panel_card_screen_rect(position);
+    if card.contains(point.0, point.1) {
+        HarmonyPanelHit::Empty
+    } else {
+        HarmonyPanelHit::Outside
+    }
+}
+
+/// Inputs for the pure base-colour resolution when entering Harmony mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HarmonyBaseInput {
+    /// Active screen-pick confirmation colour (H during the confirmation).
+    pub picked_confirmation: Option<Rgb>,
+    /// Palette swatch currently hovered by the pointer, if any.
+    pub hovered_swatch: Option<Rgb>,
+    /// Whether the pointer is inside the palette panel card.
+    pub panel_pointer_inside: bool,
+    /// Currently selected palette swatch in the panel.
+    pub selected_swatch: Option<Rgb>,
+    /// Last palette swatch copied/selected through the palette panel.
+    pub last_copied_swatch: Option<Rgb>,
+    /// Live colour under the loupe (same value as the loupe header label).
+    pub live_color: Rgb,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HarmonyBaseSource {
+    Picked,
+    HoveredSwatch,
+    SelectedSwatch,
+    LastCopiedSwatch,
+    LiveColor,
+}
+
+/// Documented base-colour precedence when H opens Harmony:
+/// 1. the screen-pick confirmation colour (H during the confirmation),
+/// 2. the palette swatch under the pointer,
+/// 3. the selected palette swatch while the pointer is over the panel,
+/// 4. the last copied/selected palette swatch (keyboard/click without leaving
+///    the panel; cleared when the pointer moves back over the screen),
+/// 5. the live colour under the loupe (matching the loupe label).
+pub fn resolve_harmony_base(input: &HarmonyBaseInput) -> (Rgb, HarmonyBaseSource) {
+    if let Some(picked) = input.picked_confirmation {
+        return (picked, HarmonyBaseSource::Picked);
+    }
+    if let Some(hovered) = input.hovered_swatch {
+        return (hovered, HarmonyBaseSource::HoveredSwatch);
+    }
+    if input.panel_pointer_inside
+        && let Some(selected) = input.selected_swatch
+    {
+        return (selected, HarmonyBaseSource::SelectedSwatch);
+    }
+    if let Some(copied) = input.last_copied_swatch {
+        return (copied, HarmonyBaseSource::LastCopiedSwatch);
+    }
+    (input.live_color, HarmonyBaseSource::LiveColor)
+}
+
+/// Result of A (append all harmony tokens) against the target palette.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HarmonyAppendOutcome {
+    pub added: usize,
+    pub duplicates: usize,
+    pub full_skipped: usize,
+    pub save_failed: bool,
+    pub no_palette: bool,
+    pub palette_name: String,
+}
+
+/// Appends every harmony token (base + derived, lowercase normalized hex) to
+/// the active target palette through `PaletteStore::add_color`, persisting once
+/// atomically only when at least one colour was added. The palette cap of 64 is
+/// respected without eviction; failed persistence rolls memory back.
+pub fn append_harmony_tokens<F>(
+    store: &mut crate::palettes::PaletteStore,
+    tokens: &[HarmonyToken],
+    persist: F,
+) -> HarmonyAppendOutcome
+where
+    F: FnOnce(&crate::palettes::PaletteStore) -> std::io::Result<()>,
+{
+    let Some(active_id) = store.active.clone() else {
+        eprintln!("mrpicker: no active palette to append harmony colours");
+        return HarmonyAppendOutcome {
+            added: 0,
+            duplicates: 0,
+            full_skipped: 0,
+            save_failed: false,
+            no_palette: true,
+            palette_name: String::new(),
+        };
+    };
+    let Some(active) = store.palette_by_id(&active_id) else {
+        eprintln!("mrpicker: active palette is missing");
+        return HarmonyAppendOutcome {
+            added: 0,
+            duplicates: 0,
+            full_skipped: 0,
+            save_failed: false,
+            no_palette: true,
+            palette_name: String::new(),
+        };
+    };
+    let palette_name = active.name.clone();
+    let mut candidate = store.clone();
+    let mut seen = std::collections::HashSet::new();
+    let mut added = 0usize;
+    let mut duplicates = 0usize;
+    let mut full_skipped = 0usize;
+    for token in tokens {
+        let hex = token.hex.to_ascii_lowercase();
+        if !seen.insert(hex.clone()) {
+            duplicates += 1;
+            continue;
+        }
+        match candidate.add_color(&active_id, &hex) {
+            Ok(true) => added += 1,
+            Ok(false) => duplicates += 1,
+            Err(crate::palettes::PaletteError::TooManyColors) => full_skipped += 1,
+            Err(error) => {
+                eprintln!("mrpicker: could not add harmony colour: {error}");
+                duplicates += 1;
+            }
+        }
+    }
+    let mut save_failed = false;
+    if added > 0 {
+        match persist(&candidate) {
+            Ok(()) => *store = candidate,
+            Err(error) => {
+                eprintln!("mrpicker: could not save palettes: {error}");
+                save_failed = true;
+            }
+        }
+    }
+    HarmonyAppendOutcome {
+        added,
+        duplicates,
+        full_skipped,
+        save_failed,
+        no_palette: false,
+        palette_name,
+    }
+}
+
+/// Localized status for A (append all): reports added/skipped counts, all
+/// duplicates, full target, or save failure as an error toast.
+pub fn harmony_append_toast(lang: Lang, outcome: &HarmonyAppendOutcome) -> PaletteToast {
+    if outcome.no_palette || outcome.save_failed {
+        return PaletteToast::Failed(
+            crate::i18n::tr(lang, crate::i18n::OVERLAY_SAVE_FAILED).to_string(),
+        );
+    }
+    let skipped = outcome.duplicates + outcome.full_skipped;
+    let name = outcome.palette_name.as_str();
+    if outcome.added > 0 {
+        let base = crate::i18n::tr_fmt2(
+            lang,
+            crate::i18n::OVERLAY_HARMONY_ADDED_FORMAT,
+            &outcome.added.to_string(),
+            name,
+        );
+        if skipped > 0 {
+            let tail = crate::i18n::tr_fmt(
+                lang,
+                crate::i18n::OVERLAY_HARMONY_SKIPPED_FORMAT,
+                &skipped.to_string(),
+            );
+            PaletteToast::Copied(format!("{base} · {tail}"))
+        } else {
+            PaletteToast::Copied(base)
+        }
+    } else if outcome.full_skipped > 0 {
+        PaletteToast::Copied(crate::i18n::tr_fmt2(
+            lang,
+            crate::i18n::OVERLAY_HARMONY_FULL_SKIPPED_FORMAT,
+            name,
+            &skipped.to_string(),
+        ))
+    } else if outcome.duplicates > 0 {
+        PaletteToast::Copied(crate::i18n::tr_fmt(
+            lang,
+            crate::i18n::OVERLAY_HARMONY_ALL_PRESENT_FORMAT,
+            name,
+        ))
+    } else {
+        PaletteToast::Copied(crate::i18n::tr_fmt2(
+            lang,
+            crate::i18n::OVERLAY_HARMONY_ADDED_FORMAT,
+            "0",
+            name,
+        ))
+    }
+}
+
+/// Contrast-ratio badge text: `7.2:1 AAA` / `4.8:1 AA` / `2.1:1`, localized
+/// through the AA/AAA label keys.
+pub fn harmony_contrast_badge(ratio: f32, lang: Lang) -> String {
+    let ratio = if ratio.is_finite() {
+        ratio.clamp(1.0, 21.0)
+    } else {
+        1.0
+    };
+    let mut text = format!("{ratio:.1}:1");
+    if ratio >= crate::color_engine::WCAG_AAA_TEXT_MIN as f32 {
+        text.push(' ');
+        text.push_str(crate::i18n::tr(
+            lang,
+            crate::i18n::OVERLAY_HARMONY_WCAG_AAA,
+        ));
+    } else if ratio >= crate::color_engine::WCAG_AA_TEXT_MIN as f32 {
+        text.push(' ');
+        text.push_str(crate::i18n::tr(
+            lang,
+            crate::i18n::OVERLAY_HARMONY_WCAG_AA,
+        ));
+    }
+    text
+}
+
+/// Details line: localized role + hex + optional localized contrast badge.
+pub fn harmony_details_text(lang: Lang, token: &HarmonyToken) -> String {
+    let role = harmony_role_label(lang, token.role);
+    let mut text = format!("{role} · {}", token.hex);
+    if let Some(ratio) = token.contrast_ratio {
+        text.push_str(" · ");
+        text.push_str(&harmony_contrast_badge(ratio, lang));
+    }
+    text
+}
+
+/// Header scheme label plus its 1-based position out of 10.
+pub fn harmony_scheme_header_text(lang: Lang, scheme: HarmonyScheme) -> String {
+    let index = HarmonyScheme::ALL
+        .iter()
+        .position(|&candidate| candidate == scheme)
+        .unwrap_or(0)
+        + 1;
+    let name = harmony_scheme_name(lang, scheme);
+    crate::i18n::tr_fmt2(
+        lang,
+        crate::i18n::OVERLAY_HARMONY_SCHEME_FORMAT,
+        name,
+        &index.to_string(),
+    )
+}
+
+/// Builds the static Harmony card chrome (shadow + rounded AA card + accent
+/// border) once; per-frame renders copy it before drawing tokens and text.
+pub fn build_harmony_panel_base(palette: OverlayPalette) -> Vec<u8> {
+    let stride = HARMONY_SURFACE_W.max(0) as usize * 4;
+    let rows = HARMONY_SURFACE_H.max(0) as usize;
+    let mut pixels = vec![0u8; stride * rows];
+    if stride < 4 || rows == 0 {
+        return pixels;
+    }
+    let card = Rect {
+        left: HARMONY_SHADOW_MARGIN,
+        top: HARMONY_SHADOW_MARGIN,
+        width: HARMONY_CARD_W,
+        height: HARMONY_CARD_H,
+    };
+    draw_card_chrome(&mut pixels, stride, card, HARMONY_CARD_RADIUS, palette);
+    draw_rounded_frame_bgra(
+        &mut pixels,
+        stride,
+        card,
+        HARMONY_CARD_RADIUS,
+        1,
+        palette.accent,
+    );
+    pixels
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1297,6 +2287,57 @@ pub(crate) fn draw_rounded_frame_bgra(
     }
 }
 
+/// Anti-aliased line segment in a top-down BGRA buffer using a distance field.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_line_bgra(
+    pixels: &mut [u8],
+    stride: usize,
+    from: (f32, f32),
+    to: (f32, f32),
+    thickness: f32,
+    color: Rgb,
+    alpha: f32,
+) {
+    if stride < 4 || thickness <= 0.0 || alpha <= 0.0 || pixels.len() < stride {
+        return;
+    }
+    let rows = pixels.len() / stride;
+    let cols = stride / 4;
+    let pad = thickness * 0.5 + 1.0;
+    let x0 = ((from.0.min(to.0) - pad).floor().max(0.0)) as usize;
+    let y0 = ((from.1.min(to.1) - pad).floor().max(0.0)) as usize;
+    let x1 = ((from.0.max(to.0) + pad).ceil().max(0.0) as usize).min(cols);
+    let y1 = ((from.1.max(to.1) + pad).ceil().max(0.0) as usize).min(rows);
+    if x0 >= x1 || y0 >= y1 {
+        return;
+    }
+    let dx = to.0 - from.0;
+    let dy = to.1 - from.1;
+    let len_sq = dx * dx + dy * dy;
+    for row in y0..y1 {
+        let row_start = row * stride;
+        let py = row as f32 + 0.5;
+        for col in x0..x1 {
+            let px = col as f32 + 0.5;
+            let t = if len_sq > 0.0 {
+                (((px - from.0) * dx + (py - from.1) * dy) / len_sq).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let cx = from.0 + t * dx;
+            let cy = from.1 + t * dy;
+            let distance = ((px - cx).powi(2) + (py - cy).powi(2)).sqrt()
+                - thickness * 0.5;
+            let coverage = (0.5 - distance).clamp(0.0, 1.0) * alpha;
+            if coverage <= 0.0 {
+                continue;
+            }
+            let offset = row_start + col * 4;
+            blend_premultiplied_bgra(&mut pixels[offset..offset + 4], color, coverage);
+        }
+    }
+}
+
 pub(crate) fn draw_card_chrome(
     pixels: &mut [u8],
     stride: usize,
@@ -1607,6 +2648,7 @@ pub fn fill_bgra_rect(
 }
 
 static ACTIVE_OVERLAY: AtomicIsize = AtomicIsize::new(0);
+static HARMONY_ACTIVE: AtomicBool = AtomicBool::new(false);
 static PENDING_MOVE: AtomicI64 = AtomicI64::new(0);
 static PICK_POINT: AtomicI64 = AtomicI64::new(0);
 static MOVE_POSTED: AtomicBool = AtomicBool::new(false);
@@ -2474,12 +3516,434 @@ pub(crate) mod platform {
         }
     }
 
+    struct HarmonyPanelSurface {
+        surface: LayeredSurface,
+        base: Vec<u8>,
+        palette: OverlayPalette,
+        lang: Lang,
+        title_font: HFONT,
+        detail_font: HFONT,
+        small_font: HFONT,
+        badge_font: HFONT,
+        hint_font: HFONT,
+    }
+
+    impl HarmonyPanelSurface {
+        fn new(palette: OverlayPalette, lang: Lang) -> Result<Self, OverlayError> {
+            let surface = LayeredSurface::create(HARMONY_SURFACE_W, HARMONY_SURFACE_H)?;
+            let base = super::build_harmony_panel_base(palette);
+            let title_font = create_ui_font(-12, 700);
+            let detail_font = create_ui_font(-12, 600);
+            let small_font = create_ui_font(-10, 400);
+            let badge_font = create_ui_font(-10, 700);
+            let hint_font = create_ui_font(-11, 400);
+            Ok(Self {
+                surface,
+                base,
+                palette,
+                lang,
+                title_font,
+                detail_font,
+                small_font,
+                badge_font,
+                hint_font,
+            })
+        }
+
+        #[allow(clippy::too_many_lines)]
+        fn render(
+            &mut self,
+            state: &HarmonyState,
+            hover: &HarmonyHover,
+            toast: Option<&PaletteToast>,
+            target_name: &str,
+        ) {
+            let stride = HARMONY_SURFACE_W as usize * 4;
+            let card_offset = (HARMONY_SHADOW_MARGIN, HARMONY_SHADOW_MARGIN);
+            let palette = self.palette;
+            let scheme = state.scheme();
+            let tokens = state.tokens();
+            let scheme_index = HarmonyScheme::ALL
+                .iter()
+                .position(|&candidate| candidate == scheme)
+                .unwrap_or(0);
+            let rects = harmony_token_rects(tokens, scheme);
+            let selected = state.selected_index();
+            let mut badge_jobs: Vec<(String, Rect)> = Vec::new();
+            let mut label_jobs: Vec<(String, String, Rect)> = Vec::new();
+            self.surface.pixels().copy_from_slice(&self.base);
+            {
+                let pixels = self.surface.pixels();
+                // Scheme selector strip (decorative position indicator;
+                // Tab/wheel change the scheme).
+                let strip_top = HARMONY_PAD_TOP + HARMONY_HEADER_H + HARMONY_STRIP_GAP;
+                for segment in 0..HarmonyScheme::ALL.len() {
+                    let rect = Rect {
+                        left: HARMONY_PAD_X
+                            + segment as i32
+                                * (HARMONY_STRIP_SEGMENT_W + HARMONY_STRIP_GAP_X),
+                        top: strip_top,
+                        width: HARMONY_STRIP_SEGMENT_W,
+                        height: HARMONY_STRIP_H,
+                    }
+                    .offset(card_offset.0, card_offset.1);
+                    let color = if segment == scheme_index {
+                        palette.accent
+                    } else {
+                        palette.grid_separator
+                    };
+                    draw_rounded_rect_bgra(pixels, stride, rect, 4, color, 1.0);
+                }
+
+                // Ring arc + connector spokes behind the tokens.
+                if harmony_layout_kind(scheme) == HarmonyLayoutKind::RadialRing
+                    && tokens.len() > 1
+                {
+                    let (rx, ry) = harmony_ring_center();
+                    let center = (
+                        card_offset.0 as f32 + rx as f32,
+                        card_offset.1 as f32 + ry as f32,
+                    );
+                    let radius = HARMONY_RING_RADIUS as f32;
+                    const SEGMENTS: usize = 64;
+                    for step in 0..SEGMENTS {
+                        let a0 = std::f32::consts::TAU * step as f32 / SEGMENTS as f32;
+                        let a1 = std::f32::consts::TAU * (step + 1) as f32 / SEGMENTS as f32;
+                        let from = (center.0 + radius * a0.cos(), center.1 + radius * a0.sin());
+                        let to = (center.0 + radius * a1.cos(), center.1 + radius * a1.sin());
+                        draw_line_bgra(
+                            pixels,
+                            stride,
+                            from,
+                            to,
+                            1.0,
+                            palette.divider,
+                            0.55,
+                        );
+                    }
+                    for (index, token) in tokens.iter().enumerate().skip(1) {
+                        let (tx, ty) = harmony_ring_token_center(index, token);
+                        let to = (
+                            card_offset.0 as f32 + tx as f32,
+                            card_offset.1 as f32 + ty as f32,
+                        );
+                        draw_line_bgra(
+                            pixels,
+                            stride,
+                            center,
+                            to,
+                            1.0,
+                            palette.divider,
+                            0.65,
+                        );
+                    }
+                }
+
+                // Token swatches + contrast badges.
+                for (index, token) in tokens.iter().enumerate() {
+                    let Some(rect) = rects.get(index).copied() else {
+                        continue;
+                    };
+                    let surface_rect = rect.offset(card_offset.0, card_offset.1);
+                    let is_hovered = hover.hovered == Some(index);
+                    let is_pressed = hover.pressed == Some(index);
+                    let is_selected = selected == Some(index);
+                    let radius = if harmony_layout_kind(scheme) == HarmonyLayoutKind::RadialRing
+                        && index == 0
+                    {
+                        16
+                    } else {
+                        10
+                    };
+                    let fill = palette_panel_swatch_fill(token.rgb, is_hovered, is_pressed);
+                    draw_rounded_rect_bgra(pixels, stride, surface_rect, radius, fill, 1.0);
+                    let border = mix_color(contrast_text(token.rgb), palette.card_bg, 0.55);
+                    draw_rounded_frame_bgra(pixels, stride, surface_rect, radius, 1, border);
+                    if is_selected {
+                        let (accent_ring, contrast_ring) =
+                            palette_panel_selection_ring(palette.accent, token.rgb);
+                        draw_rounded_frame_bgra(
+                            pixels,
+                            stride,
+                            surface_rect.inflate(1),
+                            radius + 1,
+                            2,
+                            accent_ring,
+                        );
+                        draw_rounded_frame_bgra(
+                            pixels,
+                            stride,
+                            surface_rect,
+                            radius,
+                            1,
+                            contrast_ring,
+                        );
+                    }
+                    if let Some((ring_color, ring_width)) =
+                        palette_panel_swatch_ring(palette.accent, is_hovered, is_pressed)
+                    {
+                        draw_rounded_frame_bgra(
+                            pixels,
+                            stride,
+                            surface_rect,
+                            radius,
+                            ring_width,
+                            ring_color,
+                        );
+                    }
+                    if let Some(ratio) = token.contrast_ratio {
+                        let badge = Rect {
+                            left: surface_rect.left + 6,
+                            top: surface_rect.bottom() - 23,
+                            width: surface_rect.width - 12,
+                            height: 17,
+                        };
+                        draw_rounded_rect_bgra(pixels, stride, badge, 8, palette.card_bg, 0.88);
+                        badge_jobs.push((harmony_contrast_badge(ratio, self.lang), badge));
+                    }
+                    if let Some(label_rect) = harmony_token_label_rect(tokens, scheme, index) {
+                        label_jobs.push((
+                            harmony_role_label(self.lang, token.role).to_string(),
+                            token.hex.clone(),
+                            label_rect.offset(card_offset.0, card_offset.1),
+                        ));
+                    }
+                }
+
+                if let Some(toast) = toast {
+                    let pill = Rect {
+                        left: HARMONY_PAD_X,
+                        top: HARMONY_TOAST_TOP,
+                        width: HARMONY_CARD_W - HARMONY_PAD_X * 2,
+                        height: HARMONY_TOAST_H,
+                    }
+                    .offset(card_offset.0, card_offset.1);
+                    let background = if toast.is_error() {
+                        palette.error
+                    } else {
+                        palette.accent
+                    };
+                    draw_rounded_rect_bgra(
+                        pixels,
+                        stride,
+                        pill,
+                        HARMONY_TOAST_H / 2,
+                        background,
+                        1.0,
+                    );
+                }
+            }
+
+            let hdc = self.surface.hdc;
+            let dx = card_offset.0;
+            let dy = card_offset.1;
+            let mut text_rects: Vec<(i32, i32, i32, i32)> = Vec::new();
+
+            let scheme_rect = (
+                dx + HARMONY_PAD_X,
+                dy + HARMONY_PAD_TOP,
+                dx + HARMONY_PAD_X + 240,
+                dy + HARMONY_PAD_TOP + HARMONY_HEADER_H,
+            );
+            draw_text(
+                hdc,
+                self.title_font,
+                &harmony_scheme_header_text(self.lang, scheme),
+                scheme_rect,
+                palette.text,
+                DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+            );
+            text_rects.push(scheme_rect);
+
+            let target_text = crate::i18n::tr_fmt(
+                self.lang,
+                crate::i18n::OVERLAY_PALETTE_TARGET_FORMAT,
+                target_name,
+            );
+            let target_rect = (
+                dx + HARMONY_PAD_X + 248,
+                dy + HARMONY_PAD_TOP,
+                dx + HARMONY_CARD_W - HARMONY_PAD_X,
+                dy + HARMONY_PAD_TOP + HARMONY_HEADER_H,
+            );
+            draw_text(
+                hdc,
+                self.hint_font,
+                &target_text,
+                target_rect,
+                palette.muted_text,
+                DT_RIGHT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+            );
+            text_rects.push(target_rect);
+
+            let detail_index = hover.hovered.or(selected);
+            let details = detail_index
+                .and_then(|index| tokens.get(index))
+                .map(|token| harmony_details_text(self.lang, token))
+                .unwrap_or_default();
+            let detail_rect = (
+                dx + HARMONY_PAD_X,
+                dy + HARMONY_DETAILS_TOP,
+                dx + HARMONY_CARD_W - HARMONY_PAD_X,
+                dy + HARMONY_DETAILS_TOP + HARMONY_DETAILS_H,
+            );
+            draw_text(
+                hdc,
+                self.detail_font,
+                &details,
+                detail_rect,
+                palette.text,
+                DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+            );
+            text_rects.push(detail_rect);
+
+            for (text, badge) in &badge_jobs {
+                let bounds = (badge.left, badge.top, badge.right(), badge.bottom());
+                draw_text(
+                    hdc,
+                    self.badge_font,
+                    text,
+                    bounds,
+                    palette.text,
+                    DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+                );
+                text_rects.push(bounds);
+            }
+            for (role, hex, label) in &label_jobs {
+                let half = (label.height / 2).max(1);
+                let line1 = (
+                    label.left,
+                    label.top,
+                    label.right(),
+                    label.top + half,
+                );
+                let line2 = (
+                    label.left,
+                    label.top + half,
+                    label.right(),
+                    label.bottom(),
+                );
+                draw_text(
+                    hdc,
+                    self.small_font,
+                    role,
+                    line1,
+                    palette.text,
+                    DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+                );
+                draw_text(
+                    hdc,
+                    self.small_font,
+                    hex,
+                    line2,
+                    palette.muted_text,
+                    DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+                );
+                text_rects.push(line1);
+                text_rects.push(line2);
+            }
+
+            if let Some(toast) = toast {
+                let pill = Rect {
+                    left: HARMONY_PAD_X,
+                    top: HARMONY_TOAST_TOP,
+                    width: HARMONY_CARD_W - HARMONY_PAD_X * 2,
+                    height: HARMONY_TOAST_H,
+                }
+                .offset(dx, dy);
+                let bounds = (pill.left, pill.top, pill.right(), pill.bottom());
+                let foreground = if toast.is_error() {
+                    palette.error_text
+                } else {
+                    palette.accent_text
+                };
+                draw_text(
+                    hdc,
+                    self.detail_font,
+                    toast.text(),
+                    bounds,
+                    foreground,
+                    DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+                );
+                text_rects.push(bounds);
+            }
+
+            let hint_rect = (
+                dx + HARMONY_PAD_X,
+                dy + HARMONY_HINT_TOP,
+                dx + HARMONY_CARD_W - HARMONY_PAD_X,
+                dy + HARMONY_HINT_TOP + HARMONY_HINT_H,
+            );
+            draw_text(
+                hdc,
+                self.hint_font,
+                tr(self.lang, crate::i18n::OVERLAY_HARMONY_HINT),
+                hint_rect,
+                palette.muted_text,
+                DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+            );
+            text_rects.push(hint_rect);
+
+            unsafe {
+                let _ = GdiFlush();
+            }
+            let pixels = self.surface.pixels();
+            for (left, top, right, bottom) in text_rects {
+                let x0 = left.max(0) as usize;
+                let y0 = top.max(0) as usize;
+                let x1 = right.clamp(0, HARMONY_SURFACE_W) as usize;
+                let y1 = bottom.clamp(0, HARMONY_SURFACE_H) as usize;
+                for row in y0..y1 {
+                    let row_start = row * stride;
+                    for col in x0..x1 {
+                        let offset = row_start + col * 4;
+                        if offset + 4 <= pixels.len() {
+                            pixels[offset + 3] = 255;
+                        }
+                    }
+                }
+            }
+        }
+
+        fn present(&self, hwnd: HWND, position: (i32, i32)) -> Result<(), OverlayError> {
+            self.surface
+                .present(hwnd, position, (HARMONY_SURFACE_W, HARMONY_SURFACE_H))
+        }
+    }
+
+    impl Drop for HarmonyPanelSurface {
+        fn drop(&mut self) {
+            for font in [
+                self.title_font,
+                self.detail_font,
+                self.small_font,
+                self.badge_font,
+                self.hint_font,
+            ] {
+                if !font.0.is_null() {
+                    unsafe {
+                        let _ = DeleteObject(HGDIOBJ(font.0));
+                    }
+                }
+            }
+        }
+    }
+
     type PanelRenderKey = (
         ActivePaletteView,
         usize,
         Option<usize>,
         PalettePanelHover,
         Option<PaletteToast>,
+    );
+
+    type HarmonyRenderKey = (
+        Rgb,
+        HarmonyScheme,
+        usize,
+        HarmonyHover,
+        Option<PaletteToast>,
+        String,
     );
 
     struct OverlayRuntime {
@@ -2503,6 +3967,13 @@ pub(crate) mod platform {
         panel_page: usize,
         panel_selected: Option<usize>,
         panel_hover: PalettePanelHover,
+        last_copied_palette_swatch: Option<Rgb>,
+        panel_pointer_inside: bool,
+        mode: OverlayMode,
+        harmony_state: Option<HarmonyState>,
+        harmony_hover: HarmonyHover,
+        harmony_surface: Option<HarmonyPanelSurface>,
+        harmony_rendered: Option<HarmonyRenderKey>,
         last_render: Instant,
         timer_active: bool,
         default_format: ColorFormat,
@@ -2567,6 +4038,7 @@ pub(crate) mod platform {
             };
             self.panel_page = 0;
             self.panel_hover.reset();
+            self.last_copied_palette_swatch = None;
         }
 
         fn tick(&mut self) {
@@ -2599,12 +4071,16 @@ pub(crate) mod platform {
 
         fn redraw(&mut self, reposition: bool) {
             if reposition {
-                let count = self
-                    .panel_view
-                    .colors
-                    .len()
-                    .min(PANEL_MAX_SWATCHES);
-                let reservation = palette_panel_reservation(self.panel_work, count);
+                let reservation = if self.mode == OverlayMode::Harmony {
+                    harmony_panel_reservation(self.panel_work)
+                } else {
+                    let count = self
+                        .panel_view
+                        .colors
+                        .len()
+                        .min(PANEL_MAX_SWATCHES);
+                    palette_panel_reservation(self.panel_work, count)
+                };
                 self.loupe_position = clamp_loupe_position_avoiding_panel(
                     self.rendered_cursor,
                     (PANEL_W, PANEL_H),
@@ -2653,6 +4129,14 @@ pub(crate) mod platform {
         }
 
         fn update_panel(&mut self) {
+            if self.mode == OverlayMode::Harmony {
+                self.update_harmony_panel();
+            } else {
+                self.update_palette_panel();
+            }
+        }
+
+        fn update_palette_panel(&mut self) {
             let view = self.current_view();
             let count = view.colors.len().min(PANEL_MAX_SWATCHES);
             if self.panel_view != view {
@@ -2747,6 +4231,78 @@ pub(crate) mod platform {
             self.panel_rendered = Some(key);
         }
 
+        fn update_harmony_panel(&mut self) {
+            let Some(state) = self.harmony_state.as_ref() else {
+                return;
+            };
+            let palette = self.loupe_surface.palette;
+            let lang = self.loupe_surface.lang;
+            let position = harmony_panel_surface_position(self.panel_work);
+            let target_name = self
+                .palettes
+                .active_palette()
+                .map(|palette| palette.name.clone())
+                .unwrap_or_default();
+            let key = (
+                state.base(),
+                state.scheme(),
+                state.selected_index().unwrap_or(0),
+                self.harmony_hover,
+                self.palette_toast.clone(),
+                target_name.clone(),
+            );
+            let key_changed = self.harmony_rendered.as_ref() != Some(&key);
+            if self.harmony_surface.is_none() {
+                match HarmonyPanelSurface::new(palette, lang) {
+                    Ok(mut surface) => {
+                        surface.render(
+                            state,
+                            &self.harmony_hover,
+                            self.palette_toast.as_ref(),
+                            &target_name,
+                        );
+                        if !self.panel_hwnd.0.is_null() {
+                            if let Err(error) = surface.present(self.panel_hwnd, position) {
+                                eprintln!("mrpicker: harmony panel present failed: {error}");
+                            }
+                            if !self.panel_visible {
+                                unsafe {
+                                    let _ = ShowWindow(self.panel_hwnd, SW_SHOWNOACTIVATE);
+                                }
+                                self.panel_visible = true;
+                            }
+                        }
+                        self.harmony_surface = Some(surface);
+                    }
+                    Err(error) => eprintln!("mrpicker: harmony panel failed: {error}"),
+                }
+            } else if (key_changed || position != self.panel_position)
+                && let Some(surface) = self.harmony_surface.as_mut()
+            {
+                if key_changed {
+                    surface.render(
+                        state,
+                        &self.harmony_hover,
+                        self.palette_toast.as_ref(),
+                        &target_name,
+                    );
+                }
+                if !self.panel_hwnd.0.is_null() {
+                    if let Err(error) = surface.present(self.panel_hwnd, position) {
+                        eprintln!("mrpicker: harmony panel present failed: {error}");
+                    }
+                    if !self.panel_visible {
+                        unsafe {
+                            let _ = ShowWindow(self.panel_hwnd, SW_SHOWNOACTIVATE);
+                        }
+                        self.panel_visible = true;
+                    }
+                }
+            }
+            self.panel_position = position;
+            self.harmony_rendered = Some(key);
+        }
+
         fn render_now(&mut self) {
             let cursor = self.pending_cursor;
             let color = self.frame.sample_or_black(cursor.0, cursor.1);
@@ -2787,7 +4343,9 @@ pub(crate) mod platform {
                 self.confirmation.end();
                 self.done = true;
             } else {
-                self.outcome = Some(PickOutcome::Cancelled);
+                if self.outcome.is_none() {
+                    self.outcome = Some(PickOutcome::Cancelled);
+                }
                 self.done = true;
             }
         }
@@ -2828,6 +4386,7 @@ pub(crate) mod platform {
             let Some(color) = self.panel_view.colors.get(index).copied() else {
                 return;
             };
+            self.last_copied_palette_swatch = Some(color);
             if select {
                 self.panel_selected = Some(index);
                 self.panel_page = palette_panel_page_for_index(index);
@@ -2841,6 +4400,9 @@ pub(crate) mod platform {
             let next = move_palette_selection(self.panel_selected, movement, count);
             if next != self.panel_selected {
                 self.panel_selected = next;
+                self.last_copied_palette_swatch = next
+                    .and_then(|index| self.panel_view.colors.get(index))
+                    .copied();
                 self.panel_page = next
                     .map(palette_panel_page_for_index)
                     .unwrap_or(0);
@@ -2849,30 +4411,243 @@ pub(crate) mod platform {
             }
         }
 
-        fn on_key(&mut self, vk: u32, shift: bool) {
-            if self.confirmation.active {
-                return;
+        fn update_panel_pointer_state(&mut self, point: (i32, i32)) {
+            let count = self.panel_view.colors.len().min(PANEL_MAX_SWATCHES);
+            let position = palette_panel_surface_position(self.panel_work, count);
+            let card = palette_panel_card_screen_rect(position, count);
+            let inside = card.contains(point.0, point.1);
+            self.panel_pointer_inside = inside;
+            if !inside {
+                self.last_copied_palette_swatch = None;
             }
-            let Some(action) = map_overlay_key(vk, shift) else {
+        }
+
+        fn update_harmony_hover(&mut self, point: (i32, i32)) -> bool {
+            let Some(state) = self.harmony_state.as_ref() else {
+                return false;
+            };
+            let tokens = &state.tokens;
+            let scheme = state.scheme;
+            self.harmony_hover
+                .update_hover(point, self.panel_position, tokens, scheme)
+        }
+
+        fn resolve_base_for_harmony(&self) -> Rgb {
+            let input = HarmonyBaseInput {
+                picked_confirmation: self
+                    .confirmation
+                    .active
+                    .then_some(self.display_color),
+                hovered_swatch: self
+                    .panel_hover
+                    .hovered
+                    .and_then(|index| self.panel_view.colors.get(index).copied()),
+                panel_pointer_inside: self.panel_pointer_inside,
+                selected_swatch: self
+                    .panel_selected
+                    .and_then(|index| self.panel_view.colors.get(index).copied()),
+                last_copied_swatch: self.last_copied_palette_swatch,
+                live_color: self.display_color,
+            };
+            resolve_harmony_base(&input).0
+        }
+
+        fn enter_harmony(&mut self) {
+            let base = self.resolve_base_for_harmony();
+            let was_confirmation = self.confirmation.active;
+            if was_confirmation {
+                self.stop_confirmation_timer();
+                self.confirmation.end();
+                self.copy_status = None;
+                self.save_result = None;
+            }
+            self.stop_toast_timer();
+            self.palette_toast = None;
+            if let Some(state) = self.harmony_state.as_mut() {
+                state.set_base(base);
+            } else {
+                self.harmony_state = Some(HarmonyState::new(base, HarmonyScheme::Complementary));
+            }
+            self.mode = OverlayMode::Harmony;
+            HARMONY_ACTIVE.store(true, Ordering::SeqCst);
+            self.harmony_hover.reset();
+            self.panel_rendered = None;
+            self.harmony_rendered = None;
+            self.update_panel();
+            self.redraw(true);
+        }
+
+        fn exit_harmony(&mut self) {
+            self.mode = OverlayMode::Picker;
+            HARMONY_ACTIVE.store(false, Ordering::SeqCst);
+            self.harmony_hover.reset();
+            self.stop_toast_timer();
+            self.palette_toast = None;
+            self.panel_rendered = None;
+            self.harmony_rendered = None;
+            self.update_panel_pointer_state(self.pending_cursor);
+            self.update_panel();
+            self.redraw(true);
+        }
+
+        fn cycle_harmony_scheme(&mut self, direction: i8) {
+            if let Some(state) = self.harmony_state.as_mut() {
+                state.cycle_scheme(direction);
+            }
+            self.harmony_hover.reset();
+            self.palette_toast = None;
+            self.stop_toast_timer();
+            self.update_panel();
+        }
+
+        fn move_harmony_selection(&mut self, movement: SelectionMove) {
+            let changed = self
+                .harmony_state
+                .as_mut()
+                .map(|state| state.move_selection(movement))
+                .unwrap_or(false);
+            if changed {
+                self.harmony_hover.reset();
+                self.update_panel();
+            }
+        }
+
+        fn copy_harmony_token(&mut self, index: usize, select: bool) {
+            let Some(state) = self.harmony_state.as_mut() else {
                 return;
             };
-            match action {
-                OverlayKey::Close => self.cancel(),
-                OverlayKey::CyclePalette(direction) => self.cycle_palette(direction),
-                OverlayKey::MoveSelection(movement) => {
-                    self.move_panel_selection(movement)
+            let Some(token) = state.tokens.get(index).cloned() else {
+                return;
+            };
+            if select {
+                state.select(index);
+            }
+            let label = format_color(token.rgb, self.default_format);
+            let copied = match crate::clipboard::write_text(&label) {
+                Ok(()) => true,
+                Err(error) => {
+                    eprintln!("mrpicker: clipboard copy failed: {error}");
+                    false
                 }
-                OverlayKey::CopySelected => {
-                    if let Some(index) = self.panel_selected {
-                        self.copy_palette_index(index, false);
+            };
+            let lang = self.loupe_surface.lang;
+            let outcome = apply_palette_copy(
+                &mut self.history,
+                copied,
+                token.rgb,
+                self.default_format,
+                lang,
+                crate::history::save,
+            );
+            if outcome.persist_failed {
+                eprintln!("mrpicker: could not save history");
+            }
+            self.palette_toast = Some(outcome.toast);
+            self.arm_toast_timer();
+            self.update_panel();
+        }
+
+        fn append_harmony_to_palette(&mut self) {
+            let Some(state) = self.harmony_state.as_ref() else {
+                return;
+            };
+            let tokens = state.tokens.clone();
+            let outcome = append_harmony_tokens(&mut self.palettes, &tokens, |candidate| {
+                candidate.save_to_env()
+            });
+            let lang = self.loupe_surface.lang;
+            self.palette_toast = Some(harmony_append_toast(lang, &outcome));
+            self.arm_toast_timer();
+            self.update_panel();
+        }
+
+        fn on_harmony_token_click(&mut self, index: usize) {
+            let valid = self
+                .harmony_state
+                .as_ref()
+                .map(|state| index < state.tokens.len())
+                .unwrap_or(false);
+            if !valid {
+                return;
+            }
+            self.harmony_hover.on_click_token(index);
+            self.copy_harmony_token(index, true);
+            if self.harmony_hover.clear_pressed() {
+                self.update_panel();
+            }
+        }
+
+        fn on_cycle(&mut self, direction: i8) {
+            if self.mode == OverlayMode::Harmony {
+                self.cycle_harmony_scheme(direction);
+            } else {
+                self.cycle_palette(direction);
+            }
+        }
+
+        fn on_key(&mut self, vk: u32, shift: bool) {
+            let Some(action) =
+                map_overlay_key_for_mode(self.mode, vk, shift, false, false, false)
+            else {
+                return;
+            };
+            if self.confirmation.active {
+                if action == OverlayKey::ToggleHarmony {
+                    self.enter_harmony();
+                }
+                return;
+            }
+            let command = resolve_overlay_command(self.mode, action);
+            match command {
+                OverlayCommand::Cancel => self.cancel(),
+                OverlayCommand::EnterHarmony => self.enter_harmony(),
+                OverlayCommand::LeaveHarmony => self.exit_harmony(),
+                OverlayCommand::CyclePalette(direction) => self.cycle_palette(direction),
+                OverlayCommand::CycleScheme(direction) => self.cycle_harmony_scheme(direction),
+                OverlayCommand::MoveSelection(movement) => match self.mode {
+                    OverlayMode::Picker => self.move_panel_selection(movement),
+                    OverlayMode::Harmony => self.move_harmony_selection(movement),
+                },
+                OverlayCommand::CopySelected => match self.mode {
+                    OverlayMode::Picker => {
+                        if let Some(index) = self.panel_selected {
+                            self.copy_palette_index(index, false);
+                        }
+                    }
+                    OverlayMode::Harmony => {
+                        if let Some(index) = self
+                            .harmony_state
+                            .as_ref()
+                            .and_then(|state| state.selected_index())
+                        {
+                            self.copy_harmony_token(index, false);
+                        }
+                    }
+                },
+                OverlayCommand::CopyIndex(index) => match self.mode {
+                    OverlayMode::Picker => {
+                        let count = self.panel_view.colors.len().min(PANEL_MAX_SWATCHES);
+                        if index < count {
+                            self.copy_palette_index(index, true);
+                        }
+                    }
+                    OverlayMode::Harmony => {
+                        let valid = self
+                            .harmony_state
+                            .as_ref()
+                            .map(|state| index < state.tokens.len())
+                            .unwrap_or(false);
+                        if valid {
+                            self.copy_harmony_token(index, true);
+                        }
+                    }
+                },
+                OverlayCommand::AppendToPalette => {
+                    if self.mode == OverlayMode::Harmony {
+                        self.append_harmony_to_palette();
                     }
                 }
-                OverlayKey::CopyIndex(index) => {
-                    let count = self.panel_view.colors.len().min(PANEL_MAX_SWATCHES);
-                    if index < count {
-                        self.copy_palette_index(index, true);
-                    }
-                }
+                OverlayCommand::Ignore => {}
             }
         }
 
@@ -2890,6 +4665,28 @@ pub(crate) mod platform {
         }
 
         fn on_pick(&mut self, point: (i32, i32)) {
+            if self.mode == OverlayMode::Harmony {
+                let hit = match self.harmony_state.as_ref() {
+                    Some(state) => harmony_panel_hit_test(
+                        point,
+                        self.panel_position,
+                        &state.tokens,
+                        state.scheme,
+                    ),
+                    None => HarmonyPanelHit::Outside,
+                };
+                match classify_harmony_click(hit) {
+                    HarmonyClickAction::CopyToken(index) => {
+                        self.on_harmony_token_click(index);
+                    }
+                    HarmonyClickAction::Consume => {
+                        if self.harmony_hover.pressed.take().is_some() {
+                            self.update_panel();
+                        }
+                    }
+                }
+                return;
+            }
             if self.confirmation.active {
                 return;
             }
@@ -2943,6 +4740,7 @@ pub(crate) mod platform {
             self.pending_cursor = point;
             self.rendered_cursor = point;
             self.display_color = color;
+            self.last_copied_palette_swatch = None;
             self.copy_status = Some(if copied {
                 CopyStatus::Copied
             } else {
@@ -2977,9 +4775,13 @@ pub(crate) mod platform {
             self.stop_toast_timer();
             self.hooks.take();
             ACTIVE_OVERLAY.store(0, Ordering::SeqCst);
+            HARMONY_ACTIVE.store(false, Ordering::SeqCst);
             self.panel_surface = None;
             self.panel_rendered = None;
             self.panel_hover = PalettePanelHover::default();
+            self.harmony_surface = None;
+            self.harmony_rendered = None;
+            self.harmony_hover = HarmonyHover::default();
             if !self.panel_hwnd.0.is_null() {
                 unsafe {
                     let _ = DestroyWindow(self.panel_hwnd);
@@ -3033,8 +4835,15 @@ pub(crate) mod platform {
                     }
                     let point = unpack_point(PENDING_MOVE.load(Ordering::SeqCst));
                     runtime.pending_cursor = point;
-                    if runtime.update_panel_hover(point) {
-                        runtime.update_panel();
+                    if runtime.mode == OverlayMode::Harmony {
+                        if runtime.update_harmony_hover(point) {
+                            runtime.update_panel();
+                        }
+                    } else {
+                        runtime.update_panel_pointer_state(point);
+                        if runtime.update_panel_hover(point) {
+                            runtime.update_panel();
+                        }
                     }
                     runtime.tick();
                     return LRESULT(0);
@@ -3046,7 +4855,7 @@ pub(crate) mod platform {
                 }
                 WM_APP_OVERLAY_CYCLE => {
                     let direction = if wparam.0 == 0 { -1 } else { 1 };
-                    runtime.cycle_palette(direction);
+                    runtime.on_cycle(direction);
                     return LRESULT(0);
                 }
                 WM_APP_OVERLAY_KEY => {
@@ -3172,13 +4981,24 @@ pub(crate) mod platform {
                     let ctrl = down(VK_CONTROL.0 as i32);
                     let alt = down(VK_MENU.0 as i32);
                     let win = down(VK_LWIN.0 as i32) || down(VK_RWIN.0 as i32);
-                    if let Some(action) = map_overlay_key_with_modifiers(
-                        info.vkCode,
-                        shift,
-                        ctrl,
-                        alt,
-                        win,
-                    ) {
+                    let mapped = if HARMONY_ACTIVE.load(Ordering::SeqCst) {
+                        map_harmony_key_with_modifiers(
+                            info.vkCode,
+                            shift,
+                            ctrl,
+                            alt,
+                            win,
+                        )
+                    } else {
+                        map_overlay_key_with_modifiers(
+                            info.vkCode,
+                            shift,
+                            ctrl,
+                            alt,
+                            win,
+                        )
+                    };
+                    if let Some(action) = mapped {
                         let target = HWND(active as *mut c_void);
                         match action {
                             OverlayKey::Close => {
@@ -3191,7 +5011,8 @@ pub(crate) mod platform {
                                     );
                                 }
                             }
-                            OverlayKey::CyclePalette(direction) => {
+                            OverlayKey::CyclePalette(direction)
+                            | OverlayKey::CycleScheme(direction) => {
                                 let encoded = if direction < 0 { 0 } else { 1 };
                                 unsafe {
                                     let _ = PostMessageW(
@@ -3355,6 +5176,12 @@ pub(crate) mod platform {
         );
         let initial_panel_size = palette_panel_surface_size(initial_count);
         let initial_panel_position = palette_panel_surface_position(panel_work, initial_count);
+        let initial_pointer_inside = palette_panel_card_screen_rect(
+            initial_panel_position,
+            initial_count,
+        )
+        .contains(initial_cursor.0, initial_cursor.1);
+        HARMONY_ACTIVE.store(false, Ordering::SeqCst);
 
         let runtime = Box::new(OverlayRuntime {
             frame,
@@ -3377,6 +5204,13 @@ pub(crate) mod platform {
             panel_page: 0,
             panel_selected: initial_selected,
             panel_hover: PalettePanelHover::default(),
+            last_copied_palette_swatch: None,
+            panel_pointer_inside: initial_pointer_inside,
+            mode: OverlayMode::Picker,
+            harmony_state: None,
+            harmony_hover: HarmonyHover::default(),
+            harmony_surface: None,
+            harmony_rendered: None,
             last_render: Instant::now(),
             timer_active: false,
             default_format,
@@ -4828,6 +6662,621 @@ mod tests {
         assert_eq!(
             palette_panel_title_text(Lang::Es, "Default", Some("#4caf50")),
             "Guardando en: Default · #4caf50"
+        );
+    }
+
+    #[test]
+    fn harmony_mode_state_machine_toggles_back_and_global_cancel_closes() {
+        const H_KEY: u32 = 0x48;
+        assert_eq!(
+            map_overlay_key(H_KEY, false),
+            Some(OverlayKey::ToggleHarmony)
+        );
+        assert_eq!(
+            map_harmony_key(H_KEY, false),
+            Some(OverlayKey::ToggleHarmony)
+        );
+        assert_eq!(
+            map_overlay_key_for_mode(OverlayMode::Picker, H_KEY, false, false, false, false),
+            Some(OverlayKey::ToggleHarmony)
+        );
+        assert_eq!(
+            map_overlay_key_for_mode(OverlayMode::Harmony, H_KEY, false, false, false, false),
+            Some(OverlayKey::ToggleHarmony)
+        );
+        assert_eq!(
+            resolve_overlay_command(OverlayMode::Picker, OverlayKey::ToggleHarmony),
+            OverlayCommand::EnterHarmony
+        );
+        assert_eq!(
+            resolve_overlay_command(OverlayMode::Harmony, OverlayKey::ToggleHarmony),
+            OverlayCommand::LeaveHarmony
+        );
+        assert_eq!(
+            map_harmony_key(VK_ESCAPE_CODE, false),
+            Some(OverlayKey::Back)
+        );
+        assert_eq!(
+            resolve_overlay_command(OverlayMode::Harmony, OverlayKey::Back),
+            OverlayCommand::LeaveHarmony
+        );
+        assert_eq!(
+            map_overlay_key(VK_ESCAPE_CODE, false),
+            Some(OverlayKey::Close)
+        );
+        assert_eq!(
+            resolve_overlay_command(OverlayMode::Picker, OverlayKey::Close),
+            OverlayCommand::Cancel
+        );
+        assert_eq!(
+            resolve_overlay_command(OverlayMode::Picker, OverlayKey::GlobalCancel),
+            OverlayCommand::Cancel
+        );
+        assert_eq!(
+            resolve_overlay_command(OverlayMode::Harmony, OverlayKey::GlobalCancel),
+            OverlayCommand::Cancel,
+            "global hotkey/right click always closes everything"
+        );
+        assert_eq!(
+            map_harmony_key(0x41, false),
+            Some(OverlayKey::AppendToPalette)
+        );
+        assert_eq!(map_overlay_key(0x41, false), None);
+        assert_eq!(
+            resolve_overlay_command(OverlayMode::Picker, OverlayKey::AppendToPalette),
+            OverlayCommand::Ignore
+        );
+        assert_eq!(
+            resolve_overlay_command(OverlayMode::Harmony, OverlayKey::AppendToPalette),
+            OverlayCommand::AppendToPalette
+        );
+        assert_eq!(
+            map_harmony_key(0x48, false),
+            Some(OverlayKey::ToggleHarmony)
+        );
+        assert_eq!(
+            map_overlay_key_with_modifiers(0x48, false, false, true, false),
+            None,
+            "Alt+H passes through"
+        );
+    }
+
+    #[test]
+    fn harmony_base_resolution_follows_documented_precedence() {
+        let live = Rgb::new(1, 2, 3);
+        let selected = Rgb::new(4, 5, 6);
+        let hovered = Rgb::new(7, 8, 9);
+        let picked = Rgb::new(10, 11, 12);
+        let base_input = HarmonyBaseInput {
+            picked_confirmation: Some(picked),
+            hovered_swatch: Some(hovered),
+            panel_pointer_inside: true,
+            selected_swatch: Some(selected),
+            last_copied_swatch: Some(selected),
+            live_color: live,
+        };
+        assert_eq!(
+            resolve_harmony_base(&base_input),
+            (picked, HarmonyBaseSource::Picked)
+        );
+        let no_pick = HarmonyBaseInput {
+            picked_confirmation: None,
+            ..base_input
+        };
+        assert_eq!(
+            resolve_harmony_base(&no_pick),
+            (hovered, HarmonyBaseSource::HoveredSwatch)
+        );
+        let pointer_over_panel = HarmonyBaseInput {
+            hovered_swatch: None,
+            ..no_pick
+        };
+        assert_eq!(
+            resolve_harmony_base(&pointer_over_panel),
+            (selected, HarmonyBaseSource::SelectedSwatch)
+        );
+        let pointer_over_screen = HarmonyBaseInput {
+            panel_pointer_inside: false,
+            ..pointer_over_panel
+        };
+        assert_eq!(
+            resolve_harmony_base(&pointer_over_screen),
+            (selected, HarmonyBaseSource::LastCopiedSwatch)
+        );
+        let live_only = HarmonyBaseInput {
+            last_copied_swatch: None,
+            ..pointer_over_screen
+        };
+        assert_eq!(
+            resolve_harmony_base(&live_only),
+            (live, HarmonyBaseSource::LiveColor)
+        );
+    }
+
+    #[test]
+    fn harmony_scheme_cycling_follows_all_order_and_wraps() {
+        let base = Rgb::new(51, 102, 204);
+        let first = HarmonyScheme::ALL[0];
+        let last = *HarmonyScheme::ALL.last().unwrap();
+        let mut state = HarmonyState::new(base, first);
+        for expected in HarmonyScheme::ALL.iter().skip(1) {
+            state.cycle_scheme(1);
+            assert_eq!(state.scheme(), *expected);
+        }
+        state.cycle_scheme(1);
+        assert_eq!(state.scheme(), first, "forward cycling wraps");
+        state.cycle_scheme(-1);
+        assert_eq!(state.scheme(), last, "backward cycling wraps");
+        assert_eq!(cycle_harmony_scheme(first, -1), last);
+        assert_eq!(cycle_harmony_scheme(last, 1), first);
+        assert_eq!(
+            map_harmony_key(VK_TAB_CODE, false),
+            Some(OverlayKey::CycleScheme(1))
+        );
+        assert_eq!(
+            map_harmony_key(VK_TAB_CODE, true),
+            Some(OverlayKey::CycleScheme(-1))
+        );
+        assert_eq!(
+            resolve_overlay_command(OverlayMode::Harmony, OverlayKey::CycleScheme(-1)),
+            OverlayCommand::CycleScheme(-1)
+        );
+        assert_eq!(cycle_direction_for_wheel(120), Some(-1));
+        assert_eq!(cycle_direction_for_wheel(-120), Some(1));
+    }
+
+    #[test]
+    fn harmony_state_caches_tokens_per_base_and_scheme() {
+        let base = Rgb::new(51, 102, 204);
+        let other = Rgb::new(200, 50, 20);
+        let mut state = HarmonyState::new(base, HarmonyScheme::Complementary);
+        let tokens = state.tokens().to_vec();
+        state.set_base(base);
+        assert_eq!(state.tokens(), tokens.as_slice(), "same base reuses tokens");
+        state.set_scheme(HarmonyScheme::Complementary);
+        assert_eq!(state.tokens(), tokens.as_slice(), "same scheme reuses tokens");
+        state.set_base(other);
+        assert_eq!(state.base(), other);
+        assert_eq!(state.tokens(), harmony_tokens(other, HarmonyScheme::Complementary).as_slice());
+        state.set_scheme(HarmonyScheme::Triadic);
+        assert_eq!(state.tokens(), harmony_tokens(other, HarmonyScheme::Triadic).as_slice());
+    }
+
+    #[test]
+    fn harmony_selection_navigation_matches_ring_and_row_layouts() {
+        assert_eq!(
+            move_harmony_selection(None, SelectionMove::Right, 0, HarmonyScheme::Complementary),
+            None
+        );
+        let ring = HarmonyScheme::Complementary;
+        assert_eq!(move_harmony_selection(Some(0), SelectionMove::Right, 2, ring), Some(1));
+        assert_eq!(move_harmony_selection(Some(1), SelectionMove::Right, 2, ring), Some(0));
+        assert_eq!(move_harmony_selection(Some(0), SelectionMove::Left, 2, ring), Some(1));
+        assert_eq!(move_harmony_selection(Some(0), SelectionMove::Down, 2, ring), Some(1));
+        assert_eq!(move_harmony_selection(Some(1), SelectionMove::Up, 2, ring), Some(0));
+
+        let row = HarmonyScheme::Monochromatic;
+        assert_eq!(move_harmony_selection(Some(0), SelectionMove::Right, 5, row), Some(1));
+        assert_eq!(move_harmony_selection(Some(0), SelectionMove::Left, 5, row), Some(4));
+        assert_eq!(move_harmony_selection(Some(2), SelectionMove::Up, 5, row), Some(2));
+        assert_eq!(move_harmony_selection(Some(2), SelectionMove::Down, 5, row), Some(2));
+
+        let neutral = HarmonyScheme::NeutralAccent;
+        assert_eq!(move_harmony_selection(Some(0), SelectionMove::Down, 6, neutral), Some(4));
+        assert_eq!(move_harmony_selection(Some(4), SelectionMove::Down, 6, neutral), Some(4));
+        assert_eq!(move_harmony_selection(Some(4), SelectionMove::Up, 6, neutral), Some(0));
+        assert_eq!(move_harmony_selection(Some(2), SelectionMove::Down, 6, neutral), Some(5));
+        assert_eq!(move_harmony_selection(Some(1), SelectionMove::Right, 6, neutral), Some(2));
+        assert_eq!(move_harmony_selection(Some(3), SelectionMove::Right, 6, neutral), Some(4));
+        assert_eq!(move_harmony_selection(Some(5), SelectionMove::Right, 6, neutral), Some(0));
+
+        let pairs = HarmonyScheme::ContrastPairs;
+        assert_eq!(move_harmony_selection(Some(0), SelectionMove::Down, 5, pairs), Some(3));
+        assert_eq!(move_harmony_selection(Some(3), SelectionMove::Down, 5, pairs), Some(3));
+        assert_eq!(move_harmony_selection(Some(2), SelectionMove::Down, 5, pairs), Some(4));
+        assert_eq!(move_harmony_selection(Some(4), SelectionMove::Up, 5, pairs), Some(1));
+
+        let base = Rgb::new(51, 102, 204);
+        let mut state = HarmonyState::new(base, HarmonyScheme::NeutralAccent);
+        assert_eq!(state.tokens().len(), 6);
+        assert!(state.select(5));
+        assert_eq!(state.selected_index(), Some(5));
+        state.set_scheme(HarmonyScheme::Complementary);
+        assert_eq!(state.selected_index(), Some(state.tokens().len() - 1));
+        assert!(state.selected_index().unwrap() < state.tokens().len());
+        let gray = HarmonyState::new(Rgb::new(128, 128, 128), HarmonyScheme::Complementary);
+        assert_eq!(gray.tokens().len(), 1);
+        assert_eq!(gray.selected_index(), Some(0));
+        assert!(gray.tokens()[0].is_base);
+    }
+
+    #[test]
+    fn harmony_layout_rects_stay_inside_card_and_targets_are_large_enough() {
+        for base in [
+            Rgb::new(51, 102, 204),
+            Rgb::new(128, 128, 128),
+            Rgb::new(0, 0, 0),
+        ] {
+            for scheme in HarmonyScheme::ALL {
+                let tokens = harmony_tokens(base, scheme);
+                let rects = harmony_token_rects(&tokens, scheme);
+                assert_eq!(rects.len(), tokens.len(), "{}", scheme.id());
+                let content = harmony_content_rect();
+                for (index, rect) in rects.iter().enumerate() {
+                    assert!(
+                        rect.width >= 28 && rect.height >= 28,
+                        "{} token {index} too small: {rect:?}",
+                        scheme.id()
+                    );
+                    assert!(
+                        rect.left >= content.left
+                            && rect.top >= content.top
+                            && rect.right() <= content.right()
+                            && rect.bottom() <= content.bottom(),
+                        "{} token {index} outside content {content:?}: {rect:?}",
+                        scheme.id()
+                    );
+                    assert!(rect.left >= 0 && rect.top >= 0);
+                    assert!(rect.right() <= HARMONY_CARD_W);
+                    assert!(rect.bottom() <= HARMONY_CARD_H);
+                }
+                match harmony_layout_kind(scheme) {
+                    HarmonyLayoutKind::RadialRing => {
+                        let center_x = content.left + content.width / 2;
+                        let center_y = content.top + content.height / 2;
+                        let base_rect = rects[0];
+                        assert_eq!(base_rect.left + base_rect.width / 2, center_x);
+                        assert_eq!(base_rect.top + base_rect.height / 2, center_y);
+                        for (index, rect) in rects.iter().enumerate().skip(1) {
+                            let cx = rect.left + rect.width / 2;
+                            let cy = rect.top + rect.height / 2;
+                            let distance = (((cx - center_x).pow(2)
+                                + (cy - center_y).pow(2)) as f64)
+                                .sqrt();
+                            assert!(
+                                (distance - f64::from(HARMONY_RING_RADIUS)).abs() <= 1.5,
+                                "{} token {index} ring distance {distance}",
+                                scheme.id()
+                            );
+                            let token_offset = tokens[index].hue_offset_deg.unwrap() as f64;
+                            let angle = (token_offset - 90.0).to_radians();
+                            let expected_x =
+                                f64::from(center_x) + f64::from(HARMONY_RING_RADIUS) * angle.cos();
+                            let expected_y =
+                                f64::from(center_y) + f64::from(HARMONY_RING_RADIUS) * angle.sin();
+                            assert!((cx as f64 - expected_x).abs() <= 1.5, "{} x", scheme.id());
+                            assert!((cy as f64 - expected_y).abs() <= 1.5, "{} y", scheme.id());
+                        }
+                    }
+                    _ => {
+                        for pair in rects.windows(2) {
+                            let (a, b) = (pair[0], pair[1]);
+                            assert!(
+                                b.top > a.top || (b.top == a.top && b.left > a.left),
+                                "{} tokens must follow vector order: {a:?} then {b:?}",
+                                scheme.id()
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn harmony_hit_testing_and_click_classification_cover_tokens_card_and_screen() {
+        let work = Rect::new(0, 0, 1920, 1040).unwrap();
+        let position = harmony_panel_surface_position(work);
+        let card = harmony_panel_card_screen_rect(position);
+        assert_eq!(card.left + card.width / 2, work.left + work.width / 2);
+        assert_eq!(card.bottom(), work.bottom() - PANEL_DOCK_GAP);
+        assert_eq!(harmony_panel_reservation(work).edge, position.1);
+
+        let tokens = harmony_tokens(Rgb::new(51, 102, 204), HarmonyScheme::Triadic);
+        let rects = harmony_token_rects(&tokens, HarmonyScheme::Triadic);
+        for (index, rect) in rects.iter().enumerate() {
+            let point = (
+                position.0 + HARMONY_SHADOW_MARGIN + rect.left + rect.width / 2,
+                position.1 + HARMONY_SHADOW_MARGIN + rect.top + rect.height / 2,
+            );
+            assert_eq!(
+                harmony_panel_hit_test(point, position, &tokens, HarmonyScheme::Triadic),
+                HarmonyPanelHit::Token(index)
+            );
+        }
+        let empty = (card.left + 4, card.top + 4);
+        assert_eq!(
+            harmony_panel_hit_test(empty, position, &tokens, HarmonyScheme::Triadic),
+            HarmonyPanelHit::Empty
+        );
+        let outside = (card.left - 4, card.top - 4);
+        assert_eq!(
+            harmony_panel_hit_test(outside, position, &tokens, HarmonyScheme::Triadic),
+            HarmonyPanelHit::Outside
+        );
+        assert_eq!(
+            classify_harmony_click(HarmonyPanelHit::Token(2)),
+            HarmonyClickAction::CopyToken(2)
+        );
+        assert_eq!(
+            classify_harmony_click(HarmonyPanelHit::Empty),
+            HarmonyClickAction::Consume
+        );
+        assert_eq!(
+            classify_harmony_click(HarmonyPanelHit::Outside),
+            HarmonyClickAction::Consume,
+            "screen clicks are no-ops in Harmony mode"
+        );
+        assert!(HarmonyClickAction::CopyToken(0).keeps_overlay_open());
+        assert!(HarmonyClickAction::Consume.keeps_overlay_open());
+
+        let bounds = Rect::new(0, 0, 1920, 1080).unwrap();
+        let reservation = harmony_panel_reservation(work);
+        let loupe = clamp_loupe_position_avoiding_panel(
+            (960, 1000),
+            (PANEL_W, PANEL_H),
+            bounds,
+            LOUPE_GAP,
+            Some(reservation),
+        );
+        assert!(loupe.1 + PANEL_H <= reservation.edge - LOUPE_GAP);
+    }
+
+    #[test]
+    fn harmony_copy_mapping_formats_tokens_and_records_history() {
+        let base = Rgb::new(51, 102, 204);
+        let state = HarmonyState::new(base, HarmonyScheme::Triadic);
+        assert_eq!(state.tokens().len(), 3);
+        assert!(state.tokens()[0].is_base);
+        assert_eq!(harmony_token_index_for_digit(0x31), Some(1));
+        assert_eq!(harmony_token_index_for_digit(0x39), Some(9));
+        assert_eq!(harmony_token_index_for_digit(0x30), Some(10));
+        assert_eq!(harmony_token_index_for_digit(0x53), None);
+        assert_eq!(
+            map_harmony_key(0x31, false),
+            Some(OverlayKey::CopyIndex(1))
+        );
+        assert_eq!(
+            map_harmony_key(0x30, false),
+            Some(OverlayKey::CopyIndex(10))
+        );
+        assert_eq!(
+            map_harmony_key(VK_ENTER_CODE, false),
+            Some(OverlayKey::CopySelected)
+        );
+        assert_eq!(
+            map_harmony_key(VK_SPACE_CODE, false),
+            Some(OverlayKey::CopySelected)
+        );
+        assert_eq!(state.token_for_digit(0x32), Some(2));
+        assert_eq!(state.token_for_digit(0x33), None);
+
+        let token = state.tokens()[1].clone();
+        let formatted = format_color(token.rgb, ColorFormat::Rgb);
+        let mut history = History::default();
+        let outcome = apply_palette_copy(
+            &mut history,
+            true,
+            token.rgb,
+            ColorFormat::Rgb,
+            Lang::En,
+            |_| Ok(()),
+        );
+        assert!(outcome.keeps_overlay_open);
+        assert!(outcome.recorded_history);
+        assert_eq!(history.entries(), vec![token.hex.clone()]);
+        assert_eq!(outcome.toast.text(), format!("Copied {formatted}"));
+        assert_eq!(
+            format_color(token.rgb, ColorFormat::Hex),
+            token.hex,
+            "history keeps canonical lowercase hex"
+        );
+    }
+
+    #[test]
+    fn harmony_append_dedupes_caps_full_and_handles_save_failure() {
+        let base = Rgb::new(51, 102, 204);
+        let tokens = harmony_tokens(base, HarmonyScheme::Complementary);
+        assert_eq!(tokens.len(), 2);
+
+        let mut store = color_store(&[]);
+        let persist_calls = Cell::new(0);
+        let outcome = append_harmony_tokens(&mut store, &tokens, |candidate| {
+            persist_calls.set(persist_calls.get() + 1);
+            let palette = candidate.active_palette().expect("active");
+            assert_eq!(palette.colors, vec![tokens[0].hex.clone(), tokens[1].hex.clone()]);
+            Ok(())
+        });
+        assert_eq!(outcome.added, 2);
+        assert_eq!(outcome.duplicates, 0);
+        assert_eq!(outcome.full_skipped, 0);
+        assert!(!outcome.save_failed && !outcome.no_palette);
+        assert_eq!(outcome.palette_name, "Test");
+        assert_eq!(persist_calls.get(), 1);
+        assert_eq!(
+            harmony_append_toast(Lang::En, &outcome),
+            PaletteToast::Copied("Added 2 colours to Test".to_string())
+        );
+        assert_eq!(
+            harmony_append_toast(Lang::Es, &outcome),
+            PaletteToast::Copied("Añadidos 2 colores a Test".to_string())
+        );
+
+        let again = append_harmony_tokens(&mut store, &tokens, |_| {
+            panic!("duplicates must not write to disk");
+        });
+        assert_eq!(again.added, 0);
+        assert_eq!(again.duplicates, 2);
+        assert_eq!(
+            harmony_append_toast(Lang::En, &again),
+            PaletteToast::Copied("All colours are already in Test".to_string())
+        );
+        assert_eq!(
+            harmony_append_toast(Lang::Es, &again),
+            PaletteToast::Copied("Todos los colores ya están en Test".to_string())
+        );
+
+        let mut partial = color_store(&[tokens[0].hex.as_str()]);
+        let partial_outcome = append_harmony_tokens(&mut partial, &tokens, |_| Ok(()));
+        assert_eq!(partial_outcome.added, 1);
+        assert_eq!(partial_outcome.duplicates, 1);
+        assert_eq!(
+            harmony_append_toast(Lang::En, &partial_outcome),
+            PaletteToast::Copied("Added 1 colours to Test · 1 skipped".to_string())
+        );
+
+        let dup_tokens = vec![tokens[0].clone(), tokens[0].clone()];
+        let mut dedupe_store = color_store(&[]);
+        let dedupe = append_harmony_tokens(&mut dedupe_store, &dup_tokens, |_| Ok(()));
+        assert_eq!(dedupe.added, 1);
+        assert_eq!(dedupe.duplicates, 1);
+
+        let ramp_tokens = harmony_tokens(Rgb::new(0x12, 0x34, 0x56), HarmonyScheme::TonalRamp);
+        let existing: Vec<String> = (0..62).map(|index| format!("#0000{index:02x}")).collect();
+        let mut near_full = PaletteStore {
+            palettes: vec![Palette {
+                id: "p1".to_string(),
+                name: "Full".to_string(),
+                colors: existing.clone(),
+            }],
+            active: Some("p1".to_string()),
+        };
+        let partial_full = append_harmony_tokens(&mut near_full, &ramp_tokens, |_| Ok(()));
+        assert_eq!(partial_full.added, 2);
+        assert_eq!(partial_full.full_skipped, 4);
+        assert_eq!(
+            harmony_append_toast(Lang::En, &partial_full),
+            PaletteToast::Copied("Added 2 colours to Full · 4 skipped".to_string())
+        );
+        let colors = &near_full.palettes[0].colors;
+        assert_eq!(colors.len(), MAX_COLORS);
+        assert_eq!(colors[..62], existing[..]);
+        assert_eq!(colors[62], ramp_tokens[0].hex);
+        assert_eq!(colors[63], ramp_tokens[1].hex);
+
+        let mut full = PaletteStore {
+            palettes: vec![Palette {
+                id: "p1".to_string(),
+                name: "Full".to_string(),
+                colors: (0..MAX_COLORS)
+                    .map(|index| format!("#00{index:04x}"))
+                    .collect(),
+            }],
+            active: Some("p1".to_string()),
+        };
+        let snapshot = full.clone();
+        let full_outcome = append_harmony_tokens(&mut full, &tokens, |_| {
+            panic!("full palette must not write to disk")
+        });
+        assert_eq!(full_outcome.added, 0);
+        assert_eq!(full_outcome.full_skipped, 2);
+        assert_eq!(full, snapshot, "full palette never evicts");
+        assert_eq!(
+            harmony_append_toast(Lang::En, &full_outcome),
+            PaletteToast::Copied("Full is full · 2 skipped".to_string())
+        );
+
+        let mut failing = color_store(&[]);
+        let snapshot = failing.clone();
+        let failed = append_harmony_tokens(&mut failing, &tokens, |_| {
+            Err(std::io::Error::other("disk"))
+        });
+        assert!(failed.save_failed);
+        assert_eq!(failing, snapshot, "failed persistence rolls back memory");
+        assert_eq!(
+            harmony_append_toast(Lang::En, &failed),
+            PaletteToast::Failed("Could not save palette".to_string())
+        );
+        assert_eq!(
+            harmony_append_toast(Lang::Es, &failed),
+            PaletteToast::Failed("No se pudo guardar la paleta".to_string())
+        );
+
+        let mut no_active = PaletteStore {
+            palettes: Vec::new(),
+            active: None,
+        };
+        let missing = append_harmony_tokens(&mut no_active, &tokens, |_| {
+            panic!("no palette must not persist")
+        });
+        assert!(missing.no_palette);
+        assert_eq!(
+            harmony_append_toast(Lang::En, &missing),
+            PaletteToast::Failed("Could not save palette".to_string())
+        );
+    }
+
+    #[test]
+    fn harmony_contrast_badges_details_and_header_text_are_localized() {
+        assert_eq!(harmony_contrast_badge(7.2, Lang::En), "7.2:1 AAA");
+        assert_eq!(harmony_contrast_badge(7.2, Lang::Es), "7.2:1 AAA");
+        assert_eq!(harmony_contrast_badge(4.5, Lang::En), "4.5:1 AA");
+        assert_eq!(harmony_contrast_badge(4.4, Lang::En), "4.4:1");
+        assert_eq!(harmony_contrast_badge(2.1, Lang::En), "2.1:1");
+        assert_eq!(harmony_contrast_badge(7.04, Lang::En), "7.0:1 AAA");
+
+        let tokens = harmony_tokens(Rgb::new(16, 16, 16), HarmonyScheme::ContrastPairs);
+        let light = tokens
+            .iter()
+            .find(|token| token.role == "On-Base Light")
+            .expect("On-Base Light");
+        assert!(light.contrast_ratio.unwrap() >= 7.0);
+        let en = harmony_details_text(Lang::En, light);
+        assert!(en.starts_with("On-base light · "), "{en}");
+        assert!(en.contains(&light.hex), "{en}");
+        assert!(en.ends_with("AAA"), "{en}");
+        let es = harmony_details_text(Lang::Es, light);
+        assert!(es.starts_with("Sobre base claro · "), "{es}");
+        assert!(es.ends_with("AAA"), "{es}");
+
+        let plain = harmony_tokens(Rgb::new(51, 102, 204), HarmonyScheme::Complementary)
+            .pop()
+            .unwrap();
+        assert_eq!(
+            harmony_details_text(Lang::En, &plain),
+            format!("Complement · {}", plain.hex)
+        );
+        assert_eq!(
+            harmony_details_text(Lang::Es, &plain),
+            format!("Complementario · {}", plain.hex)
+        );
+        assert_eq!(
+            harmony_scheme_header_text(Lang::En, HarmonyScheme::Complementary),
+            "Complementary · 1/10"
+        );
+        assert_eq!(
+            harmony_scheme_header_text(Lang::Es, HarmonyScheme::ContrastPairs),
+            "Pares de contraste · 10/10"
+        );
+        assert_eq!(
+            crate::i18n::tr(Lang::En, crate::i18n::OVERLAY_HARMONY_HINT),
+            "Tab: scheme · arrows: select · Enter: copy · A: add to palette · H/Esc: back"
+        );
+        assert_eq!(
+            crate::i18n::tr(Lang::Es, crate::i18n::OVERLAY_HARMONY_HINT),
+            "Tab: esquema · flechas: elegir · Intro: copiar · A: añadir a paleta · H/Esc: volver"
+        );
+    }
+
+    #[test]
+    fn harmony_panel_base_draws_accent_card_with_transparent_shadow() {
+        let palette = overlay_palette(None);
+        let base = build_harmony_panel_base(palette);
+        assert_eq!(
+            base.len(),
+            (HARMONY_CARD_W + HARMONY_SHADOW_MARGIN * 2) as usize
+                * (HARMONY_CARD_H + HARMONY_SHADOW_MARGIN * 2) as usize
+                * 4
+        );
+        assert_eq!(base[3], 0, "surface corner stays transparent");
+        let stride = (HARMONY_CARD_W + HARMONY_SHADOW_MARGIN * 2) as usize * 4;
+        let cx = HARMONY_SHADOW_MARGIN + HARMONY_CARD_W / 2;
+        let cy = HARMONY_SHADOW_MARGIN + HARMONY_CARD_H / 2;
+        let offset = cy as usize * stride + cx as usize * 4;
+        assert_eq!(base[offset + 3], 255);
+        assert_eq!(
+            &base[offset..offset + 3],
+            &[palette.card_bg.b, palette.card_bg.g, palette.card_bg.r]
         );
     }
 }

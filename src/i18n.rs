@@ -78,6 +78,68 @@ pub const OVERLAY_SAVE_ALREADY_FORMAT: &str = "overlay.save_already_format";
 pub const OVERLAY_SAVE_FULL_FORMAT: &str = "overlay.save_full_format";
 pub const OVERLAY_SAVE_FAILED: &str = "overlay.save_failed";
 
+pub const OVERLAY_HARMONY_HINT: &str = "overlay.harmony.hint";
+pub const OVERLAY_HARMONY_SCHEME_FORMAT: &str = "overlay.harmony.scheme_format";
+pub const OVERLAY_HARMONY_ADDED_FORMAT: &str = "overlay.harmony.added_format";
+pub const OVERLAY_HARMONY_SKIPPED_FORMAT: &str = "overlay.harmony.skipped_format";
+pub const OVERLAY_HARMONY_ALL_PRESENT_FORMAT: &str = "overlay.harmony.all_present_format";
+pub const OVERLAY_HARMONY_FULL_SKIPPED_FORMAT: &str = "overlay.harmony.full_skipped_format";
+pub const OVERLAY_HARMONY_WCAG_AA: &str = "overlay.harmony.wcag_aa";
+pub const OVERLAY_HARMONY_WCAG_AAA: &str = "overlay.harmony.wcag_aaa";
+
+pub const OVERLAY_HARMONY_SCHEME_COMPLEMENTARY: &str =
+    "overlay.harmony.scheme.complementary";
+pub const OVERLAY_HARMONY_SCHEME_ANALOGOUS: &str = "overlay.harmony.scheme.analogous";
+pub const OVERLAY_HARMONY_SCHEME_SPLIT: &str = "overlay.harmony.scheme.split_complementary";
+pub const OVERLAY_HARMONY_SCHEME_TRIADIC: &str = "overlay.harmony.scheme.triadic";
+pub const OVERLAY_HARMONY_SCHEME_TETRADIC: &str = "overlay.harmony.scheme.tetradic";
+pub const OVERLAY_HARMONY_SCHEME_SQUARE: &str = "overlay.harmony.scheme.square";
+pub const OVERLAY_HARMONY_SCHEME_MONOCHROMATIC: &str =
+    "overlay.harmony.scheme.monochromatic";
+pub const OVERLAY_HARMONY_SCHEME_TONAL_RAMP: &str = "overlay.harmony.scheme.tonal_ramp";
+pub const OVERLAY_HARMONY_SCHEME_NEUTRAL_ACCENT: &str =
+    "overlay.harmony.scheme.neutral_accent";
+pub const OVERLAY_HARMONY_SCHEME_CONTRAST_PAIRS: &str =
+    "overlay.harmony.scheme.contrast_pairs";
+
+/// Maps deterministic colour-engine role strings to localization keys.
+pub const HARMONY_ROLE_LABELS: &[(&str, &str)] = &[
+    ("Base", "overlay.harmony.role.base"),
+    ("Complement", "overlay.harmony.role.complement"),
+    ("Analogous -30°", "overlay.harmony.role.analogous_minus"),
+    ("Analogous +30°", "overlay.harmony.role.analogous_plus"),
+    ("Split 150°", "overlay.harmony.role.split_150"),
+    ("Split 210°", "overlay.harmony.role.split_210"),
+    ("Triad 120°", "overlay.harmony.role.triad_120"),
+    ("Triad 240°", "overlay.harmony.role.triad_240"),
+    ("Tetrad 60°", "overlay.harmony.role.tetrad_60"),
+    ("Tetrad 180°", "overlay.harmony.role.tetrad_180"),
+    ("Tetrad 240°", "overlay.harmony.role.tetrad_240"),
+    ("Square 90°", "overlay.harmony.role.square_90"),
+    ("Square 180°", "overlay.harmony.role.square_180"),
+    ("Square 270°", "overlay.harmony.role.square_270"),
+    ("Mono Lighter", "overlay.harmony.role.mono_lighter"),
+    ("Mono Darker", "overlay.harmony.role.mono_darker"),
+    ("Mono Muted", "overlay.harmony.role.mono_muted"),
+    ("Mono Pale", "overlay.harmony.role.mono_pale"),
+    ("Tonal 95", "overlay.harmony.role.tonal_95"),
+    ("Tonal 80", "overlay.harmony.role.tonal_80"),
+    ("Tonal 60", "overlay.harmony.role.tonal_60"),
+    ("Tonal 40", "overlay.harmony.role.tonal_40"),
+    ("Tonal 20", "overlay.harmony.role.tonal_20"),
+    ("Tonal 10", "overlay.harmony.role.tonal_10"),
+    ("Neutral 96", "overlay.harmony.role.neutral_96"),
+    ("Neutral 82", "overlay.harmony.role.neutral_82"),
+    ("Neutral 62", "overlay.harmony.role.neutral_62"),
+    ("Neutral 35", "overlay.harmony.role.neutral_35"),
+    ("Accent", "overlay.harmony.role.accent"),
+    ("Accent Complement", "overlay.harmony.role.accent_complement"),
+    ("On-Base Light", "overlay.harmony.role.on_base_light"),
+    ("On-Base Dark", "overlay.harmony.role.on_base_dark"),
+    ("Base on Light", "overlay.harmony.role.base_on_light"),
+    ("Base on Dark", "overlay.harmony.role.base_on_dark"),
+];
+
 pub const SETTINGS_TAB_GENERAL: &str = "settings.tab.general";
 pub const SETTINGS_TAB_PALETTES: &str = "settings.tab.palettes";
 pub const PALETTES_EMPTY: &str = "palettes.empty";
@@ -172,7 +234,10 @@ const EN_TABLE: &[(&str, &str)] = &[
     (OVERLAY_COPY_FAILED, "Copy failed"),
     (OVERLAY_PALETTE_TARGET_FORMAT, "Saving to: {}"),
     (OVERLAY_PALETTE_TARGET_COLOR_FORMAT, "Saving to: {} · {}"),
-    (OVERLAY_PALETTE_HINT, "Tab: palette · arrows: select · Enter: copy · Esc: close"),
+    (
+        OVERLAY_PALETTE_HINT,
+        "Tab palette · arrows · Enter copy · H: harmony · Esc close",
+    ),
     (OVERLAY_PALETTE_EMPTY, "This palette has no colours yet"),
     (OVERLAY_PALETTE_COPY_FAILED, "Could not copy the colour"),
     (OVERLAY_COPIED_VALUE_FORMAT, "Copied {}"),
@@ -180,6 +245,61 @@ const EN_TABLE: &[(&str, &str)] = &[
     (OVERLAY_SAVE_ALREADY_FORMAT, "Already in {}"),
     (OVERLAY_SAVE_FULL_FORMAT, "{} is full"),
     (OVERLAY_SAVE_FAILED, "Could not save palette"),
+    (
+        OVERLAY_HARMONY_HINT,
+        "Tab: scheme · arrows: select · Enter: copy · A: add to palette · H/Esc: back",
+    ),
+    (OVERLAY_HARMONY_SCHEME_FORMAT, "{} · {}/10"),
+    (OVERLAY_HARMONY_ADDED_FORMAT, "Added {} colours to {}"),
+    (OVERLAY_HARMONY_SKIPPED_FORMAT, "{} skipped"),
+    (OVERLAY_HARMONY_ALL_PRESENT_FORMAT, "All colours are already in {}"),
+    (OVERLAY_HARMONY_FULL_SKIPPED_FORMAT, "{} is full · {} skipped"),
+    (OVERLAY_HARMONY_WCAG_AA, "AA"),
+    (OVERLAY_HARMONY_WCAG_AAA, "AAA"),
+    (OVERLAY_HARMONY_SCHEME_COMPLEMENTARY, "Complementary"),
+    (OVERLAY_HARMONY_SCHEME_ANALOGOUS, "Analogous"),
+    (OVERLAY_HARMONY_SCHEME_SPLIT, "Split complementary"),
+    (OVERLAY_HARMONY_SCHEME_TRIADIC, "Triadic"),
+    (OVERLAY_HARMONY_SCHEME_TETRADIC, "Tetradic"),
+    (OVERLAY_HARMONY_SCHEME_SQUARE, "Square"),
+    (OVERLAY_HARMONY_SCHEME_MONOCHROMATIC, "Monochromatic"),
+    (OVERLAY_HARMONY_SCHEME_TONAL_RAMP, "Tonal ramp"),
+    (OVERLAY_HARMONY_SCHEME_NEUTRAL_ACCENT, "Neutral + accent"),
+    (OVERLAY_HARMONY_SCHEME_CONTRAST_PAIRS, "Contrast pairs"),
+    ("overlay.harmony.role.base", "Base"),
+    ("overlay.harmony.role.complement", "Complement"),
+    ("overlay.harmony.role.analogous_minus", "Analogous -30°"),
+    ("overlay.harmony.role.analogous_plus", "Analogous +30°"),
+    ("overlay.harmony.role.split_150", "Split 150°"),
+    ("overlay.harmony.role.split_210", "Split 210°"),
+    ("overlay.harmony.role.triad_120", "Triad 120°"),
+    ("overlay.harmony.role.triad_240", "Triad 240°"),
+    ("overlay.harmony.role.tetrad_60", "Tetrad 60°"),
+    ("overlay.harmony.role.tetrad_180", "Tetrad 180°"),
+    ("overlay.harmony.role.tetrad_240", "Tetrad 240°"),
+    ("overlay.harmony.role.square_90", "Square 90°"),
+    ("overlay.harmony.role.square_180", "Square 180°"),
+    ("overlay.harmony.role.square_270", "Square 270°"),
+    ("overlay.harmony.role.mono_lighter", "Lighter"),
+    ("overlay.harmony.role.mono_darker", "Darker"),
+    ("overlay.harmony.role.mono_muted", "Muted"),
+    ("overlay.harmony.role.mono_pale", "Pale"),
+    ("overlay.harmony.role.tonal_95", "Tonal 95"),
+    ("overlay.harmony.role.tonal_80", "Tonal 80"),
+    ("overlay.harmony.role.tonal_60", "Tonal 60"),
+    ("overlay.harmony.role.tonal_40", "Tonal 40"),
+    ("overlay.harmony.role.tonal_20", "Tonal 20"),
+    ("overlay.harmony.role.tonal_10", "Tonal 10"),
+    ("overlay.harmony.role.neutral_96", "Neutral 96"),
+    ("overlay.harmony.role.neutral_82", "Neutral 82"),
+    ("overlay.harmony.role.neutral_62", "Neutral 62"),
+    ("overlay.harmony.role.neutral_35", "Neutral 35"),
+    ("overlay.harmony.role.accent", "Accent"),
+    ("overlay.harmony.role.accent_complement", "Accent complement"),
+    ("overlay.harmony.role.on_base_light", "On-base light"),
+    ("overlay.harmony.role.on_base_dark", "On-base dark"),
+    ("overlay.harmony.role.base_on_light", "Base on light"),
+    ("overlay.harmony.role.base_on_dark", "Base on dark"),
     (SETTINGS_TAB_GENERAL, "General"),
     (SETTINGS_TAB_PALETTES, "Palettes"),
     (PALETTES_EMPTY, "No palettes yet — create one with + New."),
@@ -274,7 +394,10 @@ const ES_TABLE: &[(&str, &str)] = &[
     (OVERLAY_COPY_FAILED, "Error al copiar"),
     (OVERLAY_PALETTE_TARGET_FORMAT, "Guardando en: {}"),
     (OVERLAY_PALETTE_TARGET_COLOR_FORMAT, "Guardando en: {} · {}"),
-    (OVERLAY_PALETTE_HINT, "Tab: paleta · flechas: elegir · Intro: copiar · Esc: cerrar"),
+    (
+        OVERLAY_PALETTE_HINT,
+        "Tab paleta · flechas · Intro copiar · H: armonía · Esc cerrar",
+    ),
     (OVERLAY_PALETTE_EMPTY, "Esta paleta aún no tiene colores"),
     (OVERLAY_PALETTE_COPY_FAILED, "No se pudo copiar el color"),
     (OVERLAY_COPIED_VALUE_FORMAT, "Copiado {}"),
@@ -282,6 +405,61 @@ const ES_TABLE: &[(&str, &str)] = &[
     (OVERLAY_SAVE_ALREADY_FORMAT, "Ya está en {}"),
     (OVERLAY_SAVE_FULL_FORMAT, "{} está llena"),
     (OVERLAY_SAVE_FAILED, "No se pudo guardar la paleta"),
+    (
+        OVERLAY_HARMONY_HINT,
+        "Tab: esquema · flechas: elegir · Intro: copiar · A: añadir a paleta · H/Esc: volver",
+    ),
+    (OVERLAY_HARMONY_SCHEME_FORMAT, "{} · {}/10"),
+    (OVERLAY_HARMONY_ADDED_FORMAT, "Añadidos {} colores a {}"),
+    (OVERLAY_HARMONY_SKIPPED_FORMAT, "{} omitidos"),
+    (OVERLAY_HARMONY_ALL_PRESENT_FORMAT, "Todos los colores ya están en {}"),
+    (OVERLAY_HARMONY_FULL_SKIPPED_FORMAT, "{} está llena · {} omitidos"),
+    (OVERLAY_HARMONY_WCAG_AA, "AA"),
+    (OVERLAY_HARMONY_WCAG_AAA, "AAA"),
+    (OVERLAY_HARMONY_SCHEME_COMPLEMENTARY, "Complementario"),
+    (OVERLAY_HARMONY_SCHEME_ANALOGOUS, "Análogo"),
+    (OVERLAY_HARMONY_SCHEME_SPLIT, "Complementario dividido"),
+    (OVERLAY_HARMONY_SCHEME_TRIADIC, "Tríada"),
+    (OVERLAY_HARMONY_SCHEME_TETRADIC, "Tétrada"),
+    (OVERLAY_HARMONY_SCHEME_SQUARE, "Cuadrado"),
+    (OVERLAY_HARMONY_SCHEME_MONOCHROMATIC, "Monocromático"),
+    (OVERLAY_HARMONY_SCHEME_TONAL_RAMP, "Rampa tonal"),
+    (OVERLAY_HARMONY_SCHEME_NEUTRAL_ACCENT, "Neutro + acento"),
+    (OVERLAY_HARMONY_SCHEME_CONTRAST_PAIRS, "Pares de contraste"),
+    ("overlay.harmony.role.base", "Base"),
+    ("overlay.harmony.role.complement", "Complementario"),
+    ("overlay.harmony.role.analogous_minus", "Análogo -30°"),
+    ("overlay.harmony.role.analogous_plus", "Análogo +30°"),
+    ("overlay.harmony.role.split_150", "Dividido 150°"),
+    ("overlay.harmony.role.split_210", "Dividido 210°"),
+    ("overlay.harmony.role.triad_120", "Tríada 120°"),
+    ("overlay.harmony.role.triad_240", "Tríada 240°"),
+    ("overlay.harmony.role.tetrad_60", "Tétrada 60°"),
+    ("overlay.harmony.role.tetrad_180", "Tétrada 180°"),
+    ("overlay.harmony.role.tetrad_240", "Tétrada 240°"),
+    ("overlay.harmony.role.square_90", "Cuadrado 90°"),
+    ("overlay.harmony.role.square_180", "Cuadrado 180°"),
+    ("overlay.harmony.role.square_270", "Cuadrado 270°"),
+    ("overlay.harmony.role.mono_lighter", "Más claro"),
+    ("overlay.harmony.role.mono_darker", "Más oscuro"),
+    ("overlay.harmony.role.mono_muted", "Apagado"),
+    ("overlay.harmony.role.mono_pale", "Pálido"),
+    ("overlay.harmony.role.tonal_95", "Tono 95"),
+    ("overlay.harmony.role.tonal_80", "Tono 80"),
+    ("overlay.harmony.role.tonal_60", "Tono 60"),
+    ("overlay.harmony.role.tonal_40", "Tono 40"),
+    ("overlay.harmony.role.tonal_20", "Tono 20"),
+    ("overlay.harmony.role.tonal_10", "Tono 10"),
+    ("overlay.harmony.role.neutral_96", "Neutro 96"),
+    ("overlay.harmony.role.neutral_82", "Neutro 82"),
+    ("overlay.harmony.role.neutral_62", "Neutro 62"),
+    ("overlay.harmony.role.neutral_35", "Neutro 35"),
+    ("overlay.harmony.role.accent", "Acento"),
+    ("overlay.harmony.role.accent_complement", "Complemento del acento"),
+    ("overlay.harmony.role.on_base_light", "Sobre base claro"),
+    ("overlay.harmony.role.on_base_dark", "Sobre base oscuro"),
+    ("overlay.harmony.role.base_on_light", "Base sobre claro"),
+    ("overlay.harmony.role.base_on_dark", "Base sobre oscuro"),
     (SETTINGS_TAB_GENERAL, "General"),
     (SETTINGS_TAB_PALETTES, "Paletas"),
     (PALETTES_EMPTY, "Aún no hay paletas: crea una con + Nueva."),
@@ -355,6 +533,48 @@ pub fn tr_fmt(lang: Lang, key: &'static str, argument: &str) -> String {
 /// Substitutes the first two `{}` placeholders in a translated string in order.
 pub fn tr_fmt2(lang: Lang, key: &'static str, first: &str, second: &str) -> String {
     tr(lang, key).replacen("{}", first, 1).replacen("{}", second, 1)
+}
+
+/// Stable localization key for a Harmony scheme name.
+pub fn harmony_scheme_key(scheme: crate::color_engine::HarmonyScheme) -> &'static str {
+    use crate::color_engine::HarmonyScheme;
+    match scheme {
+        HarmonyScheme::Complementary => OVERLAY_HARMONY_SCHEME_COMPLEMENTARY,
+        HarmonyScheme::Analogous => OVERLAY_HARMONY_SCHEME_ANALOGOUS,
+        HarmonyScheme::SplitComplementary => OVERLAY_HARMONY_SCHEME_SPLIT,
+        HarmonyScheme::Triadic => OVERLAY_HARMONY_SCHEME_TRIADIC,
+        HarmonyScheme::Tetradic => OVERLAY_HARMONY_SCHEME_TETRADIC,
+        HarmonyScheme::Square => OVERLAY_HARMONY_SCHEME_SQUARE,
+        HarmonyScheme::Monochromatic => OVERLAY_HARMONY_SCHEME_MONOCHROMATIC,
+        HarmonyScheme::TonalRamp => OVERLAY_HARMONY_SCHEME_TONAL_RAMP,
+        HarmonyScheme::NeutralAccent => OVERLAY_HARMONY_SCHEME_NEUTRAL_ACCENT,
+        HarmonyScheme::ContrastPairs => OVERLAY_HARMONY_SCHEME_CONTRAST_PAIRS,
+    }
+}
+
+pub fn harmony_scheme_name(
+    lang: Lang,
+    scheme: crate::color_engine::HarmonyScheme,
+) -> &'static str {
+    tr(lang, harmony_scheme_key(scheme))
+}
+
+/// Stable localization key for a token role string from the colour engine.
+pub fn harmony_role_key(role: &str) -> Option<&'static str> {
+    HARMONY_ROLE_LABELS
+        .iter()
+        .find(|(candidate, _)| *candidate == role)
+        .map(|(_, key)| *key)
+}
+
+/// Localized role label with English fallback and raw-role fallback.
+pub fn harmony_role_label(lang: Lang, role: &'static str) -> &'static str {
+    let Some(key) = harmony_role_key(role) else {
+        return role;
+    };
+    lookup(lang, key)
+        .or_else(|| lookup(Lang::En, key))
+        .unwrap_or(role)
 }
 
 pub fn parse_language(code: &str) -> Option<Lang> {
@@ -546,11 +766,11 @@ mod tests {
     fn overlay_palette_strings_are_localized_and_fallback_works() {
         assert_eq!(
             tr(Lang::En, OVERLAY_PALETTE_HINT),
-            "Tab: palette · arrows: select · Enter: copy · Esc: close"
+            "Tab palette · arrows · Enter copy · H: harmony · Esc close"
         );
         assert_eq!(
             tr(Lang::Es, OVERLAY_PALETTE_HINT),
-            "Tab: paleta · flechas: elegir · Intro: copiar · Esc: cerrar"
+            "Tab paleta · flechas · Intro copiar · H: armonía · Esc cerrar"
         );
         assert_eq!(
             tr(Lang::En, OVERLAY_PALETTE_EMPTY),
@@ -874,6 +1094,106 @@ mod tests {
             assert!(lookup(Lang::En, obsolete).is_none(), "obsolete EN key {obsolete}");
             assert!(lookup(Lang::Es, obsolete).is_none(), "obsolete ES key {obsolete}");
         }
+    }
+
+    #[test]
+    fn harmony_strings_scheme_names_and_role_labels_are_localized_with_fallback() {
+        use crate::color_engine::HarmonyScheme;
+
+        for scheme in HarmonyScheme::ALL {
+            let key = harmony_scheme_key(scheme);
+            assert!(lookup(Lang::En, key).is_some(), "missing EN scheme {key}");
+            assert!(lookup(Lang::Es, key).is_some(), "missing ES scheme {key}");
+            let en = harmony_scheme_name(Lang::En, scheme);
+            let es = harmony_scheme_name(Lang::Es, scheme);
+            assert!(!en.is_empty() && !es.is_empty());
+            assert_ne!(en, scheme.id());
+            assert_ne!(es, scheme.id());
+        }
+        assert_eq!(
+            harmony_scheme_name(Lang::En, HarmonyScheme::Complementary),
+            "Complementary"
+        );
+        assert_eq!(
+            harmony_scheme_name(Lang::Es, HarmonyScheme::Complementary),
+            "Complementario"
+        );
+        assert_eq!(
+            harmony_scheme_name(Lang::En, HarmonyScheme::TonalRamp),
+            "Tonal ramp"
+        );
+        assert_eq!(
+            harmony_scheme_name(Lang::Es, HarmonyScheme::TonalRamp),
+            "Rampa tonal"
+        );
+
+        assert_eq!(harmony_role_key("Base"), Some("overlay.harmony.role.base"));
+        assert_eq!(harmony_role_key("Unknown Role"), None);
+        assert_eq!(harmony_role_label(Lang::En, "Base"), "Base");
+        assert_eq!(harmony_role_label(Lang::Es, "Base"), "Base");
+        assert_eq!(harmony_role_label(Lang::En, "On-Base Light"), "On-base light");
+        assert_eq!(harmony_role_label(Lang::Es, "On-Base Light"), "Sobre base claro");
+        assert_eq!(harmony_role_label(Lang::En, "Unknown Role"), "Unknown Role");
+        for (role, key) in HARMONY_ROLE_LABELS {
+            assert!(!role.is_empty());
+            assert!(lookup(Lang::En, key).is_some(), "missing EN role {key}");
+            assert!(lookup(Lang::Es, key).is_some(), "missing ES role {key}");
+            assert_ne!(harmony_role_label(Lang::En, role), "");
+            assert_ne!(harmony_role_label(Lang::Es, role), "");
+        }
+
+        for key in [
+            OVERLAY_HARMONY_HINT,
+            OVERLAY_HARMONY_SCHEME_FORMAT,
+            OVERLAY_HARMONY_ADDED_FORMAT,
+            OVERLAY_HARMONY_SKIPPED_FORMAT,
+            OVERLAY_HARMONY_ALL_PRESENT_FORMAT,
+            OVERLAY_HARMONY_FULL_SKIPPED_FORMAT,
+            OVERLAY_HARMONY_WCAG_AA,
+            OVERLAY_HARMONY_WCAG_AAA,
+        ] {
+            assert!(lookup(Lang::En, key).is_some(), "missing EN for {key}");
+            assert!(lookup(Lang::Es, key).is_some(), "missing ES for {key}");
+        }
+        assert_eq!(
+            tr(Lang::En, OVERLAY_HARMONY_HINT),
+            "Tab: scheme · arrows: select · Enter: copy · A: add to palette · H/Esc: back"
+        );
+        assert_eq!(
+            tr(Lang::Es, OVERLAY_HARMONY_HINT),
+            "Tab: esquema · flechas: elegir · Intro: copiar · A: añadir a paleta · H/Esc: volver"
+        );
+        assert_eq!(
+            tr_fmt2(Lang::En, OVERLAY_HARMONY_SCHEME_FORMAT, "Complementary", "1"),
+            "Complementary · 1/10"
+        );
+        assert_eq!(
+            tr_fmt2(Lang::Es, OVERLAY_HARMONY_SCHEME_FORMAT, "Complementario", "1"),
+            "Complementario · 1/10"
+        );
+        assert_eq!(
+            tr_fmt2(Lang::En, OVERLAY_HARMONY_ADDED_FORMAT, "3", "Default"),
+            "Added 3 colours to Default"
+        );
+        assert_eq!(
+            tr_fmt2(Lang::Es, OVERLAY_HARMONY_ADDED_FORMAT, "3", "Default"),
+            "Añadidos 3 colores a Default"
+        );
+        assert_eq!(
+            tr_fmt(Lang::En, OVERLAY_HARMONY_SKIPPED_FORMAT, "2"),
+            "2 skipped"
+        );
+        assert_eq!(
+            tr_fmt(Lang::En, OVERLAY_HARMONY_ALL_PRESENT_FORMAT, "Default"),
+            "All colours are already in Default"
+        );
+        assert_eq!(
+            tr_fmt2(Lang::En, OVERLAY_HARMONY_FULL_SKIPPED_FORMAT, "Default", "2"),
+            "Default is full · 2 skipped"
+        );
+        assert_eq!(tr(Lang::En, OVERLAY_HARMONY_WCAG_AA), "AA");
+        assert_eq!(tr(Lang::Es, OVERLAY_HARMONY_WCAG_AAA), "AAA");
+        assert_eq!(tr(Lang::En, "overlay.harmony.missing"), "overlay.harmony.missing");
     }
 
     #[test]
