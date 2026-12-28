@@ -12,13 +12,13 @@
                        "experimental":  true,
                        "uninstall":  "--uninstall",
                        "summary":  "PowerToys-style screen color picker for rustyfiles with colour palettes.",
-                       "description":  "Pick any pixel on screen with a global hotkey (Ctrl+Alt+C by default) and copy its value as HEX, RGB or HSL. A dimmed full-screen overlay with a magnifier loupe follows the cursor without stealing focus; every pick is auto-saved to the target palette. Manage named colour palettes, or open the Quick Palette panel (Ctrl+Alt+P) to copy swatches in a row. mrpicker stays in the tray, keeps a 20-colour history, and its settings window follows the rustyfiles look and language.",
-                       "usage":  "Press Ctrl+Alt+C (or left-click the tray icon, or choose Pick color in the tray menu) to open the magnifier overlay, then left-click to copy the sampled colour and save it to the target palette. Switch palettes with Left/Right or the wheel; press 1-9/0 to copy a palette swatch. Press Esc or right-click to cancel. Press Ctrl+Alt+P (or choose Quick palette in the tray menu) for a grid of the target palette's colours. Open Settings > Palettes to create, edit, rename, delete or select the target palette, and change the hotkeys, default format, history, autostart and language. CLI: --pick, --settings, --resident, --quit, --uninstall, --theme <system|light|dark|black>, --lang <code>.",
+                       "description":  "Pick any pixel on screen with a global hotkey (Ctrl+Alt+C by default) and copy its value as HEX, RGB or HSL. A dimmed full-screen overlay with a magnifier loupe follows the cursor without stealing focus; every pick is auto-saved to the target palette. The overlay also shows a fixed palette panel you can drive with the keyboard to copy swatches in a row, and mrpicker stays in the tray, keeps a 20-colour history, and its settings window follows the rustyfiles look and language.",
+                       "usage":  "Press Ctrl+Alt+C (or left-click the tray icon, or choose Pick color in the tray menu) to open the magnifier overlay and its fixed palette panel. Left-click the screen to copy the sampled colour and save it to the target palette, or use the panel: Tab/Shift+Tab or the wheel switches palettes, arrows select a swatch, Enter/Space copies it, digits 1-9/0 copy swatches 1-10, and clicking a swatch copies it; palette copies keep the overlay open for multiple copies. Press Esc or right-click to close. Open Settings > Palettes to create, edit, rename, delete or select the target palette, and change the hotkey, default format, history, autostart and language. CLI: --pick, --settings, --resident, --quit, --uninstall, --theme <system|light|dark|black>, --lang <code>.",
                        "files":  {
                                      "x64":  {
                                                  "url":  "https://github.com/MrNizzy/mrpicker/releases/download/v0.2.0/mrpicker-0.2.0-x64.zip",
-                                                 "sha256":  "105c05250db31aff97a445c3ab8177a3834b94374c225a41da52721d62aa5cb3",
-                                                 "size":  628201
+                                                 "sha256":  "b11eac8eaadf7e4aca3122c1017e990711f7231fe6976ed8d473d2cce76c6331",
+                                                 "size":  604775
                                              }
                                  }
                    }

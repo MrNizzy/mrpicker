@@ -6,9 +6,9 @@ the tray behind a global hotkey (`Ctrl+Alt+C` by default), opens a dimmed
 full-screen overlay with a magnifier loupe that follows the cursor without
 stealing focus, copies the sampled pixel as HEX, RGB or HSL, and keeps the last
 20 colours. It also manages named colour palettes: every pick is auto-saved to
-the target palette, the overlay shows a palette bar that docks opposite the
-pointer, and a Quick Palette panel (`Ctrl+Alt+P` by default) copies palette
-swatches in a row.
+the target palette, and the overlay includes a larger stationary palette panel
+fixed at the bottom-centre of the monitor under the cursor for copying palette
+swatches with Tab, the arrow keys, Enter/Space, digits or the mouse.
 
 The add-on uses a lean native Windows stack (Win32 + GDI/layered windows, no
 UI framework runtime), so the resident process stays small and idle when no
@@ -16,50 +16,63 @@ overlay is open.
 
 ## Screenshots
 
-![mrpicker picker overlay with magnifier loupe](docs/overlay.png)
+![mrpicker picker overlay with magnifier loupe and palette panel](docs/overlay.png)
 
 *The pick overlay dims the screen and shows a magnifier loupe with the centre
-pixel highlighted, the live colour value and a copy/cancel hint.*
+pixel highlighted, the live colour value, and the fixed palette panel with the
+target palette and its 8×4 swatch grid; the loupe avoids the panel.*
 
 ![mrpicker settings window](docs/settings.png)
 
-*Settings: hotkey recorder, default format with live samples, opt-in Start with
-Windows, language, and the 20-colour history (click a tile to copy it).*
+*Settings: single pick hotkey recorder, default format with live samples, opt-in
+Start with Windows, language, and the 20-colour history (click a tile to copy
+it).*
 
-The screenshots are being refreshed for 0.2.0; the current images show the
-0.1.0 pick overlay and General settings layout. They use a synthetic colour
-backdrop and isolated settings; no desktop or personal data is shown.
+![mrpicker settings palettes tab](docs/palettes.png)
+
+*Settings › Palettes: target palette chips and the paged 8×4 colour editor
+(Enter or double-click a colour to copy it).*
+
+The screenshots use a synthetic colour backdrop and isolated settings; the
+0.2.0 images are being refreshed for the unified overlay and Settings tabs. No
+desktop or personal data is shown.
 
 ## Features
 
-- Global activation hotkey `Ctrl+Alt+C`, configurable from the settings window
-  with a chord recorder that validates a new chord before saving it. If the
-  hotkey is taken, a tray notification warns the user and Settings lets them
-  record another chord.
+- Global activation hotkey `Ctrl+Alt+C` (the only global hotkey), configurable
+  from the settings window with a chord recorder that validates a new chord
+  before saving it. If the hotkey is taken, a tray notification warns the user
+  and Settings lets them record another chord.
 - Full-virtual-desktop dimmed overlay (50% dim) plus a rounded 15×15
   magnifier loupe card that follows the cursor, highlights the centre pixel,
   shows the live colour value and swatch, and clamps inside the virtual screen
   across multiple monitors and mixed DPI.
 - Non-activating overlay: the app you came from keeps focus, so `Ctrl+V` pastes
-  the copied colour immediately. Left click picks the pixel; `Esc`, right click
-  or pressing the hotkey again cancels.
+  the copied colour immediately. Left click on the screen outside the panel and
+  loupe picks the pixel; `Esc`, right click or pressing the hotkey again closes
+  the overlay.
 - Clipboard formats: HEX `#rrggbb` (default, lowercase), RGB
   `rgb(r, g, b)` and HSL `hsl(h, s%, l%)`. Clipboard writes are
   `CF_UNICODETEXT` and retry briefly if another process holds the clipboard.
-- Palette bar in the overlay: shows the target palette’s first 16 swatches plus
-  a `+N` overflow chip when the palette has more colours, a `Saving to: <palette>`
-  header with the hovered colour’s hex, hover/pressed rings on >=24×24 px
-  targets, and a `←/→ or wheel: switch palette` hint. Left/Right arrows or the
-  mouse wheel switch the target palette (persisted immediately).
-- Bar docking opposite the pointer: the bar is docked at the bottom of the
-  work area of the monitor under the cursor by default, jumps to the top after
-  the pointer dwells ~270 ms in the bottom 15% band, and returns to the bottom
-  after it dwells in the top 15% band. It never flips while the pointer is over
-  the bar, the loupe clamp reserves the active bar band so they never overlap,
-  and hover/pressed state resets on a flip.
-- Quick copy from the overlay: clicking a palette swatch copies it, and digits
-  `1`–`9`/`0` (top row or numpad) copy palette swatches #1–#10 in the default
-  format. Copies confirm for ~1.2 s and close the overlay.
+- Overlay palette panel: a larger stationary card fixed at the bottom-centre of
+  the work area of the monitor under the cursor when the overlay opens. It
+  never moves with the mouse (there is no automatic top/bottom docking, dwell
+  timer or flip), the loupe clamp reserves its bottom band so the loupe avoids
+  it, and the panel shows an 8×4 swatch grid (32 swatches per page, ~28 px
+  tiles), up to 64 colours over two pages with a `Page x/y` indicator when
+  more than one page exists. The header shows `Saving to: <palette>` plus the
+  hovered swatch hex; the selected swatch has an accent/contrast ring, hovered
+  and pressed swatches have rings, empty palettes show `This palette has no
+  colours yet`, and the hint reads
+  `Tab: palette · arrows: select · Enter: copy · Esc: close`.
+- Palette panel controls: `Tab`/`Shift+Tab` or the mouse wheel switch the target
+  palette (persisted immediately); arrow keys move the swatch selection across
+  the full 8-column grid, wrapping Left/Right and moving rows Up/Down while
+  switching pages automatically at page boundaries; `Enter` or `Space` copies
+  the selected swatch; `1`–`9`/`0` (top row or numpad) copy swatches #1–#10;
+  clicking a swatch copies it. Every palette copy uses the default format,
+  records the colour in history, keeps the overlay open and shows a ~1.2 s
+  `Copied <formatted value>` toast so several colours can be copied in a row.
 - Automatic palette saving: every successful screen pick is copied, added to
   the 20-colour history, and added to the target palette (normalized lowercase
   `#rrggbb`, deduplicated) and persisted atomically. The confirmation states
@@ -67,40 +80,30 @@ backdrop and isolated settings; no desktop or personal data is shown.
   `Copied #rrggbb · Saved to Default`, `Copied #rrggbb · Already in Default`,
   `Copied #rrggbb · Default is full`, or `Copied #rrggbb · Could not save
   palette`. The 64-colour cap never evicts existing colours; a failed palette
-  save still keeps the copied value and history entry.
+  save still keeps the copied value and history entry. A screen-pixel left
+  click triggers this path and closes the overlay after the ~1.2 s
+  confirmation.
 - Palettes v2 model: a fresh store seeds an empty `Default` palette as the
   target first, followed by editable example palettes `Material`, `Tailwind`
   and `Web`. There is one selected palette concept—the target palette (stored
   as `active` in `mrpicker-palettes.json`); selecting a palette in Settings
-  makes it the target immediately, and the overlay bar and Quick Palette panel
-  show the same palette. A store always keeps at least one palette (deleting
-  the last one is refused), deleting the target selects the next remaining
-  palette, names are 1–32 characters, up to 20 palettes, and each palette holds
-  up to 64 colours.
-- Quick Palette panel on a configurable global hotkey (`Ctrl+Alt+P` by default;
-  empty `palette_hotkey` disables it). The compact, non-activating topmost panel
-  opens from the hotkey or the tray’s **Quick palette** item, uses the same
-  top/bottom docking rule, shows an 8×8 swatch grid of the target palette with
-  selection/hover rings, hovered hex, toast and hints, and stays open for
-  multiple copies. Keyboard: digits `1`–`9`/`0` copy swatches #1–#10; arrows
-  move the selection (Up/Down ±8, Left/Right ±1 with row wrap);
-  Enter/Space copy the selected swatch; Tab/Shift+Tab or the mouse wheel cycle
-  palettes; `Esc`, the hotkey again or clicking outside closes it. Each copy is
-  formatted in the default format and recorded in history. Empty palettes show
-  `This palette has no colours yet` and still allow palette switching.
-- Tray icon with left-click pick and a menu for Pick color, History, Settings,
-  Quick palette and Quit. If either hotkey cannot be registered, a tray
-  notification warns the user (the pick hotkey stays usable when only the
-  Quick Palette hotkey conflicts) and Settings lets them change or disable it.
-- Settings window (native Win32, custom-drawn with anti-aliased shapes): logo
-  header, General and Palettes tabs, hotkey recorder, Quick palette hotkey
-  recorder with a **Disable** action (validates conflicts and re-registers
-  live), default format rows with live samples and swatch, opt-in Start with
-  Windows toggle, language segmented control (System / English / Español),
-  20-colour history tiles with Clear and click-to-copy, and About. It follows
-  the rustyfiles look (theme, accent and font/text scale) and language, and is
-  keyboard-navigable (Tab/Shift+Tab, Enter/Space, arrow keys, Esc, Ctrl+Tab to
-  switch tabs).
+  makes it the target immediately, and the overlay palette panel shows the same
+  palette (Tab/Shift+Tab or the wheel switches it there). A store always keeps
+  at least one palette (deleting the last one is refused), deleting the target
+  selects the next remaining palette, names are 1–32 characters, up to 20
+  palettes, and each palette holds up to 64 colours.
+- Tray icon with left-click pick and a menu for Pick color, History, Settings
+  and Quit. If the pick hotkey cannot be registered, a tray notification warns
+  the user and Settings lets them record another chord.
+- Settings window (native Win32, custom-drawn with anti-aliased shapes, compact
+  700 px client height): logo header, General and Palettes tabs, the single
+  pick hotkey recorder (validates a new chord before saving and re-registers
+  live; conflicts are reported), default format rows with live samples and
+  swatch, opt-in Start with Windows toggle, language segmented control
+  (System / English / Español), 20-colour history tiles with Clear and
+  click-to-copy, and About. It follows the rustyfiles look (theme, accent and
+  font/text scale) and language, and is keyboard-navigable (Tab/Shift+Tab,
+  Enter/Space, arrow keys, Esc, Ctrl+Tab to switch tabs).
 - Settings › Palettes: palette chips with a **Target** badge and full names,
   `+ New`, `Rename`, `Delete`, and click-to-select (selection = target; there is
   no separate Set active button). Deleting a palette is guarded by a two-step
@@ -118,7 +121,7 @@ backdrop and isolated settings; no desktop or personal data is shown.
   the current pick hotkey).
 - History keeps the last 20 unique colours, newest first, with no timestamps;
   it is persisted and can be cleared from Settings. Copying a palette swatch in
-  the overlay or Quick Palette panel also records it in history.
+  the overlay palette panel also records it in history.
 - Follows the rustyfiles add-on contract: `--theme`/`--lang` in both
   `--flag value` and `--flag=value` forms, rustyfiles look/settings reading,
   English fallback for missing strings, own data outside the add-on folder.
@@ -151,14 +154,17 @@ export PATH="$HOME/.rustup/toolchains/stable-x86_64-pc-windows-gnu/bin:$PATH"
 `mrpicker` is listed as a community add-on (`by: "community"`, experimental)
 in `gelenmedya/rustyfiles` (`addons.json`, PR
 [#6847](https://github.com/gelenmedya/rustyfiles/pull/6847), merged for
-0.1.0). Open rustyfiles settings, go to Add-ons, select `mrpicker` and install
-it. rustyfiles downloads the zip for the machine architecture and runs
+0.1.0; current live release
+[`v0.1.0`](https://github.com/MrNizzy/mrpicker/releases/tag/v0.1.0)). Open
+rustyfiles settings, go to Add-ons, select `mrpicker` and install it. rustyfiles downloads the zip for the machine architecture and runs
 `mrpicker --uninstall` when removing the add-on.
 
-Release `v0.2.0` is prepared in this repository. The add-on entry is updated in
-place in `gelenmedya/rustyfiles` `addons.json` by a follow-up PR with the same
-`id`, new `version` `0.2.0`, updated `files` URLs/SHA-256/sizes on the `v0.2.0`
-tag and the refreshed icon URL; see `store/listing.md` for the update PR text.
+Release `v0.2.0` is prepared locally in this repository but not published yet.
+The add-on entry will be updated in place in `gelenmedya/rustyfiles`
+`addons.json` by a follow-up PR once the tag and release assets exist, with the
+same `id`, new `version` `0.2.0`, updated `files` URLs/SHA-256/sizes on the
+`v0.2.0` tag and the refreshed icon URL; see `store/listing.md` for the update
+PR text.
 
 ### Standalone zip
 
@@ -199,33 +205,34 @@ $env:MRPICKER_MULTI_INSTANCE = "1"
    the tray menu).
 2. Move the cursor over the pixel you want. The screen is dimmed and the
    magnifier loupe shows the pixel grid, colour swatch and formatted value; the
-   original app keeps focus. The palette bar at the bottom (or top, when the
-   pointer dwells near the bottom edge) shows the target palette’s swatches,
-   `Saving to: <palette>` and the hovered hex.
-3. Left-click to copy the colour: it is added to history and auto-saved to the
-   target palette; the overlay confirms for ~1.2 s (`Copied #rrggbb · Saved to
-   Default`, `· Already in Default`, `· Default is full` or `· Could not save
-   palette`) and closes. `Esc`, right-click or pressing the hotkey again
-   cancels without copying.
-4. While the overlay is open you can also switch the target palette with
-   Left/Right or the mouse wheel, click a palette swatch, or press `1`–`9`/`0`
-   to copy palette swatches #1–#10.
-5. Press `Ctrl+Alt+P` (or choose **Quick palette** in the tray menu) to open
-   the Quick Palette panel and copy several palette colours in a row: digits
-   `1`–`9`/`0`, arrows + Enter/Space, Tab/wheel to switch palette, `Esc` to
-   close.
-6. Right-click the tray icon for **Pick color**, **History**, **Settings**,
-   **Quick palette** and **Quit**.
+   original app keeps focus. The stationary palette panel is fixed bottom-centre
+   in the work area of the monitor under the cursor, never moves with the mouse
+   and is avoided by the loupe; it shows the target palette’s 8×4 swatches,
+   `Saving to: <palette>` and the hovered hex (with page controls when the
+   palette spans two pages).
+3. Copy palette colours in a row while the overlay stays open: `Tab`/`Shift+Tab`
+   or the mouse wheel switch the target palette; arrows move the selected
+   swatch (auto-switching pages); `Enter` or `Space` copies the selection;
+   `1`–`9`/`0` copy swatches #1–#10; clicking a swatch copies it. Copies use the
+   default format, record history and show a ~1.2 s `Copied <formatted value>`
+   toast.
+4. Left-click the screen outside the panel and loupe to sample the pixel: it is
+   copied, added to history and auto-saved to the target palette, then the
+   overlay confirms for ~1.2 s (`Copied #rrggbb · Saved to Default`, `· Already
+   in Default`, `· Default is full` or `· Could not save palette`) and closes.
+   `Esc`, right-click or pressing the hotkey again closes the overlay.
+5. Right-click the tray icon for **Pick color**, **History**, **Settings** and
+   **Quit**.
 
 Open **Settings** from the tray menu or the add-ons page. In **General** you can
-record a new pick hotkey, record or disable the Quick Palette hotkey, choose the
-default format (HEX/RGB/HSL), toggle autostart, override the language, view and
-clear the 20-colour history, and see the version/about line. In **Palettes** you
-can create, rename, delete or select the target palette (selection = target,
-last palette cannot be deleted), and add, edit, remove or reorder colours by HEX
-in a paged 8×4 grid; Enter or double-click a colour tile copies it. The settings
-window uses the resolved rustyfiles theme (light/dark/black or Windows system
-mode), accent and font/text scale when available.
+record a new pick hotkey, choose the default format (HEX/RGB/HSL), toggle
+autostart, override the language, view and clear the 20-colour history, and see
+the version/about line. In **Palettes** you can create, rename, delete or select
+the target palette (selection = target, last palette cannot be deleted), and
+add, edit, remove or reorder colours by HEX in a paged 8×4 grid; Enter or
+double-click a colour tile copies it. The settings window uses the resolved
+rustyfiles theme (light/dark/black or Windows system mode), accent and
+font/text scale when available.
 
 ## Command line
 
@@ -288,17 +295,18 @@ rustyfiles' settings when `RUSTYFILES_CONFIG_DIR` is set, otherwise
 `settings.toml` keys:
 
 - `default_format` — `"hex"` (default), `"rgb"` or `"hsl"`.
-- `hotkey` — chord text, default `"Ctrl+Alt+C"` (normalized on read).
-- `palette_hotkey` — Quick Palette chord text, default `"Ctrl+Alt+P"`
-  (normalized on read); an empty string `""` disables the Quick Palette hotkey
-  and its tray action does nothing until re-enabled. Invalid values fall back
-  to the default.
+- `hotkey` — the only global hotkey chord text, default `"Ctrl+Alt+C"`
+  (normalized on read; invalid values fall back to the default).
 - `language` — optional override code (`"en"`, `"es"`, or unset/system to
   follow rustyfiles/Windows).
 - `autostart` — bool, default `false`; only written when the user toggles
   autostart in Settings.
 - `show_name` — bool persisted for forward compatibility; this version has no
   colour-name UI.
+
+The former `palette_hotkey` setting was removed with the unified overlay; older
+`settings.toml` files that still contain it are accepted, the key is ignored on
+read and it is not written on save.
 
 Unknown keys are ignored on read. Missing files or bad values fall back to
 defaults per key without panicking; corrupt TOML is left untouched until a
@@ -463,8 +471,8 @@ Parameters and outputs:
    `gelenmedya/rustyfiles` `addons.json` with the new `dist\addons-entry.json`
    object (same `id`, version `0.2.0`, new per-arch URLs/SHA-256/sizes and icon
    URL) and open the update PR using the template in `store/listing.md`.
-3. Refresh the screenshots in `docs/` for the 0.2.0 pick overlay (palette bar)
-   and Settings Palettes tab.
+3. Refresh the screenshots in `docs/` for the 0.2.0 unified overlay (fixed
+   palette panel) and Settings General/Palettes tabs.
 
 ## Community listing status
 
@@ -476,13 +484,15 @@ Parameters and outputs:
   for `gelenmedya/rustyfiles` and the community-rules checklist live in
   `store/listing.md`; `tools/package_addon.ps1` writes the same text into
   `dist\addons-entry.json` and `tools\dev-addons.json`.
-- Status: listed at `0.1.0`. Public repo https://github.com/MrNizzy/mrpicker,
-  release `v0.1.0` built by GitHub Actions (`mrpicker-0.1.0-x64.zip` and
-  `-arm64.zip`), and PR
+- Status: currently listed at `0.1.0`. Public repo
+  https://github.com/MrNizzy/mrpicker, release
+  [`v0.1.0`](https://github.com/MrNizzy/mrpicker/releases/tag/v0.1.0) built by
+  GitHub Actions (`mrpicker-0.1.0-x64.zip` and `-arm64.zip`), and PR
   [#6847](https://github.com/gelenmedya/rustyfiles/pull/6847) merged into
-  `addons.json` on 2026-12-27. Release `v0.2.0` is prepared locally (version
-  bump, docs, store listing update text, packaging); tag, CI release, VT scans
-  and the upstream update PR are pending.
+  `addons.json` on 2026-12-27. Release `v0.2.0` is prepared locally only (version
+  bump, unified single-hotkey overlay, docs, store listing update text,
+  packaging); it is not published yet — tag, CI release, VT scans and the
+  upstream update PR are pending.
 
 ## License
 

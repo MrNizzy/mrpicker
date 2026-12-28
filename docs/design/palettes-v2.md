@@ -1,8 +1,10 @@
 # Palettes v2 — design proposal (implemented in 0.2.0)
 
-Status: implemented in mrpicker 0.2.0 (T10a–T10e implementation; T10f release
-prep). The design text below is kept as originally reviewed.
-Scope: mrpicker 0.2.x palettes model, pick flow, overlay palette bar, quick copy, settings Palettes tab.
+Status: implemented in mrpicker 0.2.0 (T10a–T10e implementation; revision v2.1
+single-hotkey unified overlay implemented; T10f release prep). Sections 1–9 are
+kept as originally reviewed; §10 records the final v2.1 behaviour.
+Scope: mrpicker 0.2.x palettes model, pick flow, unified overlay palette panel,
+quick copy, settings Palettes tab.
 
 ## 1. What is wrong today (analysis)
 
@@ -210,3 +212,24 @@ Current state (v0.2 dev, commits up to 617c10a):
    swatches remain clickable.
 5. Target model: one selected palette = target; auto-save every pick to it; `S` removed; last palette cannot
    be deleted (at least one palette always exists).
+
+## 10. Revision v2.1 — single hotkey unified overlay (user request L33)
+
+Status: implemented in 0.2.0; supersedes the separate Quick Palette panel/hotkey and the top/bottom
+docking rule in §3–§4.
+
+- Remove the second global hotkey/config (`palette_hotkey`), the separate Quick Palette panel, its tray
+  item and Settings recorder row. Only `Ctrl+Alt+C` opens the overlay; Settings General returns to one
+  hotkey recorder (window can return toward its 700 px height).
+- The overlay palette panel is the single colour-selection UI: larger stationary card, fixed bottom-centre
+  of the work area of the monitor under the cursor (no automatic top/bottom flip, no dwell timers — this
+  fixes the bug where the bar/panel moved when the mouse passed near it). Loupe clamp reserves that bottom
+  band.
+- Grid: 8 columns × 4 rows (32 swatches per page) with ~28 px swatch tiles, up to 64 colours; navigation
+  across page boundaries auto-switches page; header shows target palette (`Saving to: ...`) and hovered/
+  selected hex.
+- Keys: Tab / Shift+Tab switch target palette (persisted); arrow keys move the selected swatch; Enter or
+  Space copies the selected swatch; digits 1–9/0 copy swatches #1–#10; mouse click a swatch copies it;
+  Esc/right-click/hotkey again closes. Palette copies keep the overlay open with a `Copied #hex` toast so
+  several colours can be copied in a row; a screen-pixel left-click still samples, auto-saves to the target
+  palette, copies and closes as before.
