@@ -269,18 +269,21 @@ $env:MRPICKER_MULTI_INSTANCE = "1"
    the tray menu).
 2. Move the cursor over the pixel you want. The screen is dimmed and the
    magnifier loupe shows the pixel grid, colour swatch and formatted value; the
-   original app keeps focus. The stationary palette panel is fixed bottom-centre
-   in the work area of the monitor under the cursor, never moves with the mouse
-   and is avoided by the loupe; it shows the target palette’s expressive 48 px
-   swatch tiles in the 8×4 paged grid with the selected check, `Saving to:
-   <palette>` and the hovered hex (with page controls when the palette spans
-   two pages).
-3. Copy palette colours in a row while the overlay stays open: `Tab`/`Shift+Tab`
-   or the mouse wheel switch the target palette; arrows move the selected
-   swatch (auto-switching pages); `Enter` or `Space` copies the selection;
-   `1`–`9`/`0` copy swatches #1–#10; clicking a swatch copies it. Copies use the
-   default format, record history and show a ~1.2 s `Copied <formatted value>`
-   toast. Press `H` to switch to the Harmony menu.
+   original app keeps focus. Only the picker is visible on open: the palette and
+   Harmony cards stay hidden so nothing covers the screen. Hold `Alt` to reveal
+   the menus over the still-visible picker (palette panel fixed bottom-centre in
+   the work area of the monitor under the cursor, or the Harmony card in Harmony
+   mode); release `Alt` to hide the cards again while the picker stays visible.
+3. With `Alt` held (menus visible), copy palette colours in a row while the
+   overlay stays open: the expressive 48 px swatch tiles show the 8×4 paged grid
+   with selected check, `Saving to: <palette>` and the hovered hex (with page
+   controls when the palette spans two pages); `Tab`/`Shift+Tab` or the wheel
+   switch the target palette; arrows move the selected swatch (auto-switching
+   pages); `Enter` or `Space` copies the selection; `1`–`9`/`0` copy swatches
+   #1–#10; clicking a swatch copies it. Copies use the default format, record
+   history and show a ~1.2 s `Copied <formatted value>` toast. With `Alt` held,
+   press `H` to switch to the Harmony menu; `H` or `Esc` returns to the palette
+   panel.
 4. In the Harmony menu the reference colour sits at the centre of the orbit and
    is marked with ring, check and badge. Clicking or arrow/digit-selecting any
    derived token makes it the new reference and regenerates the harmony;
@@ -288,20 +291,15 @@ $env:MRPICKER_MULTI_INSTANCE = "1"
    reference; the clickable Copy reference / Add reference / Add all to
    <palette> action pills and the clickable 10 scheme chips work with the
    pointer; `Tab`/`Shift+Tab` or the wheel still cycle schemes; `A` adds all
-   tokens to the target palette (deduplicated, 64-colour cap, never evicting);
-   clicking the screen outside the Harmony card and loupe samples that pixel as
-   the new reference colour and keeps Harmony open; `H` or `Esc` returns to the
-   palette panel.
-
-   Hold `Alt` while the overlay is open to temporarily hide the dim overlay,
-   loupe and card so you can see the real screen; release `Alt` to restore the
-   same picker/palette/Harmony state. While hidden, a screen click samples
-   directly: in Harmony it promotes the sampled colour to the new reference and
-   stays open; in the palette view it performs the normal pick, save and close.
-5. Left-click the screen outside the panel and loupe to sample the pixel: it is
-   copied, added to history and auto-saved to the target palette, then the
-   overlay confirms for ~1.2 s (`Copied #rrggbb · Saved to Default`, `· Already
-   in Default`, `· Default is full` or `· Could not save palette`) and closes.
+   tokens to the target palette (deduplicated, 64-colour cap, never evicting).
+   With the menus hidden (after releasing `Alt`), clicking the screen samples
+   that pixel as the new reference colour and keeps Harmony open.
+5. Left-click the screen while the menus are hidden (or outside the visible
+   card and loupe) to sample the pixel: it is copied, added to history and
+   auto-saved to the target palette, then the overlay confirms for ~1.2 s
+   (`Copied #rrggbb · Saved to Default`, `· Already in Default`, `· Default is
+   full` or `· Could not save palette`) and closes. The `Alt` release from the
+   initial `Ctrl+Alt+C` hotkey and key auto-repeat do not toggle the menus.
    `Esc`, right-click or pressing the hotkey again closes the overlay.
 6. Right-click the tray icon for **Pick color**, **History**, **Settings** and
    **Quit**.

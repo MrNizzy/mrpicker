@@ -996,27 +996,37 @@ pub enum OverlayMode {
     Harmony,
 }
 
-/// Pure state machine for the hold-Alt "peek" gesture. A fresh Alt keydown
-/// observed while the overlay hook is active hides the overlay; key auto-repeat
-/// is ignored while Alt remains down, and an Alt keyup only restores when that
-/// keydown was seen (so the Alt release from the original Ctrl+Alt+C hotkey is
-/// ignored).
+/// Pure state machine for the hold-Alt menu reveal. The palette/Harmony card
+/// starts hidden; a fresh Alt keydown observed while the overlay hook is active
+/// shows the menus, auto-repeat is ignored while Alt remains down, and an Alt
+/// keyup hides the menus only when that keydown was seen. An Alt held at
+/// activation is not a fresh press, so both its repeats and its release are
+/// ignored (including the release of the original Ctrl+Alt+C hotkey).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PeekState {
     alt_down_seen: bool,
-    hidden: bool,
+    menus_visible: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PeekTransition {
     None,
-    Hide,
-    Restore,
+    ShowMenus,
+    HideMenus,
 }
 
 impl PeekState {
-    pub fn is_hidden(&self) -> bool {
-        self.hidden
+    /// Initial state for a newly opened overlay. When Alt is already physically
+    /// held at activation its eventual release and auto-repeat are ignored.
+    pub fn with_alt_held(alt_down: bool) -> Self {
+        Self {
+            alt_down_seen: alt_down,
+            menus_visible: false,
+        }
+    }
+
+    pub fn menus_visible(&self) -> bool {
+        self.menus_visible
     }
 
     pub fn alt_down_seen(&self) -> bool {
@@ -1028,11 +1038,11 @@ impl PeekState {
             return PeekTransition::None;
         }
         self.alt_down_seen = true;
-        if self.hidden {
+        if self.menus_visible {
             PeekTransition::None
         } else {
-            self.hidden = true;
-            PeekTransition::Hide
+            self.menus_visible = true;
+            PeekTransition::ShowMenus
         }
     }
 
@@ -1041,9 +1051,9 @@ impl PeekState {
             return PeekTransition::None;
         }
         self.alt_down_seen = false;
-        if self.hidden {
-            self.hidden = false;
-            PeekTransition::Restore
+        if self.menus_visible {
+            self.menus_visible = false;
+            PeekTransition::HideMenus
         } else {
             PeekTransition::None
         }
@@ -1171,6 +1181,37 @@ pub fn map_overlay_key_for_mode(
     }
 }
 
+/// Modifier-aware mapping for the live overlay: while the Alt-revealed menus
+/// are hidden only Esc cancels the whole overlay and every menu-only shortcut
+/// is ignored. While the menus are visible Alt is the reveal modifier and does
+/// not block overlay shortcuts (so H/Tab/arrows/Enter/Space/digits/A/Esc keep
+/// working during the hold), while Ctrl/Win still pass through to the OS and
+/// the global hotkey.
+pub fn map_overlay_key_for_mode_with_menus(
+    mode: OverlayMode,
+    menus_visible: bool,
+    vk: u32,
+    shift: bool,
+    ctrl: bool,
+    alt: bool,
+    win: bool,
+) -> Option<OverlayKey> {
+    if ctrl || win {
+        return None;
+    }
+    if !menus_visible {
+        return match vk {
+            VK_ESCAPE_CODE => Some(OverlayKey::GlobalCancel),
+            _ => None,
+        };
+    }
+    let _ = alt;
+    match mode {
+        OverlayMode::Picker => map_overlay_key_with_modifiers(vk, shift, false, false, win),
+        OverlayMode::Harmony => map_harmony_key_with_modifiers(vk, shift, false, false, win),
+    }
+}
+
 /// Pure dispatch table for the overlay mode state machine. H toggles between
 /// Picker and Harmony, Esc returns from Harmony (Back) or cancels from Picker
 /// (Close), and GlobalCancel (global hotkey / right click) always cancels the
@@ -1244,14 +1285,15 @@ pub fn classify_overlay_click(
     }
 }
 
-/// Click classification while the overlay is hidden for Alt peek: invisible
-/// panel and loupe hit tests are bypassed and the real screen pixel is sampled.
+/// Click classification while the Alt-revealed menus are hidden: invisible
+/// panel and loupe hit tests are bypassed and the visible screen pixel is
+/// sampled directly.
 pub fn classify_peek_overlay_click(
-    hidden: bool,
+    menus_hidden: bool,
     panel_hit: PalettePanelHit,
     inside_loupe: bool,
 ) -> OverlayClickAction {
-    if hidden {
+    if menus_hidden {
         OverlayClickAction::SamplePixel
     } else {
         classify_overlay_click(panel_hit, inside_loupe)
@@ -1687,14 +1729,15 @@ pub fn classify_harmony_click(hit: HarmonyPanelHit, inside_loupe: bool) -> Harmo
     }
 }
 
-/// Click classification in Harmony mode while hidden for Alt peek: invisible
-/// card and loupe hits are bypassed and the screen pixel becomes the reference.
+/// Click classification in Harmony mode while the Alt-revealed menus are
+/// hidden: invisible card and loupe hits are bypassed and the screen pixel
+/// becomes the reference.
 pub fn classify_peek_harmony_click(
-    hidden: bool,
+    menus_hidden: bool,
     hit: HarmonyPanelHit,
     inside_loupe: bool,
 ) -> HarmonyClickAction {
-    if hidden {
+    if menus_hidden {
         HarmonyClickAction::SampleReference
     } else {
         classify_harmony_click(hit, inside_loupe)
@@ -3163,6 +3206,7 @@ pub fn fill_bgra_rect(
 
 static ACTIVE_OVERLAY: AtomicIsize = AtomicIsize::new(0);
 static HARMONY_ACTIVE: AtomicBool = AtomicBool::new(false);
+static MENUS_VISIBLE: AtomicBool = AtomicBool::new(false);
 static PENDING_MOVE: AtomicI64 = AtomicI64::new(0);
 static PICK_POINT: AtomicI64 = AtomicI64::new(0);
 static MOVE_POSTED: AtomicBool = AtomicBool::new(false);
@@ -5186,9 +5230,6 @@ pub(crate) mod platform {
         }
 
         fn update_palette_panel(&mut self) {
-            if self.peek.is_hidden() {
-                return;
-            }
             let view = self.current_view();
             let count = view.colors.len().min(PANEL_MAX_SWATCHES);
             if self.panel_view != view {
@@ -5212,6 +5253,12 @@ pub(crate) mod platform {
             }
             let view = self.panel_view.clone();
             let position = palette_panel_surface_position(self.panel_work, count);
+            if !self.peek.menus_visible() {
+                self.panel_position = position;
+                self.panel_rendered = None;
+                self.panel_visible = false;
+                return;
+            }
             let expected_size = palette_panel_surface_size(count);
             let key = (
                 view.clone(),
@@ -5284,15 +5331,18 @@ pub(crate) mod platform {
         }
 
         fn update_harmony_panel(&mut self) {
-            if self.peek.is_hidden() {
-                return;
-            }
             let Some(state) = self.harmony_state.as_ref() else {
                 return;
             };
             let palette = self.loupe_surface.palette;
             let lang = self.loupe_surface.lang;
             let position = harmony_panel_surface_position(self.panel_work);
+            if !self.peek.menus_visible() {
+                self.panel_position = position;
+                self.harmony_rendered = None;
+                self.panel_visible = false;
+                return;
+            }
             let target_name = self
                 .palettes
                 .active_palette()
@@ -5590,13 +5640,9 @@ pub(crate) mod platform {
         }
 
         fn sample_screen_pixel(&self, point: (i32, i32)) -> Option<Rgb> {
-            if self.peek.is_hidden() {
-                crate::capture::capture_virtual_screen()
-                    .ok()
-                    .and_then(|frame| frame.sample(point.0, point.1))
-            } else {
-                self.frame.sample(point.0, point.1)
-            }
+            // The dim/loupe overlay always shows the frozen activation frame,
+            // so clicks sample that same frame whether menus are visible or not.
+            self.frame.sample(point.0, point.1)
         }
 
         fn sample_harmony_reference(&mut self, point: (i32, i32)) {
@@ -5743,9 +5789,15 @@ pub(crate) mod platform {
         }
 
         fn on_key(&mut self, vk: u32, shift: bool) {
-            let Some(action) =
-                map_overlay_key_for_mode(self.mode, vk, shift, false, false, false)
-            else {
+            let Some(action) = map_overlay_key_for_mode_with_menus(
+                self.mode,
+                self.peek.menus_visible(),
+                vk,
+                shift,
+                false,
+                false,
+                false,
+            ) else {
                 return;
             };
             if self.confirmation.active {
@@ -5824,61 +5876,59 @@ pub(crate) mod platform {
         }
 
         fn on_peek_event(&mut self, alt_down: bool) {
+            // During the pick confirmation Alt is ignored and never reveals menus.
+            if self.confirmation.active {
+                return;
+            }
             if alt_down {
-                if self.confirmation.active {
-                    return;
+                if self.peek.on_alt_down() == PeekTransition::ShowMenus {
+                    self.show_menus();
                 }
-                if self.peek.on_alt_down() == PeekTransition::Hide {
-                    self.hide_for_peek();
-                }
-            } else if self.peek.on_alt_up() == PeekTransition::Restore {
-                self.restore_from_peek();
+            } else if self.peek.on_alt_up() == PeekTransition::HideMenus {
+                self.hide_menus();
             }
         }
 
-        fn hide_for_peek(&mut self) {
-            self.stop_timer();
+        fn show_menus(&mut self) {
+            MENUS_VISIBLE.store(true, Ordering::SeqCst);
+            self.panel_hover.reset();
+            self.harmony_hover.reset();
+            self.panel_rendered = None;
+            self.harmony_rendered = None;
+            self.panel_visible = false;
+            let point = self.pending_cursor;
+            self.update_panel_pointer_state(point);
+            match self.mode {
+                OverlayMode::Harmony => {
+                    self.panel_position = harmony_panel_surface_position(self.panel_work);
+                    self.update_harmony_hover(point);
+                }
+                OverlayMode::Picker => {
+                    let count = self.panel_view.colors.len().min(PANEL_MAX_SWATCHES);
+                    self.panel_position =
+                        palette_panel_surface_position(self.panel_work, count);
+                    self.update_panel_hover(point);
+                }
+            }
+            self.update_panel();
+            self.redraw(true);
+        }
+
+        fn hide_menus(&mut self) {
+            MENUS_VISIBLE.store(false, Ordering::SeqCst);
+            self.stop_toast_timer();
+            self.palette_toast = None;
             self.panel_hover.reset();
             self.harmony_hover.reset();
             self.panel_pointer_inside = false;
             self.panel_rendered = None;
             self.harmony_rendered = None;
             self.panel_visible = false;
-            for hwnd in [self.dim_hwnd, self.loupe_hwnd, self.panel_hwnd] {
-                if !hwnd.0.is_null() {
-                    unsafe {
-                        let _ = ShowWindow(hwnd, SW_HIDE);
-                    }
-                }
-            }
-        }
-
-        fn restore_from_peek(&mut self) {
-            self.panel_hover.reset();
-            self.harmony_hover.reset();
-            self.panel_rendered = None;
-            self.harmony_rendered = None;
-            self.panel_visible = false;
-            self.update_panel_pointer_state(self.pending_cursor);
-            if !self.dim_hwnd.0.is_null() {
-                let _ = self.dim_surface.present(
-                    self.dim_hwnd,
-                    (self.virtual_rect.left, self.virtual_rect.top),
-                    (self.virtual_rect.width, self.virtual_rect.height),
-                );
-            }
-            self.redraw(true);
-            if !self.dim_hwnd.0.is_null() {
+            if !self.panel_hwnd.0.is_null() {
                 unsafe {
-                    let _ = ShowWindow(self.dim_hwnd, SW_SHOWNOACTIVATE);
+                    let _ = ShowWindow(self.panel_hwnd, SW_HIDE);
                 }
             }
-            if !self.loupe_hwnd.0.is_null() {
-                unsafe {
-                    let _ = ShowWindow(self.loupe_hwnd, SW_SHOWNOACTIVATE);
-                }
-            }
-            self.update_panel();
         }
 
         fn sample_picker_pixel(&mut self, point: (i32, i32)) {
@@ -5925,7 +5975,7 @@ pub(crate) mod platform {
 
         fn on_pick(&mut self, point: (i32, i32)) {
             if self.mode == OverlayMode::Harmony {
-                if self.peek.is_hidden() {
+                if !self.peek.menus_visible() {
                     if classify_peek_harmony_click(true, HarmonyPanelHit::Outside, false)
                         == HarmonyClickAction::SampleReference
                     {
@@ -5975,7 +6025,7 @@ pub(crate) mod platform {
             if self.confirmation.active {
                 return;
             }
-            if self.peek.is_hidden() {
+            if !self.peek.menus_visible() {
                 if classify_peek_overlay_click(true, PalettePanelHit::Outside, false)
                     == OverlayClickAction::SamplePixel
                 {
@@ -6030,6 +6080,7 @@ pub(crate) mod platform {
             self.hooks.take();
             ACTIVE_OVERLAY.store(0, Ordering::SeqCst);
             HARMONY_ACTIVE.store(false, Ordering::SeqCst);
+            MENUS_VISIBLE.store(false, Ordering::SeqCst);
             self.panel_surface = None;
             self.panel_rendered = None;
             self.panel_hover = PalettePanelHover::default();
@@ -6086,19 +6137,21 @@ pub(crate) mod platform {
                 WM_ERASEBKGND => return LRESULT(1),
                 WM_APP_OVERLAY_MOVE => {
                     MOVE_POSTED.store(false, Ordering::SeqCst);
-                    if runtime.peek.is_hidden() || runtime.confirmation.active {
+                    if runtime.confirmation.active {
                         return LRESULT(0);
                     }
                     let point = unpack_point(PENDING_MOVE.load(Ordering::SeqCst));
                     runtime.pending_cursor = point;
-                    if runtime.mode == OverlayMode::Harmony {
-                        if runtime.update_harmony_hover(point) {
-                            runtime.update_panel();
-                        }
-                    } else {
-                        runtime.update_panel_pointer_state(point);
-                        if runtime.update_panel_hover(point) {
-                            runtime.update_panel();
+                    if runtime.peek.menus_visible() {
+                        if runtime.mode == OverlayMode::Harmony {
+                            if runtime.update_harmony_hover(point) {
+                                runtime.update_panel();
+                            }
+                        } else {
+                            runtime.update_panel_pointer_state(point);
+                            if runtime.update_panel_hover(point) {
+                                runtime.update_panel();
+                            }
                         }
                     }
                     runtime.tick();
@@ -6260,23 +6313,21 @@ pub(crate) mod platform {
                     let ctrl = down(VK_CONTROL.0 as i32);
                     let alt = down(VK_MENU.0 as i32);
                     let win = down(VK_LWIN.0 as i32) || down(VK_RWIN.0 as i32);
-                    let mapped = if HARMONY_ACTIVE.load(Ordering::SeqCst) {
-                        map_harmony_key_with_modifiers(
-                            info.vkCode,
-                            shift,
-                            ctrl,
-                            alt,
-                            win,
-                        )
+                    let mode = if HARMONY_ACTIVE.load(Ordering::SeqCst) {
+                        OverlayMode::Harmony
                     } else {
-                        map_overlay_key_with_modifiers(
-                            info.vkCode,
-                            shift,
-                            ctrl,
-                            alt,
-                            win,
-                        )
+                        OverlayMode::Picker
                     };
+                    let menus_visible = MENUS_VISIBLE.load(Ordering::SeqCst);
+                    let mapped = map_overlay_key_for_mode_with_menus(
+                        mode,
+                        menus_visible,
+                        info.vkCode,
+                        shift,
+                        ctrl,
+                        alt,
+                        win,
+                    );
                     if let Some(action) = mapped {
                         let target = HWND(active as *mut c_void);
                         match action {
@@ -6334,6 +6385,10 @@ pub(crate) mod platform {
         unsafe {
             let _ = RegisterClassExW(&class);
         }
+    }
+
+    fn alt_is_down() -> bool {
+        unsafe { (GetAsyncKeyState(VK_MENU.0 as i32) as u16 & 0x8000) != 0 }
     }
 
     pub(crate) fn cursor_position() -> Result<(i32, i32), OverlayError> {
@@ -6461,6 +6516,7 @@ pub(crate) mod platform {
         )
         .contains(initial_cursor.0, initial_cursor.1);
         HARMONY_ACTIVE.store(false, Ordering::SeqCst);
+        MENUS_VISIBLE.store(false, Ordering::SeqCst);
 
         let runtime = Box::new(OverlayRuntime {
             frame,
@@ -6486,7 +6542,7 @@ pub(crate) mod platform {
             last_copied_palette_swatch: None,
             panel_pointer_inside: initial_pointer_inside,
             mode: OverlayMode::Picker,
-            peek: PeekState::default(),
+            peek: PeekState::with_alt_held(alt_is_down()),
             harmony_state: None,
             harmony_hover: HarmonyHover::default(),
             harmony_surface: None,
@@ -7795,49 +7851,76 @@ mod tests {
     }
 
     #[test]
-    fn peek_state_ignores_hotkey_release_and_auto_repeat() {
+    fn peek_state_starts_hidden_and_reveals_menus_on_fresh_alt() {
         let mut peek = PeekState::default();
-        assert!(!peek.is_hidden());
+        assert!(!peek.menus_visible(), "menus start hidden");
         assert!(!peek.alt_down_seen());
         assert_eq!(
             peek.on_alt_up(),
             PeekTransition::None,
             "the Alt release from the activation hotkey is ignored"
         );
-        assert!(!peek.is_hidden());
-        assert_eq!(peek.on_alt_down(), PeekTransition::Hide);
-        assert!(peek.is_hidden());
+        assert!(!peek.menus_visible());
+        assert_eq!(peek.on_alt_down(), PeekTransition::ShowMenus);
+        assert!(peek.menus_visible());
         assert!(peek.alt_down_seen());
         assert_eq!(
             peek.on_alt_down(),
             PeekTransition::None,
-            "Alt auto-repeat does not toggle peek again"
+            "Alt auto-repeat does not toggle menus again"
         );
-        assert!(peek.is_hidden());
-        assert_eq!(peek.on_alt_up(), PeekTransition::Restore);
-        assert!(!peek.is_hidden());
+        assert!(peek.menus_visible());
+        assert_eq!(peek.on_alt_up(), PeekTransition::HideMenus);
+        assert!(!peek.menus_visible());
         assert!(!peek.alt_down_seen());
         assert_eq!(peek.on_alt_up(), PeekTransition::None);
-        assert_eq!(peek.on_alt_down(), PeekTransition::Hide);
+        assert_eq!(peek.on_alt_down(), PeekTransition::ShowMenus);
         assert_eq!(peek.on_alt_down(), PeekTransition::None);
-        assert_eq!(peek.on_alt_up(), PeekTransition::Restore);
-        assert!(!peek.is_hidden());
+        assert_eq!(peek.on_alt_up(), PeekTransition::HideMenus);
+        assert!(!peek.menus_visible());
     }
 
     #[test]
-    fn peek_hide_restore_preserves_mode_harmony_and_palette_state() {
+    fn peek_state_alt_held_at_activation_is_not_a_fresh_press() {
+        let mut held = PeekState::with_alt_held(true);
+        assert!(!held.menus_visible());
+        assert_eq!(
+            held.on_alt_down(),
+            PeekTransition::None,
+            "auto-repeat of the Alt held at activation does not reveal menus"
+        );
+        assert!(!held.menus_visible());
+        assert_eq!(
+            held.on_alt_up(),
+            PeekTransition::None,
+            "releasing the Alt held at activation hides nothing"
+        );
+        assert!(!held.menus_visible());
+        assert!(!held.alt_down_seen());
+        assert_eq!(held.on_alt_down(), PeekTransition::ShowMenus);
+        assert!(held.menus_visible());
+        assert_eq!(held.on_alt_up(), PeekTransition::HideMenus);
+
+        let mut released = PeekState::with_alt_held(false);
+        assert!(!released.menus_visible());
+        assert_eq!(released.on_alt_up(), PeekTransition::None);
+        assert_eq!(released.on_alt_down(), PeekTransition::ShowMenus);
+    }
+
+    #[test]
+    fn peek_menu_reveal_preserves_mode_harmony_and_palette_state() {
         let mut peek = PeekState::default();
         let mut mode = OverlayMode::Harmony;
         let harmony = HarmonyState::new(Rgb::new(51, 102, 204), HarmonyScheme::Triadic);
         let base = harmony.base();
         let scheme = harmony.scheme();
         let selected = harmony.selected_index();
-        assert_eq!(peek.on_alt_down(), PeekTransition::Hide);
+        assert_eq!(peek.on_alt_down(), PeekTransition::ShowMenus);
         assert_eq!(mode, OverlayMode::Harmony);
         assert_eq!(harmony.base(), base);
         assert_eq!(harmony.scheme(), scheme);
         assert_eq!(harmony.selected_index(), selected);
-        assert_eq!(peek.on_alt_up(), PeekTransition::Restore);
+        assert_eq!(peek.on_alt_up(), PeekTransition::HideMenus);
         assert_eq!(mode, OverlayMode::Harmony);
         assert_eq!(harmony.base(), base);
         assert_eq!(harmony.scheme(), scheme);
@@ -7845,16 +7928,209 @@ mod tests {
 
         mode = OverlayMode::Picker;
         let view = active_palette_view(&color_store(&["#112233", "#445566"])).unwrap();
-        assert_eq!(peek.on_alt_down(), PeekTransition::Hide);
+        assert_eq!(peek.on_alt_down(), PeekTransition::ShowMenus);
         assert_eq!(mode, OverlayMode::Picker);
         assert_eq!(view.colors.len(), 2);
-        assert_eq!(peek.on_alt_up(), PeekTransition::Restore);
+        assert_eq!(peek.on_alt_up(), PeekTransition::HideMenus);
         assert_eq!(mode, OverlayMode::Picker);
         assert_eq!(view.colors.len(), 2);
     }
 
     #[test]
-    fn peek_hidden_clicks_bypass_hidden_panel_and_loupe() {
+    fn peek_menu_keyboard_shortcuts_are_gated_by_visibility_and_allow_alt_while_visible() {
+        for vk in [
+            VK_TAB_CODE,
+            VK_LEFT_CODE,
+            VK_UP_CODE,
+            VK_RIGHT_CODE,
+            VK_DOWN_CODE,
+            VK_ENTER_CODE,
+            VK_SPACE_CODE,
+            0x48,
+            0x41,
+            0x31,
+        ] {
+            assert_eq!(
+                map_overlay_key_for_mode_with_menus(
+                    OverlayMode::Picker,
+                    false,
+                    vk,
+                    false,
+                    false,
+                    false,
+                    false,
+                ),
+                None,
+                "menu-only Picker key {vk:#x} is ignored while menus are hidden"
+            );
+            assert_eq!(
+                map_overlay_key_for_mode_with_menus(
+                    OverlayMode::Harmony,
+                    false,
+                    vk,
+                    false,
+                    false,
+                    true,
+                    false,
+                ),
+                None,
+                "menu-only Harmony key {vk:#x} is ignored while menus are hidden"
+            );
+        }
+        assert_eq!(
+            map_overlay_key_for_mode_with_menus(
+                OverlayMode::Picker,
+                false,
+                VK_ESCAPE_CODE,
+                false,
+                false,
+                false,
+                false,
+            ),
+            Some(OverlayKey::GlobalCancel),
+            "Esc still closes the overlay while menus are hidden"
+        );
+        assert_eq!(
+            map_overlay_key_for_mode_with_menus(
+                OverlayMode::Harmony,
+                false,
+                VK_ESCAPE_CODE,
+                false,
+                false,
+                true,
+                false,
+            ),
+            Some(OverlayKey::GlobalCancel),
+            "Esc still closes while Harmony menus are hidden"
+        );
+
+        assert_eq!(
+            map_overlay_key_for_mode_with_menus(
+                OverlayMode::Picker,
+                true,
+                0x48,
+                false,
+                false,
+                true,
+                false,
+            ),
+            Some(OverlayKey::ToggleHarmony),
+            "H works while Alt is held and menus are visible"
+        );
+        assert_eq!(
+            map_overlay_key_for_mode_with_menus(
+                OverlayMode::Picker,
+                true,
+                VK_TAB_CODE,
+                false,
+                false,
+                true,
+                false,
+            ),
+            Some(OverlayKey::CyclePalette(1))
+        );
+        assert_eq!(
+            map_overlay_key_for_mode_with_menus(
+                OverlayMode::Harmony,
+                true,
+                VK_TAB_CODE,
+                true,
+                false,
+                true,
+                false,
+            ),
+            Some(OverlayKey::CycleScheme(-1))
+        );
+        assert_eq!(
+            map_overlay_key_for_mode_with_menus(
+                OverlayMode::Picker,
+                true,
+                VK_ENTER_CODE,
+                false,
+                false,
+                true,
+                false,
+            ),
+            Some(OverlayKey::CopySelected)
+        );
+        assert_eq!(
+            map_overlay_key_for_mode_with_menus(
+                OverlayMode::Harmony,
+                true,
+                0x41,
+                false,
+                false,
+                true,
+                false,
+            ),
+            Some(OverlayKey::AppendToPalette)
+        );
+        assert_eq!(
+            map_overlay_key_for_mode_with_menus(
+                OverlayMode::Picker,
+                true,
+                0x31,
+                false,
+                false,
+                true,
+                false,
+            ),
+            Some(OverlayKey::CopyIndex(0))
+        );
+        assert_eq!(
+            map_overlay_key_for_mode_with_menus(
+                OverlayMode::Picker,
+                true,
+                VK_ESCAPE_CODE,
+                false,
+                false,
+                true,
+                false,
+            ),
+            Some(OverlayKey::Close)
+        );
+        assert_eq!(
+            map_overlay_key_for_mode_with_menus(
+                OverlayMode::Harmony,
+                true,
+                VK_ESCAPE_CODE,
+                false,
+                false,
+                true,
+                false,
+            ),
+            Some(OverlayKey::Back)
+        );
+        assert_eq!(
+            map_overlay_key_for_mode_with_menus(
+                OverlayMode::Picker,
+                true,
+                0x48,
+                false,
+                true,
+                true,
+                false,
+            ),
+            None,
+            "Ctrl still blocks overlay shortcuts while menus are visible"
+        );
+        assert_eq!(
+            map_overlay_key_for_mode_with_menus(
+                OverlayMode::Picker,
+                true,
+                VK_DOWN_CODE,
+                false,
+                false,
+                true,
+                true,
+            ),
+            None,
+            "Win still blocks overlay shortcuts while menus are visible"
+        );
+    }
+
+    #[test]
+    fn peek_menus_hidden_clicks_bypass_hidden_panel_and_loupe() {
         for hit in [
             HarmonyPanelHit::Token(2),
             HarmonyPanelHit::Reference,
@@ -7867,7 +8143,7 @@ mod tests {
                 assert_eq!(
                     classify_peek_harmony_click(true, hit, inside_loupe),
                     HarmonyClickAction::SampleReference,
-                    "hidden Harmony clicks sample the real screen"
+                    "hidden-menu Harmony clicks sample the visible screen"
                 );
             }
         }
@@ -7882,7 +8158,7 @@ mod tests {
                 assert_eq!(
                     classify_peek_overlay_click(true, hit, inside_loupe),
                     OverlayClickAction::SamplePixel,
-                    "hidden Picker clicks sample the real screen"
+                    "hidden-menu Picker clicks sample the visible screen"
                 );
             }
         }
@@ -7891,7 +8167,7 @@ mod tests {
         assert_eq!(
             classify_peek_overlay_click(false, PalettePanelHit::Swatch(3), true),
             OverlayClickAction::CopySwatch(3),
-            "visible click classification is unchanged"
+            "visible-menu click classification is unchanged"
         );
         assert_eq!(
             classify_peek_overlay_click(false, PalettePanelHit::Outside, false),
@@ -7900,7 +8176,7 @@ mod tests {
         assert_eq!(
             classify_peek_harmony_click(false, HarmonyPanelHit::Token(2), false),
             HarmonyClickAction::SelectReference(2),
-            "visible Harmony click classification is unchanged"
+            "visible-menu Harmony click classification is unchanged"
         );
         assert_eq!(
             classify_peek_harmony_click(false, HarmonyPanelHit::Outside, true),
@@ -8927,11 +9203,11 @@ mod tests {
         );
         assert_eq!(
             crate::i18n::tr(Lang::En, crate::i18n::OVERLAY_HARMONY_HINT),
-            "Tab scheme · arrows ref. · Enter copy · A add all · H/Esc back · Alt: peek"
+            "Tab scheme · arrows ref. · Enter copy · A add all · H/Esc back · Alt: menus"
         );
         assert_eq!(
             crate::i18n::tr(Lang::Es, crate::i18n::OVERLAY_HARMONY_HINT),
-            "Tab esquema · flechas ref. · Intro copiar · A añadir · H/Esc volver · Alt: ver"
+            "Tab esquema · flechas ref. · Intro copiar · A añadir · H/Esc volver · Alt: menús"
         );
     }
 
