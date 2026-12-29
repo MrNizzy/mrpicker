@@ -229,7 +229,7 @@ L36 (user): same request verbatim as S18 (research + design first; no coding unt
 | T13b | Expressive Canvas: Settings window and ColorPicker restyled (settings_window.rs, color_picker.rs, ui.rs, look.rs) + tests | S19, S21, S22 | gentle-ai-worker | 57208c4 |
 | T13d | Parent visual verification, docs/screenshots/manifest/local zip for expressive 0.2.0 | S19, S21, S22, S10 | deferred | 11004bd |
 | T13e | Harmony screen click samples pixel as new reference base and regenerates tokens staying in Harmony + tests | S23, S20, S22 | inline | 404db6e |
-| T13f | Hold Alt peek: hide dim/loupe/card while held, restore on release, direct screen-click sampling while hidden + tests/i18n | S24, S22 | gentle-ai-worker | 22c5e0c |
+| T13f | Hold Alt peek: hide dim/loupe/card while held, restore on release, direct screen-click sampling while hidden + tests/i18n | S24, S22 | gentle-ai-worker | 22c5e0c + fix 59c8832 |
 
 L37 (answers): harmony key = "H"; picker = "Ambos con toggle OKLCH / HSV"; patterns = "Rueda + tonal + neutro + contraste (recomendado)" (10 schemes, CVD later); apply = "A agrega al target (recomendado)". Design doc updated (docs/design/harmony-and-ui-kit.md); no code yet, awaiting go-ahead.
 
@@ -260,3 +260,5 @@ L49 (user feedback): "Podríamos hacer que para mostrar la pantalla mantener la 
 L49 (evidence): T13e Harmony screen-click sampling: clicks outside the Harmony card/loupe sample the screen pixel as new reference base and regenerate tokens while staying in Harmony; card/loupe clicks consumed; no copy/history/auto-save on that click. classify_harmony_click updated with inside_loupe + SampleReference; README/design updated; 312 tests pass, clippy clean; visual smoke on two-colour synthetic test confirmed reference switched to sampled colour and Harmony stayed open.
 
 L50 (evidence): T13f hold-Alt peek: fresh Alt keydown hides dim/loupe/panel (clean screen), keyup restores exact overlay state and repaints; hotkey Alt release + auto-repeat ignored; hidden moves skip UI, hidden clicks sample directly (Picker sample/save/close; Harmony reference promote stay-open); EN/ES hints include Alt: peek; 315 tests pass, clippy clean; synthetic two-colour visual smoke verified hidden clean screen, restored overlay, and hidden-click Harmony reference #e11d48. Package rebuilt: zip 684,649 bytes sha256 8f796616f59de810a7563989fb6dc46cbff4875e93ecfc45cda5481abe91e2a0. Local only (L32).
+
+L51 (evidence): T13f RDD review approved after one bounded correction (fix 59c8832, live screen sampling while peek hidden via sample_screen_pixel; validated: changing visible screen red->green during Alt peek sampled #22c55e not the frozen red; picker/Harmony both use live capture when hidden, frozen frame when visible); 315 tests, clippy clean; zip rebuilt (final local package below). Advisory findings R2-001..R2-004, R3-002, R3-003 informational/deferred.
