@@ -17,8 +17,9 @@ pub const FOCUS_AUTOSTART: usize = 4;
 pub const FOCUS_LANG_SYSTEM: usize = 5;
 pub const FOCUS_LANG_ENGLISH: usize = 6;
 pub const FOCUS_LANG_SPANISH: usize = 7;
-pub const FOCUS_CLEAR_HISTORY: usize = 8;
-pub const CONTROL_COUNT: usize = 9;
+pub const FOCUS_LANG_KOREAN: usize = 8;
+pub const FOCUS_CLEAR_HISTORY: usize = 9;
+pub const CONTROL_COUNT: usize = 10;
 
 pub const HISTORY_COLUMNS: usize = 5;
 pub const HISTORY_ROWS: usize = 4;
@@ -154,7 +155,7 @@ pub fn language_title_rect() -> UiRect {
 }
 
 pub fn language_segment_rect(index: usize) -> UiRect {
-    UiRect::new(303 + index as i32 * 72, 384, 68, 30)
+    UiRect::new(302 + index as i32 * 54, 384, 52, 30)
 }
 
 pub fn history_card_rect() -> UiRect {
@@ -263,6 +264,7 @@ pub fn language_control_index(choice: LanguageChoice) -> usize {
             LanguageChoice::System => 0,
             LanguageChoice::English => 1,
             LanguageChoice::Spanish => 2,
+            LanguageChoice::Korean => 3,
         }
 }
 
@@ -271,6 +273,7 @@ pub fn language_for_control(index: usize) -> Option<LanguageChoice> {
         FOCUS_LANG_SYSTEM => Some(LanguageChoice::System),
         FOCUS_LANG_ENGLISH => Some(LanguageChoice::English),
         FOCUS_LANG_SPANISH => Some(LanguageChoice::Spanish),
+        FOCUS_LANG_KOREAN => Some(LanguageChoice::Korean),
         _ => None,
     }
 }
@@ -287,7 +290,7 @@ pub fn hit_test(x: i32, y: i32, history_len: usize) -> HitTarget {
     if autostart_hit_rect().contains(x, y) {
         return HitTarget::Control(FOCUS_AUTOSTART);
     }
-    for index in 0..3 {
+    for index in 0..4 {
         if language_segment_rect(index).contains(x, y) {
             return HitTarget::Control(FOCUS_LANG_SYSTEM + index);
         }
@@ -319,6 +322,9 @@ pub fn control_action(target: HitTarget) -> ControlAction {
         }
         HitTarget::Control(FOCUS_LANG_SPANISH) => {
             ControlAction::SetLanguage(LanguageChoice::Spanish)
+        }
+        HitTarget::Control(FOCUS_LANG_KOREAN) => {
+            ControlAction::SetLanguage(LanguageChoice::Korean)
         }
         HitTarget::Control(FOCUS_CLEAR_HISTORY) => ControlAction::ClearHistory,
         HitTarget::HistoryTile(_) => ControlAction::CopyHistory,
@@ -352,14 +358,15 @@ pub fn arrow_action(current: usize, arrow: Arrow) -> NavAction {
     if let Some(choice) = language_for_control(current) {
         let index = language_control_index(choice) - FOCUS_LANG_SYSTEM;
         let next = if backwards {
-            (index + 2) % 3
+            (index + 3) % 4
         } else {
-            (index + 1) % 3
+            (index + 1) % 4
         };
         let choices = [
             LanguageChoice::System,
             LanguageChoice::English,
             LanguageChoice::Spanish,
+            LanguageChoice::Korean,
         ];
         return NavAction::ChooseLanguage {
             focus: FOCUS_LANG_SYSTEM + next,
@@ -419,7 +426,7 @@ mod platform {
         HISTORY_SECTION, HOTKEY_CANCELLED, HOTKEY_ERROR_CONFLICT, HOTKEY_ERROR_FAILED,
         HOTKEY_ERROR_MISSING_MODIFIER, HOTKEY_ERROR_MODIFIER_ONLY, HOTKEY_ERROR_RESTORE,
         HOTKEY_ERROR_RESERVED_KEY, HOTKEY_ERROR_UNSUPPORTED_KEY, HOTKEY_HINT, HOTKEY_SECTION,
-        LANGUAGE_ENGLISH, LANGUAGE_SECTION, LANGUAGE_SPANISH, LANGUAGE_SYSTEM, STATUS_SAVED,
+        LANGUAGE_ENGLISH, LANGUAGE_KOREAN, LANGUAGE_SECTION, LANGUAGE_SPANISH, LANGUAGE_SYSTEM, STATUS_SAVED,
         STATUS_SAVE_FAILED,
     };
     use std::ffi::c_void;
@@ -1426,6 +1433,7 @@ mod platform {
             (LanguageChoice::System, LANGUAGE_SYSTEM),
             (LanguageChoice::English, LANGUAGE_ENGLISH),
             (LanguageChoice::Spanish, LANGUAGE_SPANISH),
+            (LanguageChoice::Korean, LANGUAGE_KOREAN),
         ];
         for (index, (choice, key)) in choices.into_iter().enumerate() {
             let segment = language_segment_rect(index);
@@ -2044,6 +2052,7 @@ mod tests {
             LanguageChoice::System,
             LanguageChoice::English,
             LanguageChoice::Spanish,
+            LanguageChoice::Korean,
         ]
         .into_iter()
         .enumerate()
@@ -2128,7 +2137,7 @@ mod tests {
             hit_test(label.left + 4, label.top + 4, 20),
             HitTarget::Control(FOCUS_AUTOSTART)
         );
-        for index in 0..3 {
+        for index in 0..4 {
             let segment = language_segment_rect(index);
             assert_eq!(
                 hit_test(segment.left + 4, segment.top + 4, 20),
@@ -2165,7 +2174,7 @@ mod tests {
         assert_eq!(tab_focus(FOCUS_RECORDER, false), FOCUS_FORMAT_HEX);
         assert_eq!(tab_focus(FOCUS_CLEAR_HISTORY, false), FOCUS_RECORDER);
         assert_eq!(tab_focus(FOCUS_RECORDER, true), FOCUS_CLEAR_HISTORY);
-        assert_eq!(tab_focus(FOCUS_CLEAR_HISTORY, true), FOCUS_LANG_SPANISH);
+        assert_eq!(tab_focus(FOCUS_CLEAR_HISTORY, true), FOCUS_LANG_KOREAN);
 
         assert_eq!(
             arrow_action(FOCUS_FORMAT_HEX, Arrow::Right),
@@ -2191,8 +2200,8 @@ mod tests {
         assert_eq!(
             arrow_action(FOCUS_LANG_SYSTEM, Arrow::Left),
             NavAction::ChooseLanguage {
-                focus: FOCUS_LANG_SPANISH,
-                choice: LanguageChoice::Spanish
+                focus: FOCUS_LANG_KOREAN,
+                choice: LanguageChoice::Korean
             }
         );
         assert_eq!(
@@ -2204,6 +2213,13 @@ mod tests {
         );
         assert_eq!(
             arrow_action(FOCUS_LANG_SPANISH, Arrow::Right),
+            NavAction::ChooseLanguage {
+                focus: FOCUS_LANG_KOREAN,
+                choice: LanguageChoice::Korean
+            }
+        );
+        assert_eq!(
+            arrow_action(FOCUS_LANG_KOREAN, Arrow::Right),
             NavAction::ChooseLanguage {
                 focus: FOCUS_LANG_SYSTEM,
                 choice: LanguageChoice::System
@@ -2260,6 +2276,10 @@ mod tests {
         assert_eq!(
             control_action(HitTarget::Control(FOCUS_LANG_SPANISH)),
             ControlAction::SetLanguage(LanguageChoice::Spanish)
+        );
+        assert_eq!(
+            control_action(HitTarget::Control(FOCUS_LANG_KOREAN)),
+            ControlAction::SetLanguage(LanguageChoice::Korean)
         );
         assert_eq!(
             control_action(HitTarget::Control(FOCUS_CLEAR_HISTORY)),

@@ -1,4 +1,4 @@
-//! Small embedded string tables (English + Spanish) with English fallback,
+//! Small embedded string tables (English, Spanish and Korean) with English fallback,
 //! plus the language resolution rule used by the settings window and tray.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -6,6 +6,7 @@ pub enum Lang {
     #[default]
     En,
     Es,
+    Ko,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -13,6 +14,7 @@ pub enum LanguageChoice {
     System,
     English,
     Spanish,
+    Korean,
 }
 
 pub const TRAY_PICK: &str = "tray.pick";
@@ -44,6 +46,7 @@ pub const LANGUAGE_SECTION: &str = "language.section";
 pub const LANGUAGE_SYSTEM: &str = "language.system";
 pub const LANGUAGE_ENGLISH: &str = "language.english";
 pub const LANGUAGE_SPANISH: &str = "language.spanish";
+pub const LANGUAGE_KOREAN: &str = "language.korean";
 
 pub const HISTORY_SECTION: &str = "history.section";
 pub const HISTORY_CLEAR: &str = "history.clear";
@@ -91,6 +94,7 @@ const EN_TABLE: &[(&str, &str)] = &[
     (LANGUAGE_SYSTEM, "System"),
     (LANGUAGE_ENGLISH, "English"),
     (LANGUAGE_SPANISH, "Español"),
+    (LANGUAGE_KOREAN, "한국어"),
     (HISTORY_SECTION, "History"),
     (HISTORY_CLEAR, "Clear"),
     (HISTORY_EMPTY, "No colours yet"),
@@ -135,6 +139,7 @@ const ES_TABLE: &[(&str, &str)] = &[
     (LANGUAGE_SYSTEM, "Sistema"),
     (LANGUAGE_ENGLISH, "Inglés"),
     (LANGUAGE_SPANISH, "Español"),
+    (LANGUAGE_KOREAN, "한국어"),
     (HISTORY_SECTION, "Historial"),
     (HISTORY_CLEAR, "Borrar"),
     (HISTORY_EMPTY, "Aún no hay colores"),
@@ -152,10 +157,56 @@ const ES_TABLE: &[(&str, &str)] = &[
     (OVERLAY_COPY_FAILED, "Error al copiar"),
 ];
 
+const KO_TABLE: &[(&str, &str)] = &[
+    (TRAY_PICK, "색상 선택"),
+    (TRAY_SETTINGS, "설정"),
+    (TRAY_QUIT, "종료"),
+    (TRAY_HOTKEY_CONFLICT, "{} 단축키는 이미 사용 중입니다. 트레이 메뉴에서 색상을 선택하거나 설정에서 다른 단축키를 지정하세요."),
+    (HOTKEY_SECTION, "단축키"),
+    (HOTKEY_HINT, "입력란을 클릭한 후 새 키 조합을 누르세요. Esc 키로 취소할 수 있습니다."),
+    (HOTKEY_RECORDING, "키 조합을 누르세요… (Esc 키로 취소)"),
+    (HOTKEY_ERROR_MISSING_MODIFIER, "Ctrl, Alt, Shift 또는 Win 키와 다른 키를 함께 누르세요."),
+    (HOTKEY_ERROR_UNSUPPORTED_KEY, "이 키는 단축키로 사용할 수 없습니다."),
+    (HOTKEY_ERROR_RESERVED_KEY, "예약된 키입니다."),
+    (HOTKEY_ERROR_MODIFIER_ONLY, "보조 키를 누른 상태에서 다른 키를 누르세요."),
+    (HOTKEY_ERROR_CONFLICT, "다른 앱에서 이 단축키를 사용 중입니다."),
+    (HOTKEY_ERROR_FAILED, "단축키를 등록할 수 없습니다(오류 {})."),
+    (HOTKEY_ERROR_RESTORE, "이전 단축키를 복원할 수 없습니다."),
+    (HOTKEY_CANCELLED, "입력 취소됨."),
+    (FORMAT_SECTION, "기본 형식"),
+    (FORMAT_HEX, "HEX"),
+    (FORMAT_RGB, "RGB"),
+    (FORMAT_HSL, "HSL"),
+    (AUTOSTART_LABEL, "Windows 시작 시 실행"),
+    (AUTOSTART_ERROR, "자동 시작 설정을 변경할 수 없습니다: {}"),
+    (LANGUAGE_SECTION, "언어"),
+    (LANGUAGE_SYSTEM, "시스템"),
+    (LANGUAGE_ENGLISH, "English"),
+    (LANGUAGE_SPANISH, "Español"),
+    (LANGUAGE_KOREAN, "한국어"),
+    (HISTORY_SECTION, "기록"),
+    (HISTORY_CLEAR, "지우기"),
+    (HISTORY_EMPTY, "아직 색상 기록이 없습니다"),
+    (HISTORY_CLEARED, "기록을 지웠습니다"),
+    (HISTORY_SAVE_FAILED, "기록을 저장할 수 없습니다: {}"),
+    (ABOUT_DESCRIPTION, "rustyfiles용 빠른 색상 선택 추가 기능입니다."),
+    (ABOUT_VERSION_FORMAT, "mrpicker {} — MIT"),
+    (HEADER_SUBTITLE_FORMAT, "v{} · MIT"),
+    (BEHAVIOUR_SECTION, "동작"),
+    (HISTORY_COPIED_FORMAT, "{} 복사됨"),
+    (HISTORY_COPY_FAILED, "색상을 복사할 수 없습니다"),
+    (STATUS_SAVED, "설정을 저장했습니다"),
+    (STATUS_SAVE_FAILED, "설정을 저장할 수 없습니다: {}"),
+    (OVERLAY_HINT, "클릭하여 복사 · Esc 키로 취소"),
+    (OVERLAY_COPIED, "복사됨"),
+    (OVERLAY_COPY_FAILED, "복사 실패"),
+];
+
 pub fn lookup(lang: Lang, key: &str) -> Option<&'static str> {
     let table = match lang {
         Lang::En => EN_TABLE,
         Lang::Es => ES_TABLE,
+        Lang::Ko => KO_TABLE,
     };
     table
         .iter()
@@ -187,6 +238,7 @@ pub fn parse_language(code: &str) -> Option<Lang> {
     match base.as_str() {
         "en" => Some(Lang::En),
         "es" => Some(Lang::Es),
+        "ko" => Some(Lang::Ko),
         _ => None,
     }
 }
@@ -223,6 +275,7 @@ pub fn language_choice(config_language: Option<&str>) -> LanguageChoice {
     }
     match parse_language(code) {
         Some(Lang::Es) => LanguageChoice::Spanish,
+        Some(Lang::Ko) => LanguageChoice::Korean,
         _ => LanguageChoice::English,
     }
 }
@@ -232,6 +285,7 @@ pub fn language_config_value(choice: LanguageChoice) -> Option<&'static str> {
         LanguageChoice::System => None,
         LanguageChoice::English => Some("en"),
         LanguageChoice::Spanish => Some("es"),
+        LanguageChoice::Korean => Some("ko"),
     }
 }
 
@@ -370,4 +424,21 @@ mod tests {
         assert_eq!(language_config_value(LanguageChoice::English), Some("en"));
         assert_eq!(language_config_value(LanguageChoice::Spanish), Some("es"));
     }
+
+    #[test]
+    fn korean_table_covers_every_english_key_and_preserves_arguments() {
+        assert_eq!(EN_TABLE.len(), KO_TABLE.len());
+        for (key, english) in EN_TABLE {
+            let translated = lookup(Lang::Ko, key).expect(key);
+            assert!(!translated.is_empty());
+            assert_eq!(english.matches("{}").count(), translated.matches("{}").count(), "{key}");
+        }
+        assert_eq!(parse_language("ko-KR"), Some(Lang::Ko));
+        assert_eq!(resolve_lang(None, Some("ko-KR"), Some("en")), Lang::Ko);
+        assert_eq!(resolve_lang(None, None, Some("ko-KR")), Lang::Ko);
+        assert_eq!(language_choice(Some("ko-KR")), LanguageChoice::Korean);
+        assert_eq!(language_config_value(LanguageChoice::Korean), Some("ko"));
+        assert_eq!(tr(Lang::Ko, TRAY_SETTINGS), "설정");
+    }
+
 }
