@@ -267,7 +267,7 @@ const EN_TABLE: &[(&str, &str)] = &[
     (OVERLAY_PALETTE_TARGET_COLOR_FORMAT, "Saving to: {} · {}"),
     (
         OVERLAY_PALETTE_HINT,
-        "Tab palette · arrows · Enter copy · H: harmony · Esc close",
+        "Tab palette · arrows · Enter copy · H: harmony · Esc close · Alt: peek",
     ),
     (OVERLAY_PALETTE_EMPTY, "This palette has no colours yet"),
     (OVERLAY_PALETTE_COPY_FAILED, "Could not copy the colour"),
@@ -278,7 +278,7 @@ const EN_TABLE: &[(&str, &str)] = &[
     (OVERLAY_SAVE_FAILED, "Could not save palette"),
     (
         OVERLAY_HARMONY_HINT,
-        "Tab scheme · arrows reference · Enter copy · A add all · H/Esc back",
+        "Tab scheme · arrows ref. · Enter copy · A add all · H/Esc back · Alt: peek",
     ),
     (OVERLAY_HARMONY_TITLE, "Harmony"),
     (
@@ -462,7 +462,7 @@ const ES_TABLE: &[(&str, &str)] = &[
     (OVERLAY_PALETTE_TARGET_COLOR_FORMAT, "Guardando en: {} · {}"),
     (
         OVERLAY_PALETTE_HINT,
-        "Tab paleta · flechas · Intro copiar · H: armonía · Esc cerrar",
+        "Tab paleta · flechas · Intro copiar · H: armonía · Esc cerrar · Alt: ver",
     ),
     (OVERLAY_PALETTE_EMPTY, "Esta paleta aún no tiene colores"),
     (OVERLAY_PALETTE_COPY_FAILED, "No se pudo copiar el color"),
@@ -473,7 +473,7 @@ const ES_TABLE: &[(&str, &str)] = &[
     (OVERLAY_SAVE_FAILED, "No se pudo guardar la paleta"),
     (
         OVERLAY_HARMONY_HINT,
-        "Tab esquema · flechas referencia · Intro copiar · A añadir · H/Esc volver",
+        "Tab esquema · flechas ref. · Intro copiar · A añadir · H/Esc volver · Alt: ver",
     ),
     (OVERLAY_HARMONY_TITLE, "Armonía"),
     (
@@ -867,11 +867,11 @@ mod tests {
     fn overlay_palette_strings_are_localized_and_fallback_works() {
         assert_eq!(
             tr(Lang::En, OVERLAY_PALETTE_HINT),
-            "Tab palette · arrows · Enter copy · H: harmony · Esc close"
+            "Tab palette · arrows · Enter copy · H: harmony · Esc close · Alt: peek"
         );
         assert_eq!(
             tr(Lang::Es, OVERLAY_PALETTE_HINT),
-            "Tab paleta · flechas · Intro copiar · H: armonía · Esc cerrar"
+            "Tab paleta · flechas · Intro copiar · H: armonía · Esc cerrar · Alt: ver"
         );
         assert_eq!(
             tr(Lang::En, OVERLAY_PALETTE_EMPTY),
@@ -1277,11 +1277,11 @@ mod tests {
         }
         assert_eq!(
             tr(Lang::En, OVERLAY_HARMONY_HINT),
-            "Tab scheme · arrows reference · Enter copy · A add all · H/Esc back"
+            "Tab scheme · arrows ref. · Enter copy · A add all · H/Esc back · Alt: peek"
         );
         assert_eq!(
             tr(Lang::Es, OVERLAY_HARMONY_HINT),
-            "Tab esquema · flechas referencia · Intro copiar · A añadir · H/Esc volver"
+            "Tab esquema · flechas ref. · Intro copiar · A añadir · H/Esc volver · Alt: ver"
         );
         assert_eq!(tr(Lang::En, OVERLAY_HARMONY_TITLE), "Harmony");
         assert_eq!(tr(Lang::Es, OVERLAY_HARMONY_TITLE), "Armonía");

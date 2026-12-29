@@ -292,6 +292,12 @@ $env:MRPICKER_MULTI_INSTANCE = "1"
    clicking the screen outside the Harmony card and loupe samples that pixel as
    the new reference colour and keeps Harmony open; `H` or `Esc` returns to the
    palette panel.
+
+   Hold `Alt` while the overlay is open to temporarily hide the dim overlay,
+   loupe and card so you can see the real screen; release `Alt` to restore the
+   same picker/palette/Harmony state. While hidden, a screen click samples
+   directly: in Harmony it promotes the sampled colour to the new reference and
+   stays open; in the palette view it performs the normal pick, save and close.
 5. Left-click the screen outside the panel and loupe to sample the pixel: it is
    copied, added to history and auto-saved to the target palette, then the
    overlay confirms for ~1.2 s (`Copied #rrggbb · Saved to Default`, `· Already

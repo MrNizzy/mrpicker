@@ -60,6 +60,9 @@ pub const VK_LEFT_CODE: u32 = 0x25;
 pub const VK_UP_CODE: u32 = 0x26;
 pub const VK_RIGHT_CODE: u32 = 0x27;
 pub const VK_DOWN_CODE: u32 = 0x28;
+pub const VK_MENU_CODE: u32 = 0x12;
+pub const VK_LMENU_CODE: u32 = 0xA4;
+pub const VK_RMENU_CODE: u32 = 0xA5;
 
 // Unified stationary palette panel: expressive rounded card with an 8-column
 // x 4-row page grid (32 swatches, two pages for the 64-colour palette cap).
@@ -993,6 +996,60 @@ pub enum OverlayMode {
     Harmony,
 }
 
+/// Pure state machine for the hold-Alt "peek" gesture. A fresh Alt keydown
+/// observed while the overlay hook is active hides the overlay; key auto-repeat
+/// is ignored while Alt remains down, and an Alt keyup only restores when that
+/// keydown was seen (so the Alt release from the original Ctrl+Alt+C hotkey is
+/// ignored).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PeekState {
+    alt_down_seen: bool,
+    hidden: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PeekTransition {
+    None,
+    Hide,
+    Restore,
+}
+
+impl PeekState {
+    pub fn is_hidden(&self) -> bool {
+        self.hidden
+    }
+
+    pub fn alt_down_seen(&self) -> bool {
+        self.alt_down_seen
+    }
+
+    pub fn on_alt_down(&mut self) -> PeekTransition {
+        if self.alt_down_seen {
+            return PeekTransition::None;
+        }
+        self.alt_down_seen = true;
+        if self.hidden {
+            PeekTransition::None
+        } else {
+            self.hidden = true;
+            PeekTransition::Hide
+        }
+    }
+
+    pub fn on_alt_up(&mut self) -> PeekTransition {
+        if !self.alt_down_seen {
+            return PeekTransition::None;
+        }
+        self.alt_down_seen = false;
+        if self.hidden {
+            self.hidden = false;
+            PeekTransition::Restore
+        } else {
+            PeekTransition::None
+        }
+    }
+}
+
 /// Keyboard action while the pick overlay is open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OverlayKey {
@@ -1184,6 +1241,20 @@ pub fn classify_overlay_click(
                 OverlayClickAction::SamplePixel
             }
         }
+    }
+}
+
+/// Click classification while the overlay is hidden for Alt peek: invisible
+/// panel and loupe hit tests are bypassed and the real screen pixel is sampled.
+pub fn classify_peek_overlay_click(
+    hidden: bool,
+    panel_hit: PalettePanelHit,
+    inside_loupe: bool,
+) -> OverlayClickAction {
+    if hidden {
+        OverlayClickAction::SamplePixel
+    } else {
+        classify_overlay_click(panel_hit, inside_loupe)
     }
 }
 
@@ -1613,6 +1684,20 @@ pub fn classify_harmony_click(hit: HarmonyPanelHit, inside_loupe: bool) -> Harmo
                 HarmonyClickAction::SampleReference
             }
         }
+    }
+}
+
+/// Click classification in Harmony mode while hidden for Alt peek: invisible
+/// card and loupe hits are bypassed and the screen pixel becomes the reference.
+pub fn classify_peek_harmony_click(
+    hidden: bool,
+    hit: HarmonyPanelHit,
+    inside_loupe: bool,
+) -> HarmonyClickAction {
+    if hidden {
+        HarmonyClickAction::SampleReference
+    } else {
+        classify_harmony_click(hit, inside_loupe)
     }
 }
 
@@ -3114,6 +3199,8 @@ const WM_APP_OVERLAY_CANCEL: u32 = windows::Win32::UI::WindowsAndMessaging::WM_A
 const WM_APP_OVERLAY_CYCLE: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 0x23;
 #[cfg(windows)]
 const WM_APP_OVERLAY_KEY: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 0x24;
+#[cfg(windows)]
+const WM_APP_OVERLAY_PEEK: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 0x25;
 
 #[cfg(windows)]
 pub use platform::pick_once;
@@ -3146,12 +3233,13 @@ pub(crate) mod platform {
         CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
         GetCursorPos, GetMessageW, GetWindowLongPtrW, HHOOK, HMENU, IDC_CROSS, KBDLLHOOKSTRUCT,
         KillTimer, LoadCursorW, MA_NOACTIVATE, MSLLHOOKSTRUCT, MSG, PostMessageW, PostQuitMessage,
-        RegisterClassExW, SW_SHOWNOACTIVATE, SetTimer, SetWindowLongPtrW, SetWindowsHookExW,
-        ShowWindow, TranslateMessage, UnhookWindowsHookEx, UpdateLayeredWindow, ULW_ALPHA,
-        WH_KEYBOARD_LL, WH_MOUSE_LL, WINDOW_EX_STYLE, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-        WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP, GWLP_USERDATA, WM_ERASEBKGND, WM_KEYDOWN,
-        WM_LBUTTONDOWN, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE,
-        WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_TIMER,
+        RegisterClassExW, SW_HIDE, SW_SHOWNOACTIVATE, SetTimer, SetWindowLongPtrW,
+        SetWindowsHookExW, ShowWindow, TranslateMessage, UnhookWindowsHookEx,
+        UpdateLayeredWindow, ULW_ALPHA, WH_KEYBOARD_LL, WH_MOUSE_LL, WINDOW_EX_STYLE,
+        WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+        WS_POPUP, GWLP_USERDATA, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN,
+        WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE, WM_RBUTTONDOWN,
+        WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER,
     };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::core::w;
@@ -4922,6 +5010,7 @@ pub(crate) mod platform {
         last_copied_palette_swatch: Option<Rgb>,
         panel_pointer_inside: bool,
         mode: OverlayMode,
+        peek: PeekState,
         harmony_state: Option<HarmonyState>,
         harmony_hover: HarmonyHover,
         harmony_surface: Option<HarmonyPanelSurface>,
@@ -5097,6 +5186,9 @@ pub(crate) mod platform {
         }
 
         fn update_palette_panel(&mut self) {
+            if self.peek.is_hidden() {
+                return;
+            }
             let view = self.current_view();
             let count = view.colors.len().min(PANEL_MAX_SWATCHES);
             if self.panel_view != view {
@@ -5192,6 +5284,9 @@ pub(crate) mod platform {
         }
 
         fn update_harmony_panel(&mut self) {
+            if self.peek.is_hidden() {
+                return;
+            }
             let Some(state) = self.harmony_state.as_ref() else {
                 return;
             };
@@ -5718,8 +5813,116 @@ pub(crate) mod platform {
             }
         }
 
+        fn on_peek_event(&mut self, alt_down: bool) {
+            if alt_down {
+                if self.confirmation.active {
+                    return;
+                }
+                if self.peek.on_alt_down() == PeekTransition::Hide {
+                    self.hide_for_peek();
+                }
+            } else if self.peek.on_alt_up() == PeekTransition::Restore {
+                self.restore_from_peek();
+            }
+        }
+
+        fn hide_for_peek(&mut self) {
+            self.stop_timer();
+            self.panel_hover.reset();
+            self.harmony_hover.reset();
+            self.panel_pointer_inside = false;
+            self.panel_rendered = None;
+            self.harmony_rendered = None;
+            self.panel_visible = false;
+            for hwnd in [self.dim_hwnd, self.loupe_hwnd, self.panel_hwnd] {
+                if !hwnd.0.is_null() {
+                    unsafe {
+                        let _ = ShowWindow(hwnd, SW_HIDE);
+                    }
+                }
+            }
+        }
+
+        fn restore_from_peek(&mut self) {
+            self.panel_hover.reset();
+            self.harmony_hover.reset();
+            self.panel_rendered = None;
+            self.harmony_rendered = None;
+            self.panel_visible = false;
+            self.update_panel_pointer_state(self.pending_cursor);
+            if !self.dim_hwnd.0.is_null() {
+                let _ = self.dim_surface.present(
+                    self.dim_hwnd,
+                    (self.virtual_rect.left, self.virtual_rect.top),
+                    (self.virtual_rect.width, self.virtual_rect.height),
+                );
+            }
+            self.redraw(true);
+            if !self.dim_hwnd.0.is_null() {
+                unsafe {
+                    let _ = ShowWindow(self.dim_hwnd, SW_SHOWNOACTIVATE);
+                }
+            }
+            if !self.loupe_hwnd.0.is_null() {
+                unsafe {
+                    let _ = ShowWindow(self.loupe_hwnd, SW_SHOWNOACTIVATE);
+                }
+            }
+            self.update_panel();
+        }
+
+        fn sample_picker_pixel(&mut self, point: (i32, i32)) {
+            if self.panel_hover.reset() {
+                self.update_panel();
+            }
+            let Some(color) = self.frame.sample(point.0, point.1) else {
+                self.cancel();
+                return;
+            };
+            let copied = self.copy_color(color);
+            let palette_name = self
+                .palettes
+                .active_palette()
+                .map(|palette| palette.name.clone());
+            let save_outcome = save_picked_color(&mut self.palettes, color, |store| {
+                store.save_to_env()
+            });
+            let saved_name = palette_name.unwrap_or_else(|| {
+                self.palettes
+                    .active_palette()
+                    .map(|palette| palette.name.clone())
+                    .unwrap_or_default()
+            });
+            self.stop_timer();
+            self.stop_toast_timer();
+            self.palette_toast = None;
+            self.pending_cursor = point;
+            self.rendered_cursor = point;
+            self.display_color = color;
+            self.last_copied_palette_swatch = None;
+            self.copy_status = Some(if copied {
+                CopyStatus::Copied
+            } else {
+                CopyStatus::CopyFailed
+            });
+            self.save_result = Some((save_outcome, saved_name));
+            self.confirmation.begin();
+            self.outcome = Some(PickOutcome::Picked(color));
+            self.update_panel();
+            self.redraw(true);
+            self.arm_confirmation(CONFIRMATION_MS);
+        }
+
         fn on_pick(&mut self, point: (i32, i32)) {
             if self.mode == OverlayMode::Harmony {
+                if self.peek.is_hidden() {
+                    if classify_peek_harmony_click(true, HarmonyPanelHit::Outside, false)
+                        == HarmonyClickAction::SampleReference
+                    {
+                        self.sample_harmony_reference(point);
+                    }
+                    return;
+                }
                 let hit = match self.harmony_state.as_ref() {
                     Some(state) => harmony_panel_hit_test(
                         point,
@@ -5762,6 +5965,14 @@ pub(crate) mod platform {
             if self.confirmation.active {
                 return;
             }
+            if self.peek.is_hidden() {
+                if classify_peek_overlay_click(true, PalettePanelHit::Outside, false)
+                    == OverlayClickAction::SamplePixel
+                {
+                    self.sample_picker_pixel(point);
+                }
+                return;
+            }
             let count = self.panel_view.colors.len().min(PANEL_MAX_SWATCHES);
             let hit =
                 palette_panel_hit_test(point, self.panel_position, count, self.panel_page);
@@ -5782,48 +5993,9 @@ pub(crate) mod platform {
                     }
                     return;
                 }
-                OverlayClickAction::SamplePixel => {
-                    if self.panel_hover.reset() {
-                        self.update_panel();
-                    }
-                }
+                OverlayClickAction::SamplePixel => {}
             }
-            let Some(color) = self.frame.sample(point.0, point.1) else {
-                self.cancel();
-                return;
-            };
-            let copied = self.copy_color(color);
-            let palette_name = self
-                .palettes
-                .active_palette()
-                .map(|palette| palette.name.clone());
-            let save_outcome = save_picked_color(&mut self.palettes, color, |store| {
-                store.save_to_env()
-            });
-            let saved_name = palette_name.unwrap_or_else(|| {
-                self.palettes
-                    .active_palette()
-                    .map(|palette| palette.name.clone())
-                    .unwrap_or_default()
-            });
-            self.stop_timer();
-            self.stop_toast_timer();
-            self.palette_toast = None;
-            self.pending_cursor = point;
-            self.rendered_cursor = point;
-            self.display_color = color;
-            self.last_copied_palette_swatch = None;
-            self.copy_status = Some(if copied {
-                CopyStatus::Copied
-            } else {
-                CopyStatus::CopyFailed
-            });
-            self.save_result = Some((save_outcome, saved_name));
-            self.confirmation.begin();
-            self.outcome = Some(PickOutcome::Picked(color));
-            self.update_panel();
-            self.redraw(true);
-            self.arm_confirmation(CONFIRMATION_MS);
+            self.sample_picker_pixel(point);
         }
 
         fn cycle_palette(&mut self, direction: i8) {
@@ -5854,6 +6026,8 @@ pub(crate) mod platform {
             self.harmony_surface = None;
             self.harmony_rendered = None;
             self.harmony_hover = HarmonyHover::default();
+            self.panel_visible = false;
+            self.peek = PeekState::default();
             if !self.panel_hwnd.0.is_null() {
                 unsafe {
                     let _ = DestroyWindow(self.panel_hwnd);
@@ -5902,7 +6076,7 @@ pub(crate) mod platform {
                 WM_ERASEBKGND => return LRESULT(1),
                 WM_APP_OVERLAY_MOVE => {
                     MOVE_POSTED.store(false, Ordering::SeqCst);
-                    if runtime.confirmation.active {
+                    if runtime.peek.is_hidden() || runtime.confirmation.active {
                         return LRESULT(0);
                     }
                     let point = unpack_point(PENDING_MOVE.load(Ordering::SeqCst));
@@ -5936,6 +6110,10 @@ pub(crate) mod platform {
                 }
                 WM_APP_OVERLAY_CANCEL => {
                     runtime.cancel();
+                    return LRESULT(0);
+                }
+                WM_APP_OVERLAY_PEEK => {
+                    runtime.on_peek_event(wparam.0 != 0);
                     return LRESULT(0);
                 }
                 WM_TIMER if wparam.0 == TIMER_ID => {
@@ -6042,10 +6220,29 @@ pub(crate) mod platform {
     ) -> LRESULT {
         if code >= 0 && lparam.0 != 0 {
             let message = wparam.0 as u32;
-            if message == WM_KEYDOWN || message == WM_SYSKEYDOWN {
-                let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
-                let active = ACTIVE_OVERLAY.load(Ordering::SeqCst);
-                if active != 0 {
+            let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
+            let active = ACTIVE_OVERLAY.load(Ordering::SeqCst);
+            if active != 0 {
+                let is_alt = matches!(
+                    info.vkCode,
+                    VK_MENU_CODE | VK_LMENU_CODE | VK_RMENU_CODE
+                );
+                if is_alt {
+                    let alt_down = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
+                    let alt_up = message == WM_KEYUP || message == WM_SYSKEYUP;
+                    if alt_down || alt_up {
+                        let target = HWND(active as *mut c_void);
+                        unsafe {
+                            let _ = PostMessageW(
+                                target,
+                                WM_APP_OVERLAY_PEEK,
+                                WPARAM(usize::from(alt_down)),
+                                LPARAM(0),
+                            );
+                        }
+                    }
+                }
+                if message == WM_KEYDOWN || message == WM_SYSKEYDOWN {
                     let down = |vk: i32| unsafe {
                         (GetAsyncKeyState(vk) as u16 & 0x8000) != 0
                     };
@@ -6279,6 +6476,7 @@ pub(crate) mod platform {
             last_copied_palette_swatch: None,
             panel_pointer_inside: initial_pointer_inside,
             mode: OverlayMode::Picker,
+            peek: PeekState::default(),
             harmony_state: None,
             harmony_hover: HarmonyHover::default(),
             harmony_surface: None,
@@ -7587,6 +7785,120 @@ mod tests {
     }
 
     #[test]
+    fn peek_state_ignores_hotkey_release_and_auto_repeat() {
+        let mut peek = PeekState::default();
+        assert!(!peek.is_hidden());
+        assert!(!peek.alt_down_seen());
+        assert_eq!(
+            peek.on_alt_up(),
+            PeekTransition::None,
+            "the Alt release from the activation hotkey is ignored"
+        );
+        assert!(!peek.is_hidden());
+        assert_eq!(peek.on_alt_down(), PeekTransition::Hide);
+        assert!(peek.is_hidden());
+        assert!(peek.alt_down_seen());
+        assert_eq!(
+            peek.on_alt_down(),
+            PeekTransition::None,
+            "Alt auto-repeat does not toggle peek again"
+        );
+        assert!(peek.is_hidden());
+        assert_eq!(peek.on_alt_up(), PeekTransition::Restore);
+        assert!(!peek.is_hidden());
+        assert!(!peek.alt_down_seen());
+        assert_eq!(peek.on_alt_up(), PeekTransition::None);
+        assert_eq!(peek.on_alt_down(), PeekTransition::Hide);
+        assert_eq!(peek.on_alt_down(), PeekTransition::None);
+        assert_eq!(peek.on_alt_up(), PeekTransition::Restore);
+        assert!(!peek.is_hidden());
+    }
+
+    #[test]
+    fn peek_hide_restore_preserves_mode_harmony_and_palette_state() {
+        let mut peek = PeekState::default();
+        let mut mode = OverlayMode::Harmony;
+        let harmony = HarmonyState::new(Rgb::new(51, 102, 204), HarmonyScheme::Triadic);
+        let base = harmony.base();
+        let scheme = harmony.scheme();
+        let selected = harmony.selected_index();
+        assert_eq!(peek.on_alt_down(), PeekTransition::Hide);
+        assert_eq!(mode, OverlayMode::Harmony);
+        assert_eq!(harmony.base(), base);
+        assert_eq!(harmony.scheme(), scheme);
+        assert_eq!(harmony.selected_index(), selected);
+        assert_eq!(peek.on_alt_up(), PeekTransition::Restore);
+        assert_eq!(mode, OverlayMode::Harmony);
+        assert_eq!(harmony.base(), base);
+        assert_eq!(harmony.scheme(), scheme);
+        assert_eq!(harmony.selected_index(), selected);
+
+        mode = OverlayMode::Picker;
+        let view = active_palette_view(&color_store(&["#112233", "#445566"])).unwrap();
+        assert_eq!(peek.on_alt_down(), PeekTransition::Hide);
+        assert_eq!(mode, OverlayMode::Picker);
+        assert_eq!(view.colors.len(), 2);
+        assert_eq!(peek.on_alt_up(), PeekTransition::Restore);
+        assert_eq!(mode, OverlayMode::Picker);
+        assert_eq!(view.colors.len(), 2);
+    }
+
+    #[test]
+    fn peek_hidden_clicks_bypass_hidden_panel_and_loupe() {
+        for hit in [
+            HarmonyPanelHit::Token(2),
+            HarmonyPanelHit::Reference,
+            HarmonyPanelHit::Scheme(1),
+            HarmonyPanelHit::Action(HarmonyAction::AddAll),
+            HarmonyPanelHit::Empty,
+            HarmonyPanelHit::Outside,
+        ] {
+            for inside_loupe in [false, true] {
+                assert_eq!(
+                    classify_peek_harmony_click(true, hit, inside_loupe),
+                    HarmonyClickAction::SampleReference,
+                    "hidden Harmony clicks sample the real screen"
+                );
+            }
+        }
+        assert!(classify_peek_harmony_click(true, HarmonyPanelHit::Outside, false)
+            .keeps_overlay_open());
+        for hit in [
+            PalettePanelHit::Swatch(0),
+            PalettePanelHit::Empty,
+            PalettePanelHit::Outside,
+        ] {
+            for inside_loupe in [false, true] {
+                assert_eq!(
+                    classify_peek_overlay_click(true, hit, inside_loupe),
+                    OverlayClickAction::SamplePixel,
+                    "hidden Picker clicks sample the real screen"
+                );
+            }
+        }
+        assert!(!classify_peek_overlay_click(true, PalettePanelHit::Outside, false)
+            .keeps_overlay_open());
+        assert_eq!(
+            classify_peek_overlay_click(false, PalettePanelHit::Swatch(3), true),
+            OverlayClickAction::CopySwatch(3),
+            "visible click classification is unchanged"
+        );
+        assert_eq!(
+            classify_peek_overlay_click(false, PalettePanelHit::Outside, false),
+            OverlayClickAction::SamplePixel
+        );
+        assert_eq!(
+            classify_peek_harmony_click(false, HarmonyPanelHit::Token(2), false),
+            HarmonyClickAction::SelectReference(2),
+            "visible Harmony click classification is unchanged"
+        );
+        assert_eq!(
+            classify_peek_harmony_click(false, HarmonyPanelHit::Outside, true),
+            HarmonyClickAction::Consume
+        );
+    }
+
+    #[test]
     fn palette_copy_stays_open_toasts_and_records_persisted_history() {
         let rgb = Rgb::new(255, 106, 26);
         let mut history = History::default();
@@ -8605,11 +8917,11 @@ mod tests {
         );
         assert_eq!(
             crate::i18n::tr(Lang::En, crate::i18n::OVERLAY_HARMONY_HINT),
-            "Tab scheme · arrows reference · Enter copy · A add all · H/Esc back"
+            "Tab scheme · arrows ref. · Enter copy · A add all · H/Esc back · Alt: peek"
         );
         assert_eq!(
             crate::i18n::tr(Lang::Es, crate::i18n::OVERLAY_HARMONY_HINT),
-            "Tab esquema · flechas referencia · Intro copiar · A añadir · H/Esc volver"
+            "Tab esquema · flechas ref. · Intro copiar · A añadir · H/Esc volver · Alt: ver"
         );
     }
 

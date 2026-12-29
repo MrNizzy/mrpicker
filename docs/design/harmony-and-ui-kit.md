@@ -125,6 +125,7 @@ the reference) and the explicit Copy reference pill.
   value>` toast on copy; append statuses report added/skipped, all present, full/skipped or save failure.
 - **Keys/actions inside Harmony**:
   - `H` or `Esc`: return to the picker panel.
+  - Hold `Alt` (S24): temporarily hide the dim snapshot, loupe and card so the real screen is visible; release `Alt` restores the exact overlay state and repaints it. The Alt release from the initial `Ctrl+Alt+C` hotkey is ignored; auto-repeat does not toggle. While hidden, pointer moves do not update hidden UI and clicks sample the real screen directly (Picker: normal sample/save/close; Harmony: promote sampled colour to reference and stay open).
   - `Tab`/`Shift+Tab`, mouse wheel and the 10 clickable scheme chips: cycle/select the 10 schemes.
   - Arrow keys: move among tokens — ring order with wrap for hue schemes; left/right wrap and up/down
     across rows for row/grid schemes (clamped to the last row length). Selecting any derived token via
