@@ -5589,8 +5589,18 @@ pub(crate) mod platform {
             self.redraw(false);
         }
 
+        fn sample_screen_pixel(&self, point: (i32, i32)) -> Option<Rgb> {
+            if self.peek.is_hidden() {
+                crate::capture::capture_virtual_screen()
+                    .ok()
+                    .and_then(|frame| frame.sample(point.0, point.1))
+            } else {
+                self.frame.sample(point.0, point.1)
+            }
+        }
+
         fn sample_harmony_reference(&mut self, point: (i32, i32)) {
-            let Some(color) = self.frame.sample(point.0, point.1) else {
+            let Some(color) = self.sample_screen_pixel(point) else {
                 return;
             };
             self.pending_cursor = point;
@@ -5875,7 +5885,7 @@ pub(crate) mod platform {
             if self.panel_hover.reset() {
                 self.update_panel();
             }
-            let Some(color) = self.frame.sample(point.0, point.1) else {
+            let Some(color) = self.sample_screen_pixel(point) else {
                 self.cancel();
                 return;
             };
