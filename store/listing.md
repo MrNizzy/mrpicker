@@ -283,8 +283,8 @@ with the latest `dist/addons-entry.json` object (both `files.x64` and
       sync; version remains 0.2.0 local, unpublished.
 - [x] User tested the local 0.2.0 build and explicitly approved deployment
       ("Hagamos el despliegue de esta versión").
-- [ ] GitHub `v0.2.0` tag is pushed, the release is published with
+- [x] GitHub `v0.2.0` tag is pushed, the release is published with
       `mrpicker-0.2.0-x64.zip`, `mrpicker-0.2.0-arm64.zip`, `mrpicker.png` and
       `addons-entry.json`, VT links are filled in, then the update PR is opened
       against `gelenmedya/rustyfiles` with the entry replaced in place and the
-      Discord note (`mrnizzy`).
+      Discord note (`mrnizzy`). Release: https://github.com/MrNizzy/mrpicker/releases/tag/v0.2.0 ; PR: https://github.com/gelenmedya/rustyfiles/pull/8957 ; VT x64: https://www.virustotal.com/gui/file/6faa65be006bc3e022200ec67a3ba3bb8afda2330be64b278ab7bb6931e7831e ; VT arm64: https://www.virustotal.com/gui/file/433a120ebb1cb1421e2bedf69a73bfe94bd5802571f6c7fc4a874fa21c60f9fd
