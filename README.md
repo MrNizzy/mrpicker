@@ -274,6 +274,10 @@ $env:MRPICKER_MULTI_INSTANCE = "1"
    the menus over the still-visible picker (palette panel fixed bottom-centre in
    the work area of the monitor under the cursor, or the Harmony card in Harmony
    mode); release `Alt` to hide the cards again while the picker stays visible.
+   While the menus are hidden the loupe follows the cursor freely and does not
+   reserve the hidden card band; it only moves away from the card while `Alt`
+   shows the menus. The loupe hint shows the active mode and how to reveal the
+   menus (`Picker · Hold Alt: menus` or `Harmony · Hold Alt: menus`).
 3. With `Alt` held (menus visible), copy palette colours in a row while the
    overlay stays open: the expressive 48 px swatch tiles show the 8×4 paged grid
    with selected check, `Saving to: <palette>` and the hovered hex (with page

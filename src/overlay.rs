@@ -5,7 +5,10 @@
 use crate::capture::{CaptureError, VirtualScreen};
 use crate::color::Rgb;
 use crate::color_engine::{HarmonyScheme, HarmonyToken, harmony_tokens};
-use crate::i18n::{Lang, harmony_role_label, harmony_scheme_name};
+use crate::i18n::{
+    Lang, OVERLAY_HINT_HARMONY_MENUS, OVERLAY_HINT_PICKER_MENUS,
+    harmony_role_label, harmony_scheme_name,
+};
 use crate::look::contrast_text;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicIsize, Ordering};
@@ -3536,6 +3539,9 @@ pub(crate) mod platform {
     struct RenderState<'a> {
         copy_status: Option<CopyStatus>,
         pick_result: Option<(SaveOutcome, Option<&'a str>)>,
+        /// When the menu card is hidden, the loupe advertises the active mode
+        /// and how to reveal the Alt menus; `None` while the menus are visible.
+        mode_hint: Option<OverlayMode>,
     }
 
     struct LoupeSurface {
@@ -3580,6 +3586,7 @@ pub(crate) mod platform {
             let RenderState {
                 copy_status,
                 pick_result,
+                mode_hint,
             } = state;
             let stride = PANEL_W as usize * 4;
             let pixels = self.surface.pixels();
@@ -3753,12 +3760,25 @@ pub(crate) mod platform {
                     dx + CARD_W - PANEL_PAD,
                     dy + HINT_TOP + HINT_HEIGHT,
                 );
+                let (hint_text, hint_color, hint_font) = if let Some(mode) = mode_hint {
+                    let key = match mode {
+                        OverlayMode::Picker => OVERLAY_HINT_PICKER_MENUS,
+                        OverlayMode::Harmony => OVERLAY_HINT_HARMONY_MENUS,
+                    };
+                    (tr(self.lang, key).to_string(), self.palette.text, self.badge_font)
+                } else {
+                    (
+                        tr(self.lang, OVERLAY_HINT).to_string(),
+                        self.palette.muted_text,
+                        self.hint_font,
+                    )
+                };
                 draw_text(
                     hdc,
-                    self.hint_font,
-                    tr(self.lang, OVERLAY_HINT),
+                    hint_font,
+                    &hint_text,
                     hint_rect,
-                    self.palette.muted_text,
+                    hint_color,
                     DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
                 );
                 text_rects.push(hint_rect);
@@ -5156,22 +5176,29 @@ pub(crate) mod platform {
 
         fn redraw(&mut self, reposition: bool) {
             if reposition {
-                let reservation = if self.mode == OverlayMode::Harmony {
-                    harmony_panel_reservation(self.panel_work)
+                // Only reserve the stationary card band while the Alt menus
+                // are actually visible; with menus hidden the loupe follows
+                // the cursor freely.
+                let reservation = if self.peek.menus_visible() {
+                    Some(if self.mode == OverlayMode::Harmony {
+                        harmony_panel_reservation(self.panel_work)
+                    } else {
+                        let count = self
+                            .panel_view
+                            .colors
+                            .len()
+                            .min(PANEL_MAX_SWATCHES);
+                        palette_panel_reservation(self.panel_work, count)
+                    })
                 } else {
-                    let count = self
-                        .panel_view
-                        .colors
-                        .len()
-                        .min(PANEL_MAX_SWATCHES);
-                    palette_panel_reservation(self.panel_work, count)
+                    None
                 };
                 self.loupe_position = clamp_loupe_position_avoiding_panel(
                     self.rendered_cursor,
                     (PANEL_W, PANEL_H),
                     self.virtual_rect,
                     LOUPE_GAP,
-                    Some(reservation),
+                    reservation,
                 );
             }
             let pick_owned = self.save_result.clone();
@@ -5201,6 +5228,7 @@ pub(crate) mod platform {
                 RenderState {
                     copy_status: self.copy_status,
                     pick_result: pick_ref,
+                    mode_hint: (!self.peek.menus_visible()).then_some(self.mode),
                 },
             );
             if !self.loupe_hwnd.0.is_null() {
@@ -5929,6 +5957,7 @@ pub(crate) mod platform {
                     let _ = ShowWindow(self.panel_hwnd, SW_HIDE);
                 }
             }
+            self.redraw(true);
         }
 
         fn sample_picker_pixel(&mut self, point: (i32, i32)) {
@@ -6498,15 +6527,15 @@ pub(crate) mod platform {
             RenderState {
                 copy_status: None,
                 pick_result: None,
+                mode_hint: Some(OverlayMode::Picker),
             },
         );
-        let initial_reservation = palette_panel_reservation(panel_work, initial_count);
         let initial_position = clamp_loupe_position_avoiding_panel(
             initial_cursor,
             (PANEL_W, PANEL_H),
             virtual_rect,
             LOUPE_GAP,
-            Some(initial_reservation),
+            None,
         );
         let initial_panel_size = palette_panel_surface_size(initial_count);
         let initial_panel_position = palette_panel_surface_position(panel_work, initial_count);
