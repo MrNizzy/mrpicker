@@ -737,6 +737,41 @@ mod tests {
     }
 
     #[test]
+    fn blend_round_rect_visible_opacity_clips_out_of_bounds_and_negative_origin() {
+        let mut canvas = Canvas::new(12, 12, Rgb::new(0, 0, 0));
+        canvas.blend_round_rect(-4, -4, 10, 10, 0, Rgb::new(255, 255, 255), 0.5);
+        assert_eq!(canvas.pixel(0, 0).unwrap(), [128, 128, 128, 255]);
+        assert_eq!(canvas.pixel(5, 5).unwrap(), [128, 128, 128, 255]);
+        assert_eq!(canvas.pixel(6, 6).unwrap(), [0, 0, 0, 255]);
+        assert_eq!(canvas.pixel(11, 11).unwrap(), [0, 0, 0, 255]);
+
+        let mut clipped = Canvas::transparent(10, 10);
+        clipped.blend_round_rect(6, 6, 10, 10, 3, Rgb::new(255, 0, 0), 1.0);
+        assert_eq!(clipped.pixel(9, 9).unwrap(), [0, 0, 255, 255]);
+        assert_eq!(clipped.pixel(5, 5).unwrap(), [0, 0, 0, 0]);
+        assert_eq!(clipped.pixel(0, 0).unwrap(), [0, 0, 0, 0]);
+
+        let mut negative_rounded = Canvas::transparent(12, 12);
+        negative_rounded.blend_round_rect(
+            -4,
+            -4,
+            10,
+            10,
+            2,
+            Rgb::new(255, 255, 255),
+            0.5,
+        );
+        assert_eq!(negative_rounded.pixel(0, 0).unwrap(), [255, 255, 255, 128]);
+        let corner = negative_rounded.pixel(5, 5).unwrap();
+        assert!(
+            corner[3] > 0 && corner[3] < 128,
+            "visible rounded corner keeps partial AA alpha: {corner:?}"
+        );
+        assert_eq!(negative_rounded.pixel(6, 6).unwrap(), [0, 0, 0, 0]);
+        assert_eq!(negative_rounded.pixel(11, 11).unwrap(), [0, 0, 0, 0]);
+    }
+
+    #[test]
     fn pill_shape_clamps_radius_to_half_height() {
         let mut pill = Canvas::transparent(40, 24);
         pill.fill_round_rect(4, 4, 32, 16, 8, Rgb::new(255, 255, 255), None);

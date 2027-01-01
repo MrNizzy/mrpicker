@@ -235,7 +235,7 @@ Network: none. mrpicker sends and receives nothing; downloads/updates are handle
 
 Look and language: reads `RUSTYFILES_LOOK` (`look.json` v1) and rustyfiles' `settings.toml`/theme folder when available, with `--theme`/`--lang` as fallback, and follows Windows display language with English fallback. Overlay, palette panel and settings use the resolved look palette/accent/font scale.
 
-What was tried locally (Windows 11, x64, GNU build): `cargo test --locked` (326 passed, 0 failed), `cargo clippy --all-targets --locked -- -D warnings` (clean), `cargo build --release --locked`, `tools/package_addon.ps1 -Arch x64 -SkipBuild` (zip/entry verified), and visual smoke of the Material 3 Expressive Canvas: overlay palette (48 px tiles, selected check), Harmony orbit with click/keyboard/digit reference selection, clickable scheme chips and copy/add actions, expressive Settings General/Palettes, and the expressive ColorPicker dialog (OKLCH/HSV). Not tried locally (pending): user test, install/update from a real rustyfiles Add-ons page, arm64 build (comes from the CI MSVC matrix only), and VirusTotal scans (pending upload of both release zips); 0.2.0 remains local and undeployed.
+What was tried locally (Windows 11, x64, GNU build): `cargo test --locked` (332 passed, 0 failed), `cargo clippy --all-targets --locked -- -D warnings` (clean), `cargo build --release --locked`, `tools/package_addon.ps1 -Arch x64 -SkipBuild` (zip/entry verified), and visual smoke of the Material 3 Expressive Canvas: overlay palette (48 px tiles, selected check), Harmony orbit with click/keyboard/digit reference selection, clickable scheme chips and copy/add actions, expressive Settings General/Palettes, and the expressive ColorPicker dialog (OKLCH/HSV). Not tried locally (pending): user test, install/update from a real rustyfiles Add-ons page, arm64 build (comes from the CI MSVC matrix only), and VirusTotal scans (pending upload of both release zips); 0.2.0 remains local and undeployed.
 
 This PR only replaces the single `mrpicker` entry in `addons.json` in place and changes nothing else.
 ```
@@ -270,7 +270,7 @@ with the latest `dist/addons-entry.json` object (both `files.x64` and
       (`assets/ICON-LICENSE.md`), in `THIRD-PARTY-NOTICES.md` and in the README.
 - [x] Tabler Icons MIT notice and licence text kept with the vendored SVGs
       (`assets/icons/tabler/LICENSE`) and in `THIRD-PARTY-NOTICES.md`.
-- [x] `cargo test --locked` (326 passed) and
+- [x] `cargo test --locked` (332 passed) and
       `cargo clippy --all-targets --locked -- -D warnings` (clean) pass before
       publishing.
 - [x] Material 3 Expressive Canvas docs and screenshots refreshed (`docs/overlay.png`,

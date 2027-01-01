@@ -3,7 +3,7 @@
 Status: T12a–T12d implemented locally in mrpicker 0.2.0; T12e documentation and
 manifest updated locally. T13a/T13b implement the Material 3 Expressive Canvas
 chosen artboard `design/mrpicker-material3/02-expressive-canvas.html`, and T13d
-refreshes docs/manifest locally: 326 tests pass, clippy is clean, and the
+refreshes docs/manifest locally: 332 tests pass, clippy is clean, and the
 screenshots `docs/overlay.png`, `docs/settings.png`, `docs/palettes.png`,
 `docs/harmony.png` and `docs/picker.png` are refreshed. Pending user test and
 deploy: 0.2.0 is not published yet (L32, local only).
@@ -257,7 +257,7 @@ ring with contrast halo, semantic `UiTheme` colours from the look palette) and r
   and expressive ColorPicker dialog (OKLCH/HSV, validation, keyboard/pointer drag, clamping) with existing
   behaviour preserved.
 - **T13d** — parent visual verification plus docs/screenshots/manifest refresh for the expressive 0.2.0
-  build; 326 tests pass, clippy clean; local only pending user test and deploy (L32).
+  build; 332 tests pass, clippy clean; local only pending user test and deploy (L32).
 (Existing unfinished deploy of 0.2.0 and RDD escalation of T10e remain tracked separately.)
 
 ## 6. Resolved decisions (from user review)
@@ -273,7 +273,7 @@ ring with contrast halo, semantic `UiTheme` colours from the look palette) and r
    no evict) and keeps the panel open; no new-palette shortcut in the first pass.
 
 Status: T12a–T12d plus T13 Expressive Canvas implemented locally in 0.2.0; T12e/T13d docs/manifest and
-screenshots refreshed locally (312 tests, clippy clean). 0.2.0 remains unpublished; pending user test and
+screenshots refreshed locally (326 tests, clippy clean). 0.2.0 remains unpublished; pending user test and
 deploy (L32, local only).
 
 ## 7. Onboarding tour (T14b)

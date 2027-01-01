@@ -396,8 +396,10 @@ pub const TOUR_FOCUS_BACK: usize = 0;
 pub const TOUR_FOCUS_PRIMARY: usize = 1;
 pub const TOUR_FOCUS_SKIP: usize = 2;
 pub const TOUR_FOCUS_COUNT: usize = 3;
-pub const TOUR_FOCUS_ORDER: [usize; 3] =
-    [TOUR_FOCUS_BACK, TOUR_FOCUS_PRIMARY, TOUR_FOCUS_SKIP];
+/// Single focus-order authority for the tour footer; the first entry is the
+/// initial focus and Tab/Shift+Tab cycle through this array.
+pub const TOUR_FOCUS_ORDER: [usize; TOUR_FOCUS_COUNT] =
+    [TOUR_FOCUS_PRIMARY, TOUR_FOCUS_SKIP, TOUR_FOCUS_BACK];
 
 /// Full-client dimming scrim behind the modal card.
 pub fn tour_scrim_rect() -> UiRect {
@@ -1786,20 +1788,65 @@ impl TourState {
     pub const fn new() -> Self {
         Self {
             step: 0,
-            focus: TOUR_FOCUS_PRIMARY,
+            focus: TOUR_FOCUS_ORDER[0],
         }
     }
 
-    pub fn clamp_step(step: usize) -> usize {
-        step.min(TOUR_STEP_COUNT - 1)
+    pub fn at_step(step: usize) -> Self {
+        Self {
+            step: Self::clamp_step(step),
+            focus: TOUR_FOCUS_ORDER[0],
+        }
+    }
+
+    pub const fn clamp_step(step: usize) -> usize {
+        if step >= TOUR_STEP_COUNT {
+            TOUR_STEP_COUNT - 1
+        } else {
+            step
+        }
+    }
+
+    pub fn clamped_step(&self) -> usize {
+        Self::clamp_step(self.step)
     }
 
     pub fn is_last(&self) -> bool {
-        Self::clamp_step(self.step) + 1 >= TOUR_STEP_COUNT
+        self.clamped_step() + 1 >= TOUR_STEP_COUNT
     }
 
     pub fn progress(&self) -> (usize, usize) {
-        (Self::clamp_step(self.step) + 1, TOUR_STEP_COUNT)
+        (self.clamped_step() + 1, TOUR_STEP_COUNT)
+    }
+
+    pub fn progress_text(&self, lang: Lang) -> String {
+        let (current, total) = self.progress();
+        i18n::tr_fmt2(
+            lang,
+            i18n::TOUR_PROGRESS_FORMAT,
+            &current.to_string(),
+            &total.to_string(),
+        )
+    }
+
+    pub fn primary_label(&self, lang: Lang) -> &'static str {
+        if self.is_last() {
+            i18n::tr(lang, i18n::TOUR_FINISH)
+        } else {
+            i18n::tr(lang, i18n::TOUR_NEXT)
+        }
+    }
+
+    pub fn skip_label(&self, lang: Lang) -> &'static str {
+        if self.is_last() {
+            i18n::tr(lang, i18n::TOUR_CLOSE)
+        } else {
+            i18n::tr(lang, i18n::TOUR_SKIP)
+        }
+    }
+
+    pub fn tips(&self, lang: Lang) -> [&'static str; 3] {
+        tour_step_tip_keys(self.clamped_step()).map(|key| i18n::tr(lang, key))
     }
 }
 
@@ -1835,13 +1882,7 @@ pub enum TourAction {
 }
 
 pub fn tour_progress_text(lang: Lang, step: usize) -> String {
-    let step = TourState::clamp_step(step);
-    i18n::tr_fmt2(
-        lang,
-        i18n::TOUR_PROGRESS_FORMAT,
-        &(step + 1).to_string(),
-        &TOUR_STEP_COUNT.to_string(),
-    )
+    TourState::at_step(step).progress_text(lang)
 }
 
 pub fn tour_step_title_key(step: usize) -> &'static str {
@@ -1883,27 +1924,24 @@ pub fn tour_step_body(lang: Lang, step: usize) -> &'static str {
 }
 
 pub fn tour_step_tips(lang: Lang, step: usize) -> [&'static str; 3] {
-    tour_step_tip_keys(step).map(|key| i18n::tr(lang, key))
+    TourState::at_step(step).tips(lang)
 }
 
 pub fn tour_primary_label(lang: Lang, step: usize) -> &'static str {
-    if TourState::clamp_step(step) + 1 >= TOUR_STEP_COUNT {
-        i18n::tr(lang, i18n::TOUR_FINISH)
-    } else {
-        i18n::tr(lang, i18n::TOUR_NEXT)
-    }
+    TourState::at_step(step).primary_label(lang)
 }
 
 pub fn tour_skip_label(lang: Lang, step: usize) -> &'static str {
-    if TourState::clamp_step(step) + 1 >= TOUR_STEP_COUNT {
-        i18n::tr(lang, i18n::TOUR_CLOSE)
-    } else {
-        i18n::tr(lang, i18n::TOUR_SKIP)
-    }
+    TourState::at_step(step).skip_label(lang)
 }
 
 pub fn tour_auto_show(tour_seen: bool, requested: bool) -> bool {
     requested || !tour_seen
+}
+
+/// Single first-run/existing-window decision for opening or deferring the tour.
+pub fn tour_should_open(tour_seen: bool, requested: bool, tour_open: bool) -> bool {
+    !tour_open && tour_auto_show(tour_seen, requested)
 }
 
 /// Marks the first-run tour as seen; returns true when the value changed.
@@ -1916,11 +1954,124 @@ pub fn mark_tour_seen(config: &mut crate::config::Config) -> bool {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TourRequestOutcome {
+    Start,
+    Defer,
+    Ignore,
+}
+
+/// Queues tour requests while a transient edit (ColorPicker or palette name
+/// editing) is open so unsaved input is preserved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TourRequestState {
+    pending: bool,
+}
+
+impl TourRequestState {
+    pub fn request(
+        &mut self,
+        tour_open: bool,
+        picker_open: bool,
+        name_edit_open: bool,
+    ) -> TourRequestOutcome {
+        if tour_open {
+            self.pending = false;
+            return TourRequestOutcome::Ignore;
+        }
+        if picker_open || name_edit_open {
+            self.pending = true;
+            TourRequestOutcome::Defer
+        } else {
+            self.pending = false;
+            TourRequestOutcome::Start
+        }
+    }
+
+    pub fn settle(
+        &mut self,
+        tour_open: bool,
+        picker_open: bool,
+        name_edit_open: bool,
+    ) -> bool {
+        if self.pending && !tour_open && !picker_open && !name_edit_open {
+            self.pending = false;
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.pending = false;
+    }
+}
+
+pub const TOUR_SUPPRESS_KEY_RETURN: u32 = 0x0D;
+pub const TOUR_SUPPRESS_KEY_SPACE: u32 = 0x20;
+
+/// Ignores auto-repeat Enter/Space keydowns after they close the tour until
+/// the matching keyup arrives (or focus is lost).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TourKeySuppression {
+    enter: bool,
+    space: bool,
+}
+
+impl TourKeySuppression {
+    pub fn suppress(&mut self, vk: u32) {
+        match vk {
+            TOUR_SUPPRESS_KEY_RETURN => self.enter = true,
+            TOUR_SUPPRESS_KEY_SPACE => self.space = true,
+            _ => {}
+        }
+    }
+
+    pub fn is_suppressed(&self, vk: u32) -> bool {
+        match vk {
+            TOUR_SUPPRESS_KEY_RETURN => self.enter,
+            TOUR_SUPPRESS_KEY_SPACE => self.space,
+            _ => false,
+        }
+    }
+
+    pub fn release(&mut self, vk: u32) -> bool {
+        match vk {
+            TOUR_SUPPRESS_KEY_RETURN => std::mem::take(&mut self.enter),
+            TOUR_SUPPRESS_KEY_SPACE => std::mem::take(&mut self.space),
+            _ => false,
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.enter = false;
+        self.space = false;
+    }
+}
+
+/// A native Settings close while the tour is open counts as skipping it.
+pub fn native_close_marks_tour_seen(tour_open: bool) -> bool {
+    tour_open
+}
+
 fn normalize_tour_focus(focus: usize) -> usize {
-    if focus < TOUR_FOCUS_COUNT {
+    if TOUR_FOCUS_ORDER.contains(&focus) {
         focus
     } else {
-        TOUR_FOCUS_PRIMARY
+        TOUR_FOCUS_ORDER[0]
+    }
+}
+
+fn cycle_tour_focus(focus: usize, reverse: bool) -> usize {
+    let index = TOUR_FOCUS_ORDER
+        .iter()
+        .position(|&candidate| candidate == focus)
+        .unwrap_or(0);
+    let len = TOUR_FOCUS_ORDER.len();
+    if reverse {
+        TOUR_FOCUS_ORDER[(index + len - 1) % len]
+    } else {
+        TOUR_FOCUS_ORDER[(index + 1) % len]
     }
 }
 
@@ -1929,19 +2080,11 @@ pub fn tour_key_action(state: &mut TourState, key: TourKey) -> TourAction {
     state.focus = normalize_tour_focus(state.focus);
     match key {
         TourKey::Tab => {
-            state.focus = match state.focus {
-                TOUR_FOCUS_BACK => TOUR_FOCUS_PRIMARY,
-                TOUR_FOCUS_PRIMARY => TOUR_FOCUS_SKIP,
-                _ => TOUR_FOCUS_BACK,
-            };
+            state.focus = cycle_tour_focus(state.focus, false);
             TourAction::None
         }
         TourKey::BackTab => {
-            state.focus = match state.focus {
-                TOUR_FOCUS_BACK => TOUR_FOCUS_SKIP,
-                TOUR_FOCUS_PRIMARY => TOUR_FOCUS_BACK,
-                _ => TOUR_FOCUS_PRIMARY,
-            };
+            state.focus = cycle_tour_focus(state.focus, true);
             TourAction::None
         }
         TourKey::Left | TourKey::Up => {
@@ -1953,7 +2096,7 @@ pub fn tour_key_action(state: &mut TourState, key: TourKey) -> TourAction {
             }
         }
         TourKey::Right | TourKey::Down => {
-            if state.step + 1 < TOUR_STEP_COUNT {
+            if !state.is_last() {
                 state.step += 1;
                 TourAction::Next
             } else {
@@ -1972,7 +2115,7 @@ pub fn tour_key_action(state: &mut TourState, key: TourKey) -> TourAction {
             }
             TOUR_FOCUS_SKIP => TourAction::Close,
             _ => {
-                if state.step + 1 >= TOUR_STEP_COUNT {
+                if state.is_last() {
                     TourAction::Finish
                 } else {
                     state.step += 1;
@@ -2010,7 +2153,7 @@ pub fn tour_hit_action(hit: TourHit, state: &mut TourState) -> TourAction {
         }
         TourHit::Primary => {
             state.focus = TOUR_FOCUS_PRIMARY;
-            if state.step + 1 >= TOUR_STEP_COUNT {
+            if state.is_last() {
                 TourAction::Finish
             } else {
                 state.step += 1;
@@ -2173,6 +2316,8 @@ mod platform {
         tour: Option<TourState>,
         tour_hover: TourHit,
         tour_pressed: TourHit,
+        tour_requests: TourRequestState,
+        tour_key_suppression: TourKeySuppression,
     }
 
     impl SettingsContext {
@@ -2225,6 +2370,8 @@ mod platform {
                 tour: None,
                 tour_hover: TourHit::None,
                 tour_pressed: TourHit::None,
+                tour_requests: TourRequestState::default(),
+                tour_key_suppression: TourKeySuppression::default(),
             }
         }
 
@@ -2397,6 +2544,7 @@ mod platform {
         ctx.hover = HitTarget::None;
         ctx.pressed = HitTarget::None;
         ctx.repaint();
+        settle_pending_tour(ctx);
     }
 
     fn picker_trigger_color(ctx: &SettingsContext) -> Rgb {
@@ -2470,6 +2618,7 @@ mod platform {
             ctx.pressed = HitTarget::None;
             ctx.repaint();
         }
+        settle_pending_tour(ctx);
     }
 
     fn toggle_picker_mode(ctx: &mut SettingsContext) {
@@ -2552,6 +2701,7 @@ mod platform {
                         ColorPrimaryOutcome::Updated(_) => i18n::PALETTES_STATUS_COLOR_UPDATED,
                     };
                     set_status(ctx, i18n::tr(lang, status_key), false);
+                    settle_pending_tour(ctx);
                 }
                 Err(error) => {
                     let message = i18n::tr_fmt(
@@ -2816,16 +2966,35 @@ mod platform {
         ctx.recording = false;
         disarm_destructive(ctx);
         stop_disarm_timer(ctx);
-        ctx.picker = None;
-        if ctx.tab == SettingsTab::Palettes {
-            cancel_name_edit(&mut ctx.palettes_ui);
-        }
+        ctx.tour_requests.clear();
         ctx.tour = Some(TourState::new());
         ctx.tour_hover = TourHit::None;
         ctx.tour_pressed = TourHit::None;
         ctx.hover = HitTarget::None;
         ctx.pressed = HitTarget::None;
         ctx.repaint();
+    }
+
+    fn request_tour(ctx: &mut SettingsContext) {
+        match ctx.tour_requests.request(
+            ctx.tour.is_some(),
+            ctx.picker.is_some(),
+            ctx.palettes_ui.name_edit.is_some(),
+        ) {
+            TourRequestOutcome::Start => start_tour(ctx),
+            TourRequestOutcome::Defer => ctx.repaint(),
+            TourRequestOutcome::Ignore => {}
+        }
+    }
+
+    fn settle_pending_tour(ctx: &mut SettingsContext) {
+        if ctx.tour_requests.settle(
+            ctx.tour.is_some(),
+            ctx.picker.is_some(),
+            ctx.palettes_ui.name_edit.is_some(),
+        ) {
+            start_tour(ctx);
+        }
     }
 
     fn close_tour(ctx: &mut SettingsContext, mark_seen: bool) {
@@ -2850,8 +3019,11 @@ mod platform {
     }
 
     fn handle_tour_key(ctx: &mut SettingsContext, vk: u32, key_repeat: bool) {
-        if key_repeat && matches!(vk, VK_RETURN | VK_SPACE) {
-            return;
+        if matches!(vk, VK_RETURN | VK_SPACE) {
+            ctx.tour_key_suppression.suppress(vk);
+            if key_repeat {
+                return;
+            }
         }
         let key = match vk {
             VK_TAB => {
@@ -3218,7 +3390,7 @@ mod platform {
             }
             ControlAction::SetLanguage(choice) => apply_language(ctx, choice),
             ControlAction::ClearHistory => begin_or_confirm_clear(ctx),
-            ControlAction::ShowTour => start_tour(ctx),
+            ControlAction::ShowTour => request_tour(ctx),
             ControlAction::CopyHistory | ControlAction::None => {}
         }
     }
@@ -3367,7 +3539,10 @@ mod platform {
             }
         };
         match result {
-            Ok(key) => commit_palette_candidate(ctx, candidate_store, candidate_ui, key),
+            Ok(key) => {
+                commit_palette_candidate(ctx, candidate_store, candidate_ui, key);
+                settle_pending_tour(ctx);
+            }
             Err(error) => set_palette_error(ctx, error),
         }
     }
@@ -3376,12 +3551,15 @@ mod platform {
         let mut candidate_store = ctx.host().palettes.clone();
         let mut candidate_ui = ctx.palettes_ui.clone();
         match ui_delete_selected_palette(&mut candidate_store, &mut candidate_ui) {
-            Ok(()) => commit_palette_candidate(
-                ctx,
-                candidate_store,
-                candidate_ui,
-                i18n::PALETTES_STATUS_DELETED,
-            ),
+            Ok(()) => {
+                commit_palette_candidate(
+                    ctx,
+                    candidate_store,
+                    candidate_ui,
+                    i18n::PALETTES_STATUS_DELETED,
+                );
+                settle_pending_tour(ctx);
+            }
             Err(error) => set_palette_error(ctx, error),
         }
     }
@@ -3580,6 +3758,7 @@ mod platform {
             HitTarget::PaletteNameCancel => {
                 cancel_name_edit(&mut ctx.palettes_ui);
                 ctx.repaint();
+                settle_pending_tour(ctx);
             }
             HitTarget::HexField => {
                 ctx.palettes_ui.focus = PaletteFocus::Hex;
@@ -3616,6 +3795,7 @@ mod platform {
                 VK_ESCAPE_RECORDER => {
                     cancel_name_edit(&mut ctx.palettes_ui);
                     ctx.repaint();
+                    settle_pending_tour(ctx);
                 }
                 VK_BACK if name_edit_backspace(&mut ctx.palettes_ui) => ctx.repaint(),
                 _ => {}
@@ -6003,14 +6183,14 @@ mod platform {
             return;
         };
         let palette = &ctx.palette;
-        let step = TourState::clamp_step(tour.step);
+        let step = tour.clamped_step();
         scene.fill_round_rect(
             tour_card_rect(),
             28,
             palette.card_bg,
             Some((palette.accent, 1)),
         );
-        let progress = tour_progress_text(ctx.lang, step);
+        let progress = tour.progress_text(ctx.lang);
         scene.text(
             ctx.fonts.small_strong,
             &progress,
@@ -6058,7 +6238,7 @@ mod platform {
             palette.control_bg,
             Some((palette.card_border, 1)),
         );
-        let tips = tour_step_tips(ctx.lang, step);
+        let tips = tour.tips(ctx.lang);
         for (index, tip) in tips.iter().enumerate() {
             let row = tour_tip_row_rect(index);
             let bullet = UiRect::new(row.left, row.top + 9, 6, 6);
@@ -6083,7 +6263,7 @@ mod platform {
             ctx,
             scene,
             tour_skip_rect(),
-            tour_skip_label(ctx.lang, step),
+            tour.skip_label(ctx.lang),
             ButtonVariant::Ghost,
             skip_state,
             None,
@@ -6111,7 +6291,7 @@ mod platform {
             focused: ctx.has_focus && tour.focus == TOUR_FOCUS_PRIMARY,
             ..ControlState::normal()
         };
-        let trailing = if step + 1 >= TOUR_STEP_COUNT {
+        let trailing = if tour.is_last() {
             Icon::Check
         } else {
             Icon::ArrowRight
@@ -6120,7 +6300,7 @@ mod platform {
             ctx,
             scene,
             tour_primary_rect(),
-            tour_primary_label(ctx.lang, step),
+            tour.primary_label(ctx.lang),
             ButtonVariant::Primary,
             primary_state,
             None,
@@ -6391,6 +6571,7 @@ mod platform {
                 WM_KILLFOCUS => {
                     ctx.has_focus = false;
                     ctx.tour_pressed = TourHit::None;
+                    ctx.tour_key_suppression.clear();
                     disarm_destructive(ctx);
                     if ctx.picker.is_some() {
                         close_color_picker(ctx, true);
@@ -6540,6 +6721,7 @@ mod platform {
                             activate_target(ctx, target);
                         }
                     }
+                    settle_pending_tour(ctx);
                     ctx.repaint();
                     return LRESULT(0);
                 }
@@ -6594,6 +6776,9 @@ mod platform {
                     let repeat = key_press_is_repeat(lparam.0);
                     if ctx.tour.is_some() {
                         handle_tour_key(ctx, vk, repeat);
+                        return LRESULT(0);
+                    }
+                    if ctx.tour_key_suppression.is_suppressed(vk) {
                         return LRESULT(0);
                     }
                     if ctx.recording {
@@ -6706,7 +6891,9 @@ mod platform {
                     }
                 }
                 WM_KEYUP | WM_SYSKEYUP => {
-                    if ctx.tour.is_some() || ctx.recording {
+                    let vk = wparam.0 as u32;
+                    let was_suppressed = ctx.tour_key_suppression.release(vk);
+                    if was_suppressed || ctx.tour.is_some() || ctx.recording {
                         return LRESULT(0);
                     }
                 }
@@ -6757,8 +6944,13 @@ mod platform {
                     }
                 }
                 WM_CLOSE => {
+                    if native_close_marks_tour_seen(ctx.tour.is_some()) {
+                        persist_tour_seen(ctx);
+                    }
                     ctx.recording = false;
                     disarm_destructive(ctx);
+                    ctx.tour_requests.clear();
+                    ctx.tour_key_suppression.clear();
                     ctx.picker = None;
                     ctx.tour = None;
                     ctx.tour_hover = TourHit::None;
@@ -6825,11 +7017,19 @@ mod platform {
             unsafe {
                 let ctx = &mut *ctx_ptr;
                 ctx.recording = false;
-                refresh_from_state(ctx);
                 let requested = crate::tray::take_tour_request();
-                let should_start = requested || (!ctx.host().config.tour_seen && ctx.tour.is_none());
-                if should_start {
-                    start_tour(ctx);
+                let should_request = tour_should_open(
+                    ctx.host().config.tour_seen,
+                    requested,
+                    ctx.tour.is_some(),
+                );
+                let preserve_transient = should_request
+                    && (ctx.picker.is_some() || ctx.palettes_ui.name_edit.is_some());
+                if !preserve_transient {
+                    refresh_from_state(ctx);
+                }
+                if should_request {
+                    request_tour(ctx);
                 }
                 let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
                 let _ = SetForegroundWindow(hwnd);
@@ -6839,7 +7039,7 @@ mod platform {
         }
 
         let requested_tour = crate::tray::take_tour_request();
-        let auto_tour = tour_auto_show(state.config.tour_seen, requested_tour);
+        let auto_tour = tour_should_open(state.config.tour_seen, requested_tour, false);
         let host_state = state as *mut HostState;
         let small_icon = crate::appicon::app_icon_small();
         let big_icon = crate::appicon::app_icon_big();
@@ -6850,7 +7050,7 @@ mod platform {
             big_icon,
         ));
         if auto_tour {
-            ctx.tour = Some(TourState::new());
+            request_tour(&mut ctx);
         }
         let ctx_ptr = &mut *ctx as *mut SettingsContext;
 
@@ -8819,5 +9019,131 @@ mod tests {
         assert_eq!(focus, FOCUS_SHOW_TOUR);
         assert_eq!(next_general_focus(focus, false, 0), FOCUS_TAB_GENERAL);
         assert_eq!(next_general_focus(FOCUS_TAB_GENERAL, true, 0), FOCUS_SHOW_TOUR);
+    }
+
+    #[test]
+    fn tour_focus_order_is_the_single_focus_authority() {
+        assert_eq!(TOUR_FOCUS_ORDER.len(), TOUR_FOCUS_COUNT);
+        for control in [TOUR_FOCUS_BACK, TOUR_FOCUS_PRIMARY, TOUR_FOCUS_SKIP] {
+            assert!(TOUR_FOCUS_ORDER.contains(&control));
+        }
+        let mut state = TourState::new();
+        assert_eq!(state.focus, TOUR_FOCUS_ORDER[0]);
+        for expected in TOUR_FOCUS_ORDER.iter().skip(1) {
+            assert_eq!(tour_key_action(&mut state, TourKey::Tab), TourAction::None);
+            assert_eq!(state.focus, *expected);
+        }
+        assert_eq!(tour_key_action(&mut state, TourKey::Tab), TourAction::None);
+        assert_eq!(state.focus, TOUR_FOCUS_ORDER[0], "Tab wraps in order");
+        assert_eq!(tour_key_action(&mut state, TourKey::BackTab), TourAction::None);
+        assert_eq!(state.focus, TOUR_FOCUS_ORDER[TOUR_FOCUS_ORDER.len() - 1]);
+        state.focus = usize::MAX;
+        assert_eq!(tour_key_action(&mut state, TourKey::Tab), TourAction::None);
+        assert_eq!(state.focus, TOUR_FOCUS_ORDER[1 % TOUR_FOCUS_ORDER.len()]);
+    }
+
+    #[test]
+    fn tour_state_methods_drive_progress_labels_and_tips() {
+        let first = TourState::at_step(0);
+        assert_eq!(first.progress(), (1, TOUR_STEP_COUNT));
+        assert_eq!(first.progress_text(Lang::En), tour_progress_text(Lang::En, 0));
+        assert_eq!(first.primary_label(Lang::En), "Next");
+        assert_eq!(first.skip_label(Lang::En), "Skip");
+        assert_eq!(first.tips(Lang::En), tour_step_tips(Lang::En, 0));
+
+        let last = TourState::at_step(TOUR_STEP_COUNT + 4);
+        assert!(last.is_last());
+        assert_eq!(last.progress(), (TOUR_STEP_COUNT, TOUR_STEP_COUNT));
+        assert_eq!(last.progress_text(Lang::Es), tour_progress_text(Lang::Es, 99));
+        assert_eq!(last.primary_label(Lang::Es), "Finalizar");
+        assert_eq!(last.skip_label(Lang::Es), "Cerrar");
+        assert_eq!(last.tips(Lang::Es), tour_step_tips(Lang::Es, 99));
+
+        let mut state = TourState::new();
+        while !state.is_last() {
+            assert_eq!(tour_key_action(&mut state, TourKey::Right), TourAction::Next);
+        }
+        assert_eq!(tour_key_action(&mut state, TourKey::Enter), TourAction::Finish);
+    }
+
+    #[test]
+    fn tour_open_decision_and_deferral_state_preserve_transient_edits() {
+        assert!(tour_should_open(false, false, false));
+        assert!(tour_should_open(true, true, false));
+        assert!(!tour_should_open(true, false, true));
+        assert!(!tour_should_open(false, true, true));
+        assert!(!tour_should_open(false, false, true));
+
+        let mut requests = TourRequestState::default();
+        assert_eq!(
+            requests.request(false, true, false),
+            TourRequestOutcome::Defer
+        );
+        assert!(requests.pending, "picker edit keeps the request queued");
+        assert!(!requests.settle(false, true, false));
+        assert!(requests.pending, "edit still open keeps the tour queued");
+        assert!(requests.settle(false, false, false), "closing picker opens queued tour");
+        assert!(!requests.pending);
+        assert!(!requests.settle(false, false, false), "queued tour consumed once");
+
+        assert_eq!(
+            requests.request(false, false, true),
+            TourRequestOutcome::Defer
+        );
+        assert!(requests.pending, "palette name edit keeps the request queued");
+        assert!(!requests.settle(false, false, true));
+        assert!(requests.settle(false, false, false), "closing name edit opens queued tour");
+
+        assert_eq!(
+            requests.request(false, false, false),
+            TourRequestOutcome::Start
+        );
+        assert!(!requests.pending, "Settings button repeat starts immediately");
+
+        assert_eq!(
+            requests.request(true, true, false),
+            TourRequestOutcome::Ignore
+        );
+        assert!(!requests.pending, "already-open tour is not restarted");
+        requests.pending = true;
+        requests.clear();
+        assert!(!requests.pending);
+    }
+
+    #[test]
+    fn post_tour_enter_space_suppression_clears_on_keyup_or_focus_loss() {
+        let mut suppression = TourKeySuppression::default();
+        assert!(!suppression.is_suppressed(TOUR_SUPPRESS_KEY_RETURN));
+        assert!(!suppression.is_suppressed(TOUR_SUPPRESS_KEY_SPACE));
+        suppression.suppress(TOUR_SUPPRESS_KEY_RETURN);
+        suppression.suppress(TOUR_SUPPRESS_KEY_SPACE);
+        assert!(suppression.is_suppressed(TOUR_SUPPRESS_KEY_RETURN));
+        assert!(suppression.is_suppressed(TOUR_SUPPRESS_KEY_SPACE));
+        assert!(!suppression.is_suppressed(0x41), "other keys are unaffected");
+        assert!(suppression.release(TOUR_SUPPRESS_KEY_RETURN));
+        assert!(!suppression.release(TOUR_SUPPRESS_KEY_RETURN));
+        assert!(!suppression.is_suppressed(TOUR_SUPPRESS_KEY_RETURN));
+        assert!(suppression.is_suppressed(TOUR_SUPPRESS_KEY_SPACE));
+        suppression.clear();
+        assert!(!suppression.is_suppressed(TOUR_SUPPRESS_KEY_SPACE));
+    }
+
+    #[test]
+    fn native_close_with_open_tour_marks_seen_once() {
+        assert!(!native_close_marks_tour_seen(false));
+        assert!(native_close_marks_tour_seen(true));
+        let mut config = crate::config::Config {
+            default_format: ColorFormat::Hex,
+            hotkey: "Ctrl+Alt+C".to_string(),
+            language: None,
+            autostart: false,
+            show_name: false,
+            tour_seen: false,
+        };
+        assert!(native_close_marks_tour_seen(true));
+        assert!(mark_tour_seen(&mut config));
+        assert!(config.tour_seen);
+        assert!(!tour_auto_show(config.tour_seen, false));
+        assert!(!mark_tour_seen(&mut config));
     }
 }
