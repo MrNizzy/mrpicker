@@ -17,6 +17,7 @@ pub enum LanguageChoice {
 
 pub const TRAY_PICK: &str = "tray.pick";
 pub const TRAY_SETTINGS: &str = "tray.settings";
+pub const TRAY_TOUR: &str = "tray.tour";
 pub const TRAY_QUIT: &str = "tray.quit";
 pub const TRAY_HOTKEY_CONFLICT: &str = "tray.hotkey_conflict";
 
@@ -220,9 +221,43 @@ pub const PICKER_FIELD_OKLCH: &str = "picker.field.oklch";
 pub const PICKER_FIELD_HSV: &str = "picker.field.hsv";
 pub const PICKER_HUE: &str = "picker.hue";
 
+pub const TOUR_PROGRESS_FORMAT: &str = "tour.progress_format";
+pub const TOUR_BACK: &str = "tour.back";
+pub const TOUR_NEXT: &str = "tour.next";
+pub const TOUR_FINISH: &str = "tour.finish";
+pub const TOUR_SKIP: &str = "tour.skip";
+pub const TOUR_CLOSE: &str = "tour.close";
+pub const TOUR_SHOW: &str = "tour.show";
+pub const TOUR_STEP1_TITLE: &str = "tour.step1.title";
+pub const TOUR_STEP1_BODY: &str = "tour.step1.body";
+pub const TOUR_STEP1_TIP1: &str = "tour.step1.tip1";
+pub const TOUR_STEP1_TIP2: &str = "tour.step1.tip2";
+pub const TOUR_STEP1_TIP3: &str = "tour.step1.tip3";
+pub const TOUR_STEP2_TITLE: &str = "tour.step2.title";
+pub const TOUR_STEP2_BODY: &str = "tour.step2.body";
+pub const TOUR_STEP2_TIP1: &str = "tour.step2.tip1";
+pub const TOUR_STEP2_TIP2: &str = "tour.step2.tip2";
+pub const TOUR_STEP2_TIP3: &str = "tour.step2.tip3";
+pub const TOUR_STEP3_TITLE: &str = "tour.step3.title";
+pub const TOUR_STEP3_BODY: &str = "tour.step3.body";
+pub const TOUR_STEP3_TIP1: &str = "tour.step3.tip1";
+pub const TOUR_STEP3_TIP2: &str = "tour.step3.tip2";
+pub const TOUR_STEP3_TIP3: &str = "tour.step3.tip3";
+pub const TOUR_STEP4_TITLE: &str = "tour.step4.title";
+pub const TOUR_STEP4_BODY: &str = "tour.step4.body";
+pub const TOUR_STEP4_TIP1: &str = "tour.step4.tip1";
+pub const TOUR_STEP4_TIP2: &str = "tour.step4.tip2";
+pub const TOUR_STEP4_TIP3: &str = "tour.step4.tip3";
+pub const TOUR_STEP5_TITLE: &str = "tour.step5.title";
+pub const TOUR_STEP5_BODY: &str = "tour.step5.body";
+pub const TOUR_STEP5_TIP1: &str = "tour.step5.tip1";
+pub const TOUR_STEP5_TIP2: &str = "tour.step5.tip2";
+pub const TOUR_STEP5_TIP3: &str = "tour.step5.tip3";
+
 const EN_TABLE: &[(&str, &str)] = &[
     (TRAY_PICK, "Pick color"),
     (TRAY_SETTINGS, "Settings"),
+    (TRAY_TOUR, "Show tour"),
     (TRAY_QUIT, "Quit"),
     (TRAY_HOTKEY_CONFLICT, "{} is already in use. Use the tray menu to pick a color, or configure another hotkey in Settings."),
     (HOTKEY_SECTION, "Hotkey"),
@@ -416,11 +451,59 @@ const EN_TABLE: &[(&str, &str)] = &[
     (PICKER_FIELD_OKLCH, "Lightness / Chroma"),
     (PICKER_FIELD_HSV, "Saturation / Value"),
     (PICKER_HUE, "Hue"),
+    (TOUR_PROGRESS_FORMAT, "Step {} of {}"),
+    (TOUR_BACK, "Back"),
+    (TOUR_NEXT, "Next"),
+    (TOUR_FINISH, "Finish"),
+    (TOUR_SKIP, "Skip"),
+    (TOUR_CLOSE, "Close"),
+    (TOUR_SHOW, "Show tour"),
+    (TOUR_STEP1_TITLE, "Pick any colour on screen"),
+    (
+        TOUR_STEP1_BODY,
+        "Press Ctrl+Alt+C to open a dimmed snapshot with only the loupe picker. Move the mouse to preview the live colour and value; click to copy, or press Esc / right-click to close.",
+    ),
+    (TOUR_STEP1_TIP1, "Ctrl+Alt+C — open the picker"),
+    (TOUR_STEP1_TIP2, "Move mouse — live HEX / RGB / HSL preview"),
+    (TOUR_STEP1_TIP3, "Esc or right-click — close"),
+    (TOUR_STEP2_TITLE, "Hold Alt for menus and palettes"),
+    (
+        TOUR_STEP2_BODY,
+        "Hold Alt to reveal the palette card over the picker; release Alt to hide it. The loupe hint shows the active mode and Alt menus. The palette has 48 px tiles in an 8×4 paged grid; with menus hidden, clicking the screen samples, copies, saves and closes.",
+    ),
+    (TOUR_STEP2_TIP1, "Tab / Shift+Tab or wheel — switch palette"),
+    (TOUR_STEP2_TIP2, "Arrows · Enter / Space / 1–9 / 0 / click — copy, stay open"),
+    (TOUR_STEP2_TIP3, "Click screen (menus hidden) — sample, copy, save, close"),
+    (TOUR_STEP3_TITLE, "Harmony: build from a reference"),
+    (
+        TOUR_STEP3_BODY,
+        "With Alt held and menus visible, press H for the Harmony orbit. Click, use arrows or press 1–9 / 0 on any derived token to make it the new reference and regenerate; with menus hidden, click the screen to sample a new reference and stay in Harmony. Copy reference, Add reference, Add all to palette and A add colours; H or Esc goes back.",
+    ),
+    (TOUR_STEP3_TIP1, "10 scheme chips · Tab / Shift+Tab / wheel — cycle schemes"),
+    (TOUR_STEP3_TIP2, "Click / arrows / 1–9 / 0 — new reference; Enter / Space copies"),
+    (TOUR_STEP3_TIP3, "A — add all; H / Esc — back"),
+    (TOUR_STEP4_TITLE, "Settings and the colour picker"),
+    (
+        TOUR_STEP4_BODY,
+        "General holds the hotkey recorder, HEX / RGB / HSL format, autostart, language and the 20-colour history. Palettes manages names, target and 64-colour grids. The picker dialog offers OKLCH and HSV fields with previews, HEX entry, readouts, Add colour / Apply and Cancel.",
+    ),
+    (TOUR_STEP4_TIP1, "Hotkey recorder — click, press a chord; Esc cancels"),
+    (TOUR_STEP4_TIP2, "History — click a colour to copy; Clear asks to confirm"),
+    (TOUR_STEP4_TIP3, "Palettes — New / Rename / Delete, target chip, 8×4 pages"),
+    (TOUR_STEP5_TITLE, "You're ready to pick"),
+    (
+        TOUR_STEP5_BODY,
+        "That's the tour! Repeat it any time from Show tour in Settings or from the tray menu. mrpicker lives in the system tray and keeps your hotkey, history and palettes ready while it waits.",
+    ),
+    (TOUR_STEP5_TIP1, "Show tour — Settings General or tray menu"),
+    (TOUR_STEP5_TIP2, "Tray — Pick color, History, Settings, Show tour, Quit"),
+    (TOUR_STEP5_TIP3, "Ctrl+Alt+C — start picking anywhere"),
 ];
 
 const ES_TABLE: &[(&str, &str)] = &[
     (TRAY_PICK, "Elegir color"),
     (TRAY_SETTINGS, "Ajustes"),
+    (TRAY_TOUR, "Ver tour"),
     (TRAY_QUIT, "Salir"),
     (TRAY_HOTKEY_CONFLICT, "{} ya está en uso. Usa el menú de la bandeja para elegir un color o configura otro atajo en Ajustes."),
     (HOTKEY_SECTION, "Atajo"),
@@ -613,6 +696,53 @@ const ES_TABLE: &[(&str, &str)] = &[
     (PICKER_FIELD_OKLCH, "Luminosidad / Cromo"),
     (PICKER_FIELD_HSV, "Saturación / Valor"),
     (PICKER_HUE, "Tono"),
+    (TOUR_PROGRESS_FORMAT, "Paso {} de {}"),
+    (TOUR_BACK, "Atrás"),
+    (TOUR_NEXT, "Siguiente"),
+    (TOUR_FINISH, "Finalizar"),
+    (TOUR_SKIP, "Omitir"),
+    (TOUR_CLOSE, "Cerrar"),
+    (TOUR_SHOW, "Ver tour"),
+    (TOUR_STEP1_TITLE, "Elige cualquier color en pantalla"),
+    (
+        TOUR_STEP1_BODY,
+        "Pulsa Ctrl+Alt+C para abrir una captura atenuada solo con la lupa. Mueve el ratón para ver el color y su valor; haz clic para copiar, o pulsa Esc / clic derecho para cerrar.",
+    ),
+    (TOUR_STEP1_TIP1, "Ctrl+Alt+C — abre el selector"),
+    (TOUR_STEP1_TIP2, "Mueve el ratón — vista previa HEX / RGB / HSL"),
+    (TOUR_STEP1_TIP3, "Esc o clic derecho — cerrar"),
+    (TOUR_STEP2_TITLE, "Mantén Alt para menús y paletas"),
+    (
+        TOUR_STEP2_BODY,
+        "Mantén Alt para mostrar la tarjeta de paleta sobre el selector; suelta Alt para ocultarla. La lupa indica el modo activo y los menús con Alt. La paleta tiene fichas de 48 px en una cuadrícula 8×4 paginada; con los menús ocultos, hacer clic en pantalla muestrea, copia, guarda y cierra.",
+    ),
+    (TOUR_STEP2_TIP1, "Tab / Mayús+Tab o rueda — cambiar paleta"),
+    (TOUR_STEP2_TIP2, "Flechas · Intro / Espacio / 1–9 / 0 / clic — copiar sin cerrar"),
+    (TOUR_STEP2_TIP3, "Clic en pantalla (menús ocultos) — muestrea, copia, guarda, cierra"),
+    (TOUR_STEP3_TITLE, "Armonía: crea desde una referencia"),
+    (
+        TOUR_STEP3_BODY,
+        "Con Alt pulsado y los menús visibles, pulsa H para la órbita de Armonía. Haz clic, usa las flechas o pulsa 1–9 / 0 sobre un tono derivado para hacerlo la nueva referencia y regenerar; con los menús ocultos, haz clic en pantalla para muestrear una referencia nueva sin salir. Copiar referencia, Añadir referencia, Añadir todo a la paleta y A añaden colores; H o Esc vuelve.",
+    ),
+    (TOUR_STEP3_TIP1, "10 chips de esquema · Tab / Mayús+Tab / rueda — cambiar esquema"),
+    (TOUR_STEP3_TIP2, "Clic / flechas / 1–9 / 0 — nueva referencia; Intro / Espacio copia"),
+    (TOUR_STEP3_TIP3, "A — añadir todo; H / Esc — volver"),
+    (TOUR_STEP4_TITLE, "Ajustes y selector de color"),
+    (
+        TOUR_STEP4_BODY,
+        "General incluye el grabador de atajo, formato HEX / RGB / HSL, inicio automático, idioma e historial de 20 colores. Paletas gestiona nombres, destino y cuadrículas de 64 colores. El selector ofrece OKLCH y HSV con vistas previas, entrada HEX, lecturas, Añadir color / Aplicar y Cancelar.",
+    ),
+    (TOUR_STEP4_TIP1, "Grabador de atajo — clic, pulsa una combinación; Esc cancela"),
+    (TOUR_STEP4_TIP2, "Historial — clic en un color para copiar; Borrar pide confirmar"),
+    (TOUR_STEP4_TIP3, "Paletas — Nueva / Renombrar / Eliminar, chip destino, páginas 8×4"),
+    (TOUR_STEP5_TITLE, "Listo para elegir"),
+    (
+        TOUR_STEP5_BODY,
+        "¡Eso es todo! Repite el tour cuando quieras con Ver tour en Ajustes o en el menú de la bandeja. mrpicker vive en la bandeja del sistema y mantiene tu atajo, historial y paletas listos mientras espera.",
+    ),
+    (TOUR_STEP5_TIP1, "Ver tour — General en Ajustes o menú de bandeja"),
+    (TOUR_STEP5_TIP2, "Bandeja — Elegir color, Historial, Ajustes, Ver tour, Salir"),
+    (TOUR_STEP5_TIP3, "Ctrl+Alt+C — empieza a elegir en cualquier sitio"),
 ];
 
 pub fn lookup(lang: Lang, key: &str) -> Option<&'static str> {
@@ -789,6 +919,78 @@ mod tests {
             "mrpicker {} — MIT"
         );
         assert_eq!(tr(Lang::Es, "no.such.key"), "no.such.key");
+    }
+
+    #[test]
+    fn tour_strings_are_localized_and_fallback_works() {
+        assert_eq!(tr(Lang::En, TOUR_SHOW), "Show tour");
+        assert_eq!(tr(Lang::Es, TOUR_SHOW), "Ver tour");
+        assert_eq!(tr(Lang::En, TRAY_TOUR), "Show tour");
+        assert_eq!(tr(Lang::Es, TRAY_TOUR), "Ver tour");
+        assert_eq!(tr(Lang::En, TOUR_BACK), "Back");
+        assert_eq!(tr(Lang::Es, TOUR_BACK), "Atrás");
+        assert_eq!(tr(Lang::En, TOUR_NEXT), "Next");
+        assert_eq!(tr(Lang::Es, TOUR_NEXT), "Siguiente");
+        assert_eq!(tr(Lang::En, TOUR_FINISH), "Finish");
+        assert_eq!(tr(Lang::Es, TOUR_FINISH), "Finalizar");
+        assert_eq!(tr(Lang::En, TOUR_SKIP), "Skip");
+        assert_eq!(tr(Lang::Es, TOUR_SKIP), "Omitir");
+        assert_eq!(tr(Lang::En, TOUR_CLOSE), "Close");
+        assert_eq!(tr(Lang::Es, TOUR_CLOSE), "Cerrar");
+        assert_eq!(
+            tr_fmt2(Lang::En, TOUR_PROGRESS_FORMAT, "1", "5"),
+            "Step 1 of 5"
+        );
+        assert_eq!(
+            tr_fmt2(Lang::Es, TOUR_PROGRESS_FORMAT, "1", "5"),
+            "Paso 1 de 5"
+        );
+        assert_eq!(tr(Lang::En, TOUR_STEP1_TITLE), "Pick any colour on screen");
+        assert_eq!(tr(Lang::Es, TOUR_STEP1_TITLE), "Elige cualquier color en pantalla");
+        assert_eq!(tr(Lang::En, TOUR_STEP3_TITLE), "Harmony: build from a reference");
+        assert_eq!(tr(Lang::Es, TOUR_STEP3_TITLE), "Armonía: crea desde una referencia");
+        assert_eq!(tr(Lang::En, TOUR_STEP4_TITLE), "Settings and the colour picker");
+        assert_eq!(tr(Lang::Es, TOUR_STEP4_TITLE), "Ajustes y selector de color");
+        assert_eq!(tr(Lang::En, TOUR_STEP5_TITLE), "You're ready to pick");
+        assert_eq!(tr(Lang::Es, TOUR_STEP5_TITLE), "Listo para elegir");
+        for key in [
+            TOUR_PROGRESS_FORMAT,
+            TOUR_BACK,
+            TOUR_NEXT,
+            TOUR_FINISH,
+            TOUR_SKIP,
+            TOUR_CLOSE,
+            TOUR_SHOW,
+            TOUR_STEP1_TITLE,
+            TOUR_STEP1_BODY,
+            TOUR_STEP1_TIP1,
+            TOUR_STEP1_TIP2,
+            TOUR_STEP1_TIP3,
+            TOUR_STEP2_TITLE,
+            TOUR_STEP2_BODY,
+            TOUR_STEP2_TIP1,
+            TOUR_STEP2_TIP2,
+            TOUR_STEP2_TIP3,
+            TOUR_STEP3_TITLE,
+            TOUR_STEP3_BODY,
+            TOUR_STEP3_TIP1,
+            TOUR_STEP3_TIP2,
+            TOUR_STEP3_TIP3,
+            TOUR_STEP4_TITLE,
+            TOUR_STEP4_BODY,
+            TOUR_STEP4_TIP1,
+            TOUR_STEP4_TIP2,
+            TOUR_STEP4_TIP3,
+            TOUR_STEP5_TITLE,
+            TOUR_STEP5_BODY,
+            TOUR_STEP5_TIP1,
+            TOUR_STEP5_TIP2,
+            TOUR_STEP5_TIP3,
+        ] {
+            assert!(lookup(Lang::En, key).is_some(), "missing EN for {key}");
+            assert!(lookup(Lang::Es, key).is_some(), "missing ES for {key}");
+        }
+        assert_eq!(tr(Lang::Es, "tour.missing"), "tour.missing");
     }
 
     #[test]

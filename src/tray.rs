@@ -12,6 +12,7 @@ pub const TRAY_CALLBACK_MESSAGE: u32 = windows::Win32::UI::WindowsAndMessaging::
 pub const MENU_PICK: u32 = 1;
 pub const MENU_HISTORY: u32 = 4;
 pub const MENU_SETTINGS: u32 = 2;
+pub const MENU_TOUR: u32 = 5;
 pub const MENU_QUIT: u32 = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,11 +24,26 @@ pub enum TrayCommand {
 }
 
 /// Tray menu entries in display order before the separator and Quit.
-pub const TRAY_MENU_ITEMS: [(u32, &str); 3] = [
+pub const TRAY_MENU_ITEMS: [(u32, &str); 4] = [
     (MENU_PICK, crate::i18n::TRAY_PICK),
     (MENU_HISTORY, crate::i18n::HISTORY_SECTION),
     (MENU_SETTINGS, crate::i18n::TRAY_SETTINGS),
+    (MENU_TOUR, crate::i18n::TRAY_TOUR),
 ];
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+static TOUR_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+/// Requests that the next Settings window presentation opens the tour from step 1.
+pub fn request_tour() {
+    TOUR_REQUESTED.store(true, Ordering::SeqCst);
+}
+
+/// Consumes a pending tray "Show tour" request.
+pub fn take_tour_request() -> bool {
+    TOUR_REQUESTED.swap(false, Ordering::SeqCst)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayClick {
@@ -39,10 +55,16 @@ pub fn tray_command_from_id(id: u32) -> Option<TrayCommand> {
     match id {
         MENU_PICK => Some(TrayCommand::Pick),
         MENU_HISTORY => Some(TrayCommand::History),
-        MENU_SETTINGS => Some(TrayCommand::Settings),
+        // "Show tour" opens Settings; `decode_tray_selection` also flags the tour request.
+        MENU_SETTINGS | MENU_TOUR => Some(TrayCommand::Settings),
         MENU_QUIT => Some(TrayCommand::Quit),
         _ => None,
     }
+}
+
+/// Decodes a popup-menu id into the host command and whether it should open the tour.
+pub fn decode_tray_selection(id: u32) -> (Option<TrayCommand>, bool) {
+    (tray_command_from_id(id), id == MENU_TOUR)
 }
 
 pub fn tray_action_for_message(message: u32) -> Option<TrayClick> {
@@ -74,7 +96,7 @@ pub use platform::{TrayIcon, show_tray_menu};
 mod platform {
     use super::{
         MENU_QUIT, TRAY_CALLBACK_MESSAGE, TRAY_ICON_ID, TRAY_MENU_ITEMS, TRAY_TOOLTIP,
-        TrayCommand, TrayError, tray_command_from_id,
+        TrayCommand, TrayError, decode_tray_selection,
     };
     use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, POINT, WPARAM};
     use windows::Win32::UI::Shell::{
@@ -227,7 +249,10 @@ mod platform {
                 None,
             )
         };
-        let command = tray_command_from_id(selected.0 as u32);
+        let (command, requests_tour) = decode_tray_selection(selected.0 as u32);
+        if requests_tour {
+            super::request_tour();
+        }
         unsafe {
             let _ = DestroyMenu(menu);
             let _ = PostMessageW(hwnd, WM_NULL, WPARAM(0), LPARAM(0));
@@ -251,31 +276,58 @@ mod tests {
             tray_command_from_id(MENU_SETTINGS),
             Some(TrayCommand::Settings)
         );
+        assert_eq!(tray_command_from_id(MENU_TOUR), Some(TrayCommand::Settings));
         assert_eq!(tray_command_from_id(MENU_QUIT), Some(TrayCommand::Quit));
         assert_eq!(tray_command_from_id(0), None);
         assert_eq!(tray_command_from_id(99), None);
+        assert_eq!(
+            decode_tray_selection(MENU_TOUR),
+            (Some(TrayCommand::Settings), true)
+        );
+        assert_eq!(
+            decode_tray_selection(MENU_SETTINGS),
+            (Some(TrayCommand::Settings), false)
+        );
+        assert_eq!(decode_tray_selection(99), (None, false));
     }
 
     #[test]
     fn tray_menu_has_no_quick_palette_item_and_localized_labels() {
-        use crate::i18n::{HISTORY_SECTION, Lang, TRAY_PICK, TRAY_SETTINGS, tr};
+        use crate::i18n::{HISTORY_SECTION, Lang, TRAY_PICK, TRAY_SETTINGS, TRAY_TOUR, tr};
         assert_eq!(
             TRAY_MENU_ITEMS.map(|(id, _)| id),
-            [MENU_PICK, MENU_HISTORY, MENU_SETTINGS]
+            [MENU_PICK, MENU_HISTORY, MENU_SETTINGS, MENU_TOUR]
         );
         assert_eq!(
             TRAY_MENU_ITEMS.map(|(_, key)| key),
-            [TRAY_PICK, HISTORY_SECTION, TRAY_SETTINGS]
+            [TRAY_PICK, HISTORY_SECTION, TRAY_SETTINGS, TRAY_TOUR]
         );
         assert_eq!(tr(Lang::En, TRAY_PICK), "Pick color");
         assert_eq!(tr(Lang::Es, TRAY_PICK), "Elegir color");
+        assert_eq!(tr(Lang::En, TRAY_TOUR), "Show tour");
+        assert_eq!(tr(Lang::Es, TRAY_TOUR), "Ver tour");
+        assert_eq!(
+            TRAY_MENU_ITEMS[2].0,
+            MENU_SETTINGS,
+            "Show tour sits right after Settings"
+        );
+        assert_eq!(TRAY_MENU_ITEMS[3].0, MENU_TOUR);
         assert!(TRAY_MENU_ITEMS.iter().all(|(id, _)| *id != MENU_QUIT));
         let mut ids: Vec<u32> = TRAY_MENU_ITEMS.iter().map(|(id, _)| *id).collect();
         ids.push(MENU_QUIT);
         ids.sort_unstable();
         ids.dedup();
-        assert_eq!(ids.len(), 4, "every menu command uses a unique id");
+        assert_eq!(ids.len(), 5, "every menu command uses a unique id");
         assert!(!TRAY_MENU_ITEMS.iter().any(|(_, key)| key.contains("quick")));
+    }
+
+    #[test]
+    fn tour_request_flag_roundtrips_and_clears() {
+        let _ = take_tour_request();
+        assert!(!take_tour_request());
+        request_tour();
+        assert!(take_tour_request());
+        assert!(!take_tour_request());
     }
 
     #[test]

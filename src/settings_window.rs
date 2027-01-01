@@ -25,7 +25,8 @@ pub const CONTROL_COUNT: usize = 9;
 pub const FOCUS_TAB_GENERAL: usize = 9;
 pub const FOCUS_TAB_PALETTES: usize = 10;
 pub const FOCUS_HISTORY_GRID: usize = 11;
-pub const GENERAL_FOCUS_ORDER: [usize; 12] = [
+pub const FOCUS_SHOW_TOUR: usize = 12;
+pub const GENERAL_FOCUS_ORDER: [usize; 13] = [
     FOCUS_TAB_GENERAL,
     FOCUS_TAB_PALETTES,
     FOCUS_RECORDER,
@@ -38,6 +39,7 @@ pub const GENERAL_FOCUS_ORDER: [usize; 12] = [
     FOCUS_LANG_SPANISH,
     FOCUS_HISTORY_GRID,
     FOCUS_CLEAR_HISTORY,
+    FOCUS_SHOW_TOUR,
 ];
 
 pub const HISTORY_COLUMNS: usize = 5;
@@ -190,6 +192,11 @@ pub fn history_title_rect() -> UiRect {
 
 pub fn clear_history_rect() -> UiRect {
     UiRect::new(364, 416, 152, 30)
+}
+
+/// Repeat entry point for the onboarding tour, in the gap below History.
+pub fn show_tour_rect() -> UiRect {
+    UiRect::new(392, 592, 124, 30)
 }
 
 pub fn history_helper_rect() -> UiRect {
@@ -382,6 +389,71 @@ pub fn palette_hint_rect() -> UiRect {
 
 pub fn palette_copy_hint_rect() -> UiRect {
     UiRect::new(44, 604, 472, 14)
+}
+
+pub const TOUR_STEP_COUNT: usize = 5;
+pub const TOUR_FOCUS_BACK: usize = 0;
+pub const TOUR_FOCUS_PRIMARY: usize = 1;
+pub const TOUR_FOCUS_SKIP: usize = 2;
+pub const TOUR_FOCUS_COUNT: usize = 3;
+pub const TOUR_FOCUS_ORDER: [usize; 3] =
+    [TOUR_FOCUS_BACK, TOUR_FOCUS_PRIMARY, TOUR_FOCUS_SKIP];
+
+/// Full-client dimming scrim behind the modal card.
+pub fn tour_scrim_rect() -> UiRect {
+    UiRect::new(0, 0, CLIENT_W, CLIENT_H)
+}
+
+pub fn tour_card_rect() -> UiRect {
+    UiRect::new(20, 48, 520, 604)
+}
+
+pub fn tour_progress_rect() -> UiRect {
+    UiRect::new(44, 64, 260, 18)
+}
+
+pub fn tour_dot_rect(index: usize) -> UiRect {
+    UiRect::new(444 + index as i32 * 16, 68, 8, 8)
+}
+
+pub fn tour_illustration_rect() -> UiRect {
+    UiRect::new(44, 90, 472, 196)
+}
+
+pub fn tour_title_rect() -> UiRect {
+    UiRect::new(44, 296, 472, 34)
+}
+
+pub fn tour_body_rect() -> UiRect {
+    UiRect::new(44, 334, 472, 102)
+}
+
+pub fn tour_tips_rect() -> UiRect {
+    UiRect::new(44, 446, 472, 100)
+}
+
+pub fn tour_tip_row_rect(index: usize) -> UiRect {
+    UiRect::new(58, 454 + index as i32 * 28, 444, 24)
+}
+
+pub fn tour_tip_text_rect(index: usize) -> UiRect {
+    UiRect::new(74, 454 + index as i32 * 28, 428, 24)
+}
+
+pub fn tour_footer_line_rect() -> UiRect {
+    UiRect::new(44, 558, 472, 1)
+}
+
+pub fn tour_skip_rect() -> UiRect {
+    UiRect::new(44, 576, 108, 40)
+}
+
+pub fn tour_back_rect() -> UiRect {
+    UiRect::new(268, 576, 112, 40)
+}
+
+pub fn tour_primary_rect() -> UiRect {
+    UiRect::new(392, 576, 124, 40)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -1218,6 +1290,7 @@ pub enum ControlAction {
     SetLanguage(LanguageChoice),
     ClearHistory,
     CopyHistory,
+    ShowTour,
     None,
 }
 
@@ -1296,6 +1369,9 @@ pub fn hit_test(x: i32, y: i32, history_len: usize) -> HitTarget {
     if clear_history_rect().contains(x, y) {
         return HitTarget::Control(FOCUS_CLEAR_HISTORY);
     }
+    if show_tour_rect().contains(x, y) {
+        return HitTarget::Control(FOCUS_SHOW_TOUR);
+    }
     let visible = history_len.min(HISTORY_LIMIT);
     for index in 0..visible {
         if history_tile_rect(index).contains(x, y) {
@@ -1322,6 +1398,7 @@ pub fn control_action(target: HitTarget) -> ControlAction {
             ControlAction::SetLanguage(LanguageChoice::Spanish)
         }
         HitTarget::Control(FOCUS_CLEAR_HISTORY) => ControlAction::ClearHistory,
+        HitTarget::Control(FOCUS_SHOW_TOUR) => ControlAction::ShowTour,
         HitTarget::HistoryTile(_) => ControlAction::CopyHistory,
         _ => ControlAction::None,
     }
@@ -1387,6 +1464,7 @@ pub fn general_focus_enabled(focus: usize, history_len: usize) -> bool {
         FOCUS_HISTORY_GRID => history_len > 0,
         // Clearing an empty history retries saving the cleared state.
         FOCUS_CLEAR_HISTORY => true,
+        FOCUS_SHOW_TOUR => true,
         _ => false,
     }
 }
@@ -1691,6 +1769,261 @@ pub fn format_choice_labels(lang: Lang, sample: Rgb) -> [(String, String); 3] {
     ]
 }
 
+/// Modal onboarding tour state: current step and focused footer control.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TourState {
+    pub step: usize,
+    pub focus: usize,
+}
+
+impl Default for TourState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl TourState {
+    pub const fn new() -> Self {
+        Self {
+            step: 0,
+            focus: TOUR_FOCUS_PRIMARY,
+        }
+    }
+
+    pub fn clamp_step(step: usize) -> usize {
+        step.min(TOUR_STEP_COUNT - 1)
+    }
+
+    pub fn is_last(&self) -> bool {
+        Self::clamp_step(self.step) + 1 >= TOUR_STEP_COUNT
+    }
+
+    pub fn progress(&self) -> (usize, usize) {
+        (Self::clamp_step(self.step) + 1, TOUR_STEP_COUNT)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TourHit {
+    #[default]
+    None,
+    Back,
+    Primary,
+    Skip,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TourKey {
+    Left,
+    Right,
+    Up,
+    Down,
+    Enter,
+    Space,
+    Escape,
+    Tab,
+    BackTab,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TourAction {
+    None,
+    Previous,
+    Next,
+    Finish,
+    Close,
+}
+
+pub fn tour_progress_text(lang: Lang, step: usize) -> String {
+    let step = TourState::clamp_step(step);
+    i18n::tr_fmt2(
+        lang,
+        i18n::TOUR_PROGRESS_FORMAT,
+        &(step + 1).to_string(),
+        &TOUR_STEP_COUNT.to_string(),
+    )
+}
+
+pub fn tour_step_title_key(step: usize) -> &'static str {
+    match TourState::clamp_step(step) {
+        0 => i18n::TOUR_STEP1_TITLE,
+        1 => i18n::TOUR_STEP2_TITLE,
+        2 => i18n::TOUR_STEP3_TITLE,
+        3 => i18n::TOUR_STEP4_TITLE,
+        _ => i18n::TOUR_STEP5_TITLE,
+    }
+}
+
+pub fn tour_step_body_key(step: usize) -> &'static str {
+    match TourState::clamp_step(step) {
+        0 => i18n::TOUR_STEP1_BODY,
+        1 => i18n::TOUR_STEP2_BODY,
+        2 => i18n::TOUR_STEP3_BODY,
+        3 => i18n::TOUR_STEP4_BODY,
+        _ => i18n::TOUR_STEP5_BODY,
+    }
+}
+
+pub fn tour_step_tip_keys(step: usize) -> [&'static str; 3] {
+    match TourState::clamp_step(step) {
+        0 => [i18n::TOUR_STEP1_TIP1, i18n::TOUR_STEP1_TIP2, i18n::TOUR_STEP1_TIP3],
+        1 => [i18n::TOUR_STEP2_TIP1, i18n::TOUR_STEP2_TIP2, i18n::TOUR_STEP2_TIP3],
+        2 => [i18n::TOUR_STEP3_TIP1, i18n::TOUR_STEP3_TIP2, i18n::TOUR_STEP3_TIP3],
+        3 => [i18n::TOUR_STEP4_TIP1, i18n::TOUR_STEP4_TIP2, i18n::TOUR_STEP4_TIP3],
+        _ => [i18n::TOUR_STEP5_TIP1, i18n::TOUR_STEP5_TIP2, i18n::TOUR_STEP5_TIP3],
+    }
+}
+
+pub fn tour_step_title(lang: Lang, step: usize) -> &'static str {
+    i18n::tr(lang, tour_step_title_key(step))
+}
+
+pub fn tour_step_body(lang: Lang, step: usize) -> &'static str {
+    i18n::tr(lang, tour_step_body_key(step))
+}
+
+pub fn tour_step_tips(lang: Lang, step: usize) -> [&'static str; 3] {
+    tour_step_tip_keys(step).map(|key| i18n::tr(lang, key))
+}
+
+pub fn tour_primary_label(lang: Lang, step: usize) -> &'static str {
+    if TourState::clamp_step(step) + 1 >= TOUR_STEP_COUNT {
+        i18n::tr(lang, i18n::TOUR_FINISH)
+    } else {
+        i18n::tr(lang, i18n::TOUR_NEXT)
+    }
+}
+
+pub fn tour_skip_label(lang: Lang, step: usize) -> &'static str {
+    if TourState::clamp_step(step) + 1 >= TOUR_STEP_COUNT {
+        i18n::tr(lang, i18n::TOUR_CLOSE)
+    } else {
+        i18n::tr(lang, i18n::TOUR_SKIP)
+    }
+}
+
+pub fn tour_auto_show(tour_seen: bool, requested: bool) -> bool {
+    requested || !tour_seen
+}
+
+/// Marks the first-run tour as seen; returns true when the value changed.
+pub fn mark_tour_seen(config: &mut crate::config::Config) -> bool {
+    if config.tour_seen {
+        false
+    } else {
+        config.tour_seen = true;
+        true
+    }
+}
+
+fn normalize_tour_focus(focus: usize) -> usize {
+    if focus < TOUR_FOCUS_COUNT {
+        focus
+    } else {
+        TOUR_FOCUS_PRIMARY
+    }
+}
+
+pub fn tour_key_action(state: &mut TourState, key: TourKey) -> TourAction {
+    state.step = TourState::clamp_step(state.step);
+    state.focus = normalize_tour_focus(state.focus);
+    match key {
+        TourKey::Tab => {
+            state.focus = match state.focus {
+                TOUR_FOCUS_BACK => TOUR_FOCUS_PRIMARY,
+                TOUR_FOCUS_PRIMARY => TOUR_FOCUS_SKIP,
+                _ => TOUR_FOCUS_BACK,
+            };
+            TourAction::None
+        }
+        TourKey::BackTab => {
+            state.focus = match state.focus {
+                TOUR_FOCUS_BACK => TOUR_FOCUS_SKIP,
+                TOUR_FOCUS_PRIMARY => TOUR_FOCUS_BACK,
+                _ => TOUR_FOCUS_PRIMARY,
+            };
+            TourAction::None
+        }
+        TourKey::Left | TourKey::Up => {
+            if state.step > 0 {
+                state.step -= 1;
+                TourAction::Previous
+            } else {
+                TourAction::None
+            }
+        }
+        TourKey::Right | TourKey::Down => {
+            if state.step + 1 < TOUR_STEP_COUNT {
+                state.step += 1;
+                TourAction::Next
+            } else {
+                TourAction::None
+            }
+        }
+        TourKey::Escape => TourAction::Close,
+        TourKey::Enter | TourKey::Space => match state.focus {
+            TOUR_FOCUS_BACK => {
+                if state.step > 0 {
+                    state.step -= 1;
+                    TourAction::Previous
+                } else {
+                    TourAction::None
+                }
+            }
+            TOUR_FOCUS_SKIP => TourAction::Close,
+            _ => {
+                if state.step + 1 >= TOUR_STEP_COUNT {
+                    TourAction::Finish
+                } else {
+                    state.step += 1;
+                    TourAction::Next
+                }
+            }
+        },
+    }
+}
+
+pub fn tour_hit_test(x: i32, y: i32) -> TourHit {
+    if tour_back_rect().contains(x, y) {
+        TourHit::Back
+    } else if tour_primary_rect().contains(x, y) {
+        TourHit::Primary
+    } else if tour_skip_rect().contains(x, y) {
+        TourHit::Skip
+    } else {
+        TourHit::None
+    }
+}
+
+pub fn tour_hit_action(hit: TourHit, state: &mut TourState) -> TourAction {
+    state.step = TourState::clamp_step(state.step);
+    match hit {
+        TourHit::None => TourAction::None,
+        TourHit::Back => {
+            state.focus = TOUR_FOCUS_BACK;
+            if state.step > 0 {
+                state.step -= 1;
+                TourAction::Previous
+            } else {
+                TourAction::None
+            }
+        }
+        TourHit::Primary => {
+            state.focus = TOUR_FOCUS_PRIMARY;
+            if state.step + 1 >= TOUR_STEP_COUNT {
+                TourAction::Finish
+            } else {
+                state.step += 1;
+                TourAction::Next
+            }
+        }
+        TourHit::Skip => {
+            state.focus = TOUR_FOCUS_SKIP;
+            TourAction::Close
+        }
+    }
+}
+
 #[cfg(windows)]
 pub use platform::{SettingsWindow, destroy, refresh_history_if_open, show};
 
@@ -1729,7 +2062,7 @@ mod platform {
     use windows::Win32::Graphics::Gdi::{
         BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CreateCompatibleDC, CreateDIBSection,
         CreateFontW, DIB_RGB_COLORS, DRAW_TEXT_FORMAT, DT_CENTER, DT_END_ELLIPSIS, DT_LEFT,
-        DT_RIGHT, DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW,
+        DT_RIGHT, DT_SINGLELINE, DT_VCENTER, DT_WORDBREAK, DeleteDC, DeleteObject, DrawTextW,
         GetTextExtentPoint32W, HDC, HFONT, HGDIOBJ, InvalidateRect, SRCCOPY, SelectObject,
         SetBkMode, SetPixelV, SetTextColor, TRANSPARENT,
     };
@@ -1768,6 +2101,8 @@ mod platform {
     const VK_PRIOR: u32 = 0x21;
     const VK_NEXT: u32 = 0x22;
     const WM_MOUSELEAVE: u32 = 0x02A3;
+    const WM_MOUSEWHEEL: u32 = 0x020A;
+    const WM_MOUSEHWHEEL: u32 = 0x020E;
     const DISARM_TIMER_ID: usize = 1;
 
     pub struct SettingsWindow {
@@ -1835,6 +2170,9 @@ mod platform {
         pressed: HitTarget,
         tracking_mouse: bool,
         autostart_on: bool,
+        tour: Option<TourState>,
+        tour_hover: TourHit,
+        tour_pressed: TourHit,
     }
 
     impl SettingsContext {
@@ -1884,6 +2222,9 @@ mod platform {
                 pressed: HitTarget::None,
                 tracking_mouse: false,
                 autostart_on,
+                tour: None,
+                tour_hover: TourHit::None,
+                tour_pressed: TourHit::None,
             }
         }
 
@@ -2454,6 +2795,107 @@ mod platform {
         set_hotkey_message(ctx, message, false);
     }
 
+    fn persist_tour_seen(ctx: &mut SettingsContext) {
+        let mut candidate = ctx.host().config.clone();
+        if !mark_tour_seen(&mut candidate) {
+            return;
+        }
+        match config::save(&candidate) {
+            Ok(()) => {
+                ctx.host_mut().config = candidate;
+            }
+            Err(error) => {
+                let lang = ctx.lang;
+                let message = i18n::tr_fmt(lang, i18n::STATUS_SAVE_FAILED, &error.to_string());
+                set_status(ctx, message, true);
+            }
+        }
+    }
+
+    fn start_tour(ctx: &mut SettingsContext) {
+        ctx.recording = false;
+        disarm_destructive(ctx);
+        stop_disarm_timer(ctx);
+        ctx.picker = None;
+        if ctx.tab == SettingsTab::Palettes {
+            cancel_name_edit(&mut ctx.palettes_ui);
+        }
+        ctx.tour = Some(TourState::new());
+        ctx.tour_hover = TourHit::None;
+        ctx.tour_pressed = TourHit::None;
+        ctx.hover = HitTarget::None;
+        ctx.pressed = HitTarget::None;
+        ctx.repaint();
+    }
+
+    fn close_tour(ctx: &mut SettingsContext, mark_seen: bool) {
+        ctx.tour = None;
+        ctx.tour_hover = TourHit::None;
+        ctx.tour_pressed = TourHit::None;
+        if mark_seen {
+            persist_tour_seen(ctx);
+        }
+        ctx.repaint();
+    }
+
+    fn perform_tour_action(ctx: &mut SettingsContext, action: TourAction) {
+        match action {
+            TourAction::Finish | TourAction::Close => {
+                close_tour(ctx, true);
+            }
+            TourAction::Previous | TourAction::Next | TourAction::None => {
+                ctx.repaint();
+            }
+        }
+    }
+
+    fn handle_tour_key(ctx: &mut SettingsContext, vk: u32, key_repeat: bool) {
+        if key_repeat && matches!(vk, VK_RETURN | VK_SPACE) {
+            return;
+        }
+        let key = match vk {
+            VK_TAB => {
+                if key_down(VK_SHIFT) {
+                    TourKey::BackTab
+                } else {
+                    TourKey::Tab
+                }
+            }
+            VK_LEFT => TourKey::Left,
+            VK_UP => TourKey::Up,
+            VK_RIGHT => TourKey::Right,
+            VK_DOWN => TourKey::Down,
+            VK_RETURN => TourKey::Enter,
+            VK_SPACE => TourKey::Space,
+            VK_ESCAPE_RECORDER => TourKey::Escape,
+            _ => return,
+        };
+        let action = {
+            let Some(tour) = ctx.tour.as_mut() else {
+                return;
+            };
+            tour_key_action(tour, key)
+        };
+        perform_tour_action(ctx, action);
+    }
+
+    fn handle_tour_click(ctx: &mut SettingsContext, x: i32, y: i32) {
+        let hit = tour_hit_test(x, y);
+        ctx.tour_hover = hit;
+        if hit == TourHit::None {
+            ctx.tour_pressed = TourHit::None;
+            return;
+        }
+        ctx.tour_pressed = hit;
+        let action = {
+            let Some(tour) = ctx.tour.as_mut() else {
+                return;
+            };
+            tour_hit_action(hit, tour)
+        };
+        perform_tour_action(ctx, action);
+    }
+
     fn restore_hotkey(host: &mut HostState, hwnd: HWND, old_hotkey: Hotkey) -> bool {
         match HotkeyRegistration::register(hwnd, HOTKEY_ID, old_hotkey) {
             Ok(registration) => {
@@ -2776,6 +3218,7 @@ mod platform {
             }
             ControlAction::SetLanguage(choice) => apply_language(ctx, choice),
             ControlAction::ClearHistory => begin_or_confirm_clear(ctx),
+            ControlAction::ShowTour => start_tour(ctx),
             ControlAction::CopyHistory | ControlAction::None => {}
         }
     }
@@ -5014,6 +5457,715 @@ mod platform {
         );
     }
 
+    const TOUR_SWATCHES: [Rgb; 16] = [
+        Rgb::new(244, 67, 54),
+        Rgb::new(233, 30, 99),
+        Rgb::new(156, 39, 176),
+        Rgb::new(103, 58, 183),
+        Rgb::new(63, 81, 181),
+        Rgb::new(33, 150, 243),
+        Rgb::new(3, 169, 244),
+        Rgb::new(0, 188, 212),
+        Rgb::new(0, 150, 136),
+        Rgb::new(76, 175, 80),
+        Rgb::new(139, 195, 74),
+        Rgb::new(205, 220, 57),
+        Rgb::new(255, 193, 7),
+        Rgb::new(255, 152, 0),
+        Rgb::new(255, 87, 34),
+        Rgb::new(121, 85, 72),
+    ];
+
+    fn tour_hue_color(t: f32) -> Rgb {
+        const STOPS: [Rgb; 7] = [
+            Rgb::new(235, 64, 64),
+            Rgb::new(235, 200, 64),
+            Rgb::new(70, 200, 90),
+            Rgb::new(64, 190, 220),
+            Rgb::new(70, 100, 230),
+            Rgb::new(200, 70, 210),
+            Rgb::new(235, 64, 64),
+        ];
+        let t = t.clamp(0.0, 1.0) * 6.0;
+        let index = (t.floor() as usize).min(5);
+        let frac = t - index as f32;
+        crate::look::blend_color(STOPS[index], STOPS[index + 1], frac)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn paint_dashed_ring(
+        canvas: &mut Canvas,
+        cx: f32,
+        cy: f32,
+        radius: f32,
+        thickness: f32,
+        color: Rgb,
+        dash_count: u32,
+        duty: f32,
+        rotation: f32,
+    ) {
+        let reach = radius + thickness + 2.0;
+        let x_start = ((cx - reach).floor() as i32).max(0);
+        let y_start = ((cy - reach).floor() as i32).max(0);
+        let x_end = ((cx + reach).ceil() as i32).min(canvas.width());
+        let y_end = ((cy + reach).ceil() as i32).min(canvas.height());
+        for y in y_start..y_end {
+            for x in x_start..x_end {
+                let coverage = crate::raster::dashed_ring_coverage(
+                    x as f32 + 0.5,
+                    y as f32 + 0.5,
+                    cx,
+                    cy,
+                    radius,
+                    thickness,
+                    dash_count,
+                    duty,
+                    rotation,
+                );
+                if coverage > 0.0 {
+                    canvas.blend_pixel(x, y, color, coverage);
+                }
+            }
+        }
+    }
+
+    fn paint_tour_illustration_step_picker(ctx: &SettingsContext, scene: &mut Scene) {
+        let palette = &ctx.palette;
+        let screen = UiRect::new(64, 108, 432, 160);
+        scene.fill_round_rect(screen, 18, palette.control_bg, Some((palette.card_border, 1)));
+        let blocks = [
+            (78, 122, 120, 52, Rgb::new(242, 196, 108)),
+            (210, 122, 92, 84, Rgb::new(92, 160, 220)),
+            (314, 122, 166, 42, Rgb::new(232, 128, 150)),
+            (78, 186, 150, 66, Rgb::new(98, 190, 150)),
+            (242, 218, 112, 34, Rgb::new(150, 120, 230)),
+            (368, 176, 112, 76, Rgb::new(245, 165, 90)),
+        ];
+        for (left, top, width, height, color) in blocks {
+            scene.fill_round_rect(UiRect::new(left, top, width, height), 10, color, None);
+        }
+        scene.canvas.blend_round_rect(
+            screen.left + 2,
+            screen.top + 2,
+            screen.width - 4,
+            screen.height - 4,
+            16,
+            Rgb::new(10, 8, 12),
+            0.42,
+        );
+        scene.canvas.blend_round_rect(138, 186, 288, 1, 0, palette.accent, 0.55);
+        scene.canvas.blend_round_rect(330, 126, 1, 94, 0, palette.accent, 0.55);
+
+        let loupe = UiRect::new(304, 136, 92, 92);
+        scene.fill_ellipse(loupe, palette.card_bg, Some((palette.accent, 2)));
+        let preview = UiRect::new(316, 146, 68, 44);
+        scene.fill_round_rect(preview, 12, SAMPLE_COLOR, Some((palette.border, 1)));
+        let hex = SAMPLE_COLOR.to_hex();
+        scene.text(
+            ctx.fonts.small_strong,
+            &hex,
+            UiRect::new(310, 194, 80, 18),
+            palette.text,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+        );
+        let badge = UiRect::new(76, 226, 150, 28);
+        scene.fill_round_rect(badge, 14, palette.accent, None);
+        scene.text(
+            ctx.fonts.small_strong,
+            "Ctrl+Alt+C",
+            badge,
+            palette.accent_text,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+        );
+    }
+
+    fn paint_tour_illustration_step_palette(ctx: &SettingsContext, scene: &mut Scene) {
+        let palette = &ctx.palette;
+        let screen = UiRect::new(60, 116, 174, 144);
+        scene.fill_round_rect(screen, 16, palette.control_bg, Some((palette.card_border, 1)));
+        scene.fill_round_rect(UiRect::new(72, 128, 72, 42), 8, Rgb::new(232, 128, 150), None);
+        scene.fill_round_rect(UiRect::new(152, 128, 68, 70), 8, Rgb::new(92, 160, 220), None);
+        scene.fill_round_rect(UiRect::new(72, 180, 146, 66), 8, Rgb::new(98, 190, 150), None);
+        scene.canvas.blend_round_rect(62, 118, 170, 140, 14, Rgb::new(10, 8, 12), 0.45);
+        let loupe = UiRect::new(150, 164, 56, 56);
+        scene.fill_ellipse(loupe, palette.card_bg, Some((palette.accent, 2)));
+        scene.fill_round_rect(UiRect::new(162, 176, 32, 20), 6, SAMPLE_COLOR, None);
+
+        let card = UiRect::new(244, 108, 248, 160);
+        scene.fill_round_rect(card, 20, palette.card_bg, Some((palette.accent, 1)));
+        let alt = UiRect::new(258, 120, 56, 26);
+        scene.fill_round_rect(alt, 13, palette.accent, None);
+        scene.text(
+            ctx.fonts.small_strong,
+            "Alt",
+            alt,
+            palette.accent_text,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+        );
+        for index in 0..32 {
+            let column = (index % 8) as i32;
+            let row = (index / 8) as i32;
+            let tile = UiRect::new(258 + column * 27, 154 + row * 27, 24, 24);
+            let color = TOUR_SWATCHES[index % TOUR_SWATCHES.len()];
+            if index == 9 {
+                scene.fill_round_rect(tile.inflated(3), 11, palette.accent, None);
+            }
+            scene.fill_round_rect(
+                tile,
+                8,
+                color,
+                Some((if index == 9 { palette.accent } else { palette.border }, 1)),
+            );
+            if index == 9 {
+                icons::draw_icon_centered(
+                    &mut scene.canvas,
+                    Icon::Check,
+                    IconSize::Px16,
+                    tile.left,
+                    tile.top,
+                    tile.width,
+                    tile.height,
+                    contrast_text(color),
+                );
+            }
+        }
+    }
+
+    fn paint_tour_illustration_step_harmony(ctx: &SettingsContext, scene: &mut Scene) {
+        let palette = &ctx.palette;
+        let keycap = UiRect::new(62, 108, 86, 24);
+        scene.fill_round_rect(keycap, 12, palette.accent, None);
+        scene.text(
+            ctx.fonts.small_strong,
+            "Alt + H",
+            keycap,
+            palette.accent_text,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+        );
+
+        let center_x = 220.0;
+        let center_y = 182.0;
+        paint_dashed_ring(
+            &mut scene.canvas,
+            center_x,
+            center_y,
+            52.0,
+            2.0,
+            palette.border,
+            32,
+            0.55,
+            0.0,
+        );
+        let derived = [
+            Rgb::new(232, 108, 92),
+            Rgb::new(246, 178, 72),
+            Rgb::new(88, 184, 134),
+            Rgb::new(142, 110, 218),
+            Rgb::new(86, 166, 218),
+            Rgb::new(214, 96, 158),
+        ];
+        for (index, color) in derived.iter().enumerate() {
+            let angle = index as f32 * std::f32::consts::TAU / 6.0
+                - std::f32::consts::FRAC_PI_2;
+            let cx = center_x + 52.0 * angle.cos();
+            let cy = center_y + 52.0 * angle.sin();
+            let token = UiRect::new(
+                cx.round() as i32 - 13,
+                cy.round() as i32 - 13,
+                26,
+                26,
+            );
+            scene.fill_ellipse(token, *color, Some((palette.card_bg, 2)));
+        }
+        let ref_outer = UiRect::new(
+            center_x as i32 - 31,
+            center_y as i32 - 31,
+            62,
+            62,
+        );
+        scene.fill_ellipse(ref_outer, palette.surface_low, Some((palette.accent, 2)));
+        let ref_inner = UiRect::new(
+            center_x as i32 - 21,
+            center_y as i32 - 21,
+            42,
+            42,
+        );
+        scene.fill_ellipse(ref_inner, SAMPLE_COLOR, Some((palette.card_bg, 2)));
+        icons::draw_icon_centered(
+            &mut scene.canvas,
+            Icon::Check,
+            IconSize::Px20,
+            ref_inner.left,
+            ref_inner.top,
+            ref_inner.width,
+            ref_inner.height,
+            contrast_text(SAMPLE_COLOR),
+        );
+        for index in 0..10 {
+            let chip = UiRect::new(64 + index * 24, 252, 20, 10);
+            let selected = index == 0;
+            scene.fill_round_rect(
+                chip,
+                5,
+                if selected {
+                    palette.accent
+                } else {
+                    palette.control_bg
+                },
+                Some((
+                    if selected {
+                        palette.accent
+                    } else {
+                        palette.card_border
+                    },
+                    1,
+                )),
+            );
+        }
+
+        let actions = [
+            (i18n::tr(ctx.lang, i18n::OVERLAY_HARMONY_COPY_REFERENCE), Icon::Copy),
+            (i18n::tr(ctx.lang, i18n::OVERLAY_HARMONY_ADD_REFERENCE), Icon::Plus),
+            (i18n::tr(ctx.lang, i18n::OVERLAY_HARMONY_ADD_ALL), Icon::Palette),
+        ];
+        for (index, (label, icon)) in actions.iter().enumerate() {
+            let pill = UiRect::new(330, 132 + index as i32 * 34, 178, 26);
+            scene.fill_round_rect(
+                pill,
+                13,
+                if index == 0 {
+                    palette.accent_soft
+                } else {
+                    palette.control_bg
+                },
+                Some((if index == 0 { palette.accent } else { palette.card_border }, 1)),
+            );
+            icons::draw_icon(
+                &mut scene.canvas,
+                *icon,
+                IconSize::Px16,
+                pill.left + 8,
+                pill.top + 5,
+                palette.text,
+            );
+            scene.text(
+                ctx.fonts.tiny,
+                label,
+                UiRect::new(pill.left + 26, pill.top, 146, pill.height),
+                palette.text,
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        }
+    }
+
+    fn paint_tour_illustration_step_settings(ctx: &SettingsContext, scene: &mut Scene) {
+        let palette = &ctx.palette;
+        let settings = UiRect::new(60, 110, 232, 156);
+        scene.fill_round_rect(settings, 16, palette.card_bg, Some((palette.card_border, 1)));
+        scene.fill_round_rect(
+            UiRect::new(72, 122, 24, 24),
+            8,
+            palette.accent_soft,
+            Some((palette.accent, 1)),
+        );
+        scene.fill_round_rect(
+            UiRect::new(102, 128, 76, 12),
+            6,
+            palette.surface_highest,
+            None,
+        );
+        let hotkey = UiRect::new(72, 154, 208, 22);
+        scene.fill_round_rect(hotkey, 11, palette.control_bg, Some((palette.card_border, 1)));
+        scene.fill_round_rect(UiRect::new(82, 162, 92, 6), 3, palette.muted_text, None);
+        for index in 0..3 {
+            let pill = UiRect::new(72 + index * 70, 184, 64, 20);
+            scene.fill_round_rect(
+                pill,
+                10,
+                if index == 0 {
+                    palette.accent
+                } else {
+                    palette.control_bg
+                },
+                Some((if index == 0 { palette.accent } else { palette.card_border }, 1)),
+            );
+        }
+        for index in 0..10 {
+            let column = (index % 5) as i32;
+            let row = (index / 5) as i32;
+            let tile = UiRect::new(72 + column * 42, 214 + row * 18, 38, 14);
+            let color = TOUR_SWATCHES[index % TOUR_SWATCHES.len()];
+            scene.fill_round_rect(tile, 6, color, Some((palette.card_border, 1)));
+        }
+
+        let picker = UiRect::new(270, 118, 202, 152);
+        scene.fill_round_rect(picker, 18, palette.card_bg, Some((palette.accent, 1)));
+        let oklch = UiRect::new(282, 128, 78, 22);
+        scene.fill_round_rect(oklch, 11, palette.accent, None);
+        scene.text(
+            ctx.fonts.tiny,
+            i18n::tr(ctx.lang, i18n::PICKER_MODE_OKLCH),
+            oklch,
+            palette.accent_text,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+        );
+        let hsv = UiRect::new(364, 128, 66, 22);
+        scene.fill_round_rect(hsv, 11, palette.control_bg, Some((palette.card_border, 1)));
+        scene.text(
+            ctx.fonts.tiny,
+            i18n::tr(ctx.lang, i18n::PICKER_MODE_HSV),
+            hsv,
+            palette.muted_text,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+        );
+        let field = UiRect::new(282, 158, 96, 84);
+        scene.canvas.fill_round_rect_sampled(
+            field.left,
+            field.top,
+            field.width,
+            field.height,
+            14,
+            Some((palette.border, 1)),
+            |u, v| {
+                let base = crate::look::blend_color(
+                    Rgb::new(245, 240, 250),
+                    Rgb::new(224, 72, 120),
+                    u,
+                );
+                crate::look::blend_color(base, Rgb::new(48, 84, 200), v * 0.35)
+            },
+        );
+        let hue = UiRect::new(386, 158, 10, 84);
+        scene.canvas.fill_round_rect_sampled(
+            hue.left,
+            hue.top,
+            hue.width,
+            hue.height,
+            5,
+            Some((palette.border, 1)),
+            |_u, v| tour_hue_color(v),
+        );
+        let current = UiRect::new(404, 158, 28, 22);
+        scene.fill_round_rect(current, 7, SAMPLE_COLOR, Some((palette.border, 1)));
+        let next = UiRect::new(438, 158, 24, 22);
+        scene.fill_round_rect(next, 7, Rgb::new(160, 90, 210), Some((palette.border, 1)));
+        scene.text(
+            ctx.fonts.tiny,
+            "HEX",
+            UiRect::new(404, 184, 58, 14),
+            palette.muted_text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE,
+        );
+        for index in 0..3 {
+            scene.fill_round_rect(
+                UiRect::new(404, 200 + index * 12, 58 - index * 10, 5),
+                2,
+                palette.surface_highest,
+                None,
+            );
+        }
+        let cancel = UiRect::new(282, 248, 68, 18);
+        scene.fill_round_rect(cancel, 9, palette.control_bg, Some((palette.card_border, 1)));
+        scene.text(
+            ctx.fonts.tiny,
+            i18n::tr(ctx.lang, i18n::PALETTES_CANCEL),
+            cancel,
+            palette.muted_text,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+        );
+        let apply = UiRect::new(358, 248, 94, 18);
+        scene.fill_round_rect(apply, 9, palette.accent, None);
+        scene.text(
+            ctx.fonts.tiny,
+            i18n::tr(ctx.lang, i18n::PALETTES_APPLY_COLOR),
+            apply,
+            palette.accent_text,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+        );
+    }
+
+    fn paint_tour_illustration_step_finish(ctx: &SettingsContext, scene: &mut Scene) {
+        let palette = &ctx.palette;
+        let settings = UiRect::new(62, 112, 238, 148);
+        scene.fill_round_rect(settings, 16, palette.card_bg, Some((palette.card_border, 1)));
+        scene.fill_round_rect(
+            UiRect::new(74, 124, 24, 24),
+            8,
+            palette.accent_soft,
+            Some((palette.accent, 1)),
+        );
+        scene.fill_round_rect(
+            UiRect::new(104, 130, 86, 12),
+            6,
+            palette.surface_highest,
+            None,
+        );
+        for index in 0..3 {
+            let pill = UiRect::new(74 + index * 68, 160, 62, 18);
+            scene.fill_round_rect(
+                pill,
+                9,
+                if index == 0 {
+                    palette.accent
+                } else {
+                    palette.control_bg
+                },
+                Some((if index == 0 { palette.accent } else { palette.card_border }, 1)),
+            );
+        }
+        for index in 0..5 {
+            let tile = UiRect::new(74 + index as i32 * 42, 186, 38, 14);
+            let color = TOUR_SWATCHES[index % TOUR_SWATCHES.len()];
+            scene.fill_round_rect(tile, 6, color, Some((palette.card_border, 1)));
+        }
+        let show_tour = UiRect::new(74, 216, 132, 30);
+        scene.fill_round_rect(show_tour, 15, palette.accent, None);
+        icons::draw_icon(
+            &mut scene.canvas,
+            Icon::Settings,
+            IconSize::Px16,
+            show_tour.left + 10,
+            show_tour.top + 7,
+            palette.accent_text,
+        );
+        scene.text(
+            ctx.fonts.small_strong,
+            i18n::tr(ctx.lang, i18n::TOUR_SHOW),
+            UiRect::new(show_tour.left + 30, show_tour.top, 94, show_tour.height),
+            palette.accent_text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+
+        let badge = UiRect::new(354, 106, 64, 64);
+        scene.fill_ellipse(badge, palette.accent, None);
+        icons::draw_icon_centered(
+            &mut scene.canvas,
+            Icon::Check,
+            IconSize::Px24,
+            badge.left,
+            badge.top,
+            badge.width,
+            badge.height,
+            palette.accent_text,
+        );
+        let tray = UiRect::new(334, 184, 136, 80);
+        scene.fill_round_rect(tray, 14, palette.card_bg, Some((palette.card_border, 1)));
+        let rows = [
+            i18n::tr(ctx.lang, i18n::TRAY_PICK),
+            i18n::tr(ctx.lang, i18n::HISTORY_SECTION),
+            i18n::tr(ctx.lang, i18n::TRAY_SETTINGS),
+            i18n::tr(ctx.lang, i18n::TOUR_SHOW),
+        ];
+        for (index, label) in rows.iter().enumerate() {
+            let row = UiRect::new(344, 190 + index as i32 * 18, 116, 16);
+            if index == 3 {
+                scene.fill_round_rect(row, 8, palette.accent_soft, Some((palette.accent, 1)));
+            }
+            let dot = UiRect::new(352, 195 + index as i32 * 18, 6, 6);
+            scene.fill_ellipse(
+                dot,
+                if index == 3 {
+                    palette.accent
+                } else {
+                    palette.muted_text
+                },
+                None,
+            );
+            scene.text(
+                ctx.fonts.tiny,
+                label,
+                UiRect::new(364, row.top, 92, row.height),
+                if index == 3 {
+                    palette.text
+                } else {
+                    palette.muted_text
+                },
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        }
+    }
+
+    fn paint_tour_illustration(ctx: &SettingsContext, scene: &mut Scene, step: usize) {
+        let palette = &ctx.palette;
+        let rect = tour_illustration_rect();
+        scene.fill_round_rect(rect, 24, palette.surface_low, Some((palette.card_border, 1)));
+        match step {
+            0 => paint_tour_illustration_step_picker(ctx, scene),
+            1 => paint_tour_illustration_step_palette(ctx, scene),
+            2 => paint_tour_illustration_step_harmony(ctx, scene),
+            3 => paint_tour_illustration_step_settings(ctx, scene),
+            _ => paint_tour_illustration_step_finish(ctx, scene),
+        }
+    }
+
+    fn paint_tour_card(ctx: &SettingsContext, scene: &mut Scene) {
+        let Some(tour) = ctx.tour else {
+            return;
+        };
+        let palette = &ctx.palette;
+        let step = TourState::clamp_step(tour.step);
+        scene.fill_round_rect(
+            tour_card_rect(),
+            28,
+            palette.card_bg,
+            Some((palette.accent, 1)),
+        );
+        let progress = tour_progress_text(ctx.lang, step);
+        scene.text(
+            ctx.fonts.small_strong,
+            &progress,
+            tour_progress_rect(),
+            palette.muted_text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE,
+        );
+        for index in 0..TOUR_STEP_COUNT {
+            let dot = tour_dot_rect(index);
+            let active = index == step;
+            let done = index < step;
+            let fill = if active {
+                palette.accent
+            } else if done {
+                palette.accent_soft
+            } else {
+                palette.control_bg
+            };
+            let border = if active || done {
+                palette.accent
+            } else {
+                palette.card_border
+            };
+            scene.fill_ellipse(dot, fill, Some((border, 1)));
+        }
+        paint_tour_illustration(ctx, scene, step);
+        scene.text(
+            ctx.fonts.control,
+            tour_step_title(ctx.lang, step),
+            tour_title_rect(),
+            palette.text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+        scene.text(
+            ctx.fonts.body,
+            tour_step_body(ctx.lang, step),
+            tour_body_rect(),
+            palette.text,
+            DT_LEFT | DT_WORDBREAK,
+        );
+
+        scene.fill_round_rect(
+            tour_tips_rect(),
+            18,
+            palette.control_bg,
+            Some((palette.card_border, 1)),
+        );
+        let tips = tour_step_tips(ctx.lang, step);
+        for (index, tip) in tips.iter().enumerate() {
+            let row = tour_tip_row_rect(index);
+            let bullet = UiRect::new(row.left, row.top + 9, 6, 6);
+            scene.fill_ellipse(bullet, palette.accent, None);
+            scene.text(
+                ctx.fonts.small,
+                tip,
+                tour_tip_text_rect(index),
+                palette.text,
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        }
+        scene.fill_rect(tour_footer_line_rect(), palette.card_border);
+
+        let skip_state = ControlState {
+            hovered: ctx.tour_hover == TourHit::Skip,
+            pressed: ctx.tour_pressed == TourHit::Skip,
+            focused: ctx.has_focus && tour.focus == TOUR_FOCUS_SKIP,
+            ..ControlState::normal()
+        };
+        paint_kit_button(
+            ctx,
+            scene,
+            tour_skip_rect(),
+            tour_skip_label(ctx.lang, step),
+            ButtonVariant::Ghost,
+            skip_state,
+            None,
+            None,
+        );
+        let back_state = ControlState {
+            hovered: ctx.tour_hover == TourHit::Back,
+            pressed: ctx.tour_pressed == TourHit::Back,
+            focused: ctx.has_focus && tour.focus == TOUR_FOCUS_BACK,
+            ..ControlState::normal()
+        };
+        paint_kit_button(
+            ctx,
+            scene,
+            tour_back_rect(),
+            i18n::tr(ctx.lang, i18n::TOUR_BACK),
+            ButtonVariant::Secondary,
+            back_state,
+            Some(Icon::ArrowLeft),
+            None,
+        );
+        let primary_state = ControlState {
+            hovered: ctx.tour_hover == TourHit::Primary,
+            pressed: ctx.tour_pressed == TourHit::Primary,
+            focused: ctx.has_focus && tour.focus == TOUR_FOCUS_PRIMARY,
+            ..ControlState::normal()
+        };
+        let trailing = if step + 1 >= TOUR_STEP_COUNT {
+            Icon::Check
+        } else {
+            Icon::ArrowRight
+        };
+        paint_kit_button(
+            ctx,
+            scene,
+            tour_primary_rect(),
+            tour_primary_label(ctx.lang, step),
+            ButtonVariant::Primary,
+            primary_state,
+            None,
+            Some(trailing),
+        );
+    }
+
+    fn paint_tour_scene(ctx: &SettingsContext, width: i32, height: i32) -> Option<Scene> {
+        ctx.tour?;
+        let width = width.max(0);
+        let height = height.max(0);
+        let mut scene = Scene::transparent(width, height);
+        let scrim = tour_scrim_rect();
+        scene.canvas.blend_round_rect(
+            scrim.left.min(width),
+            scrim.top.min(height),
+            scrim.width.min(width),
+            scrim.height.min(height),
+            0,
+            Rgb::new(10, 8, 12),
+            0.55,
+        );
+        paint_tour_card(ctx, &mut scene);
+        Some(scene)
+    }
+
+    fn paint_show_tour_button(ctx: &SettingsContext, scene: &mut Scene) {
+        let state = ControlState {
+            hovered: ctx.hover == HitTarget::Control(FOCUS_SHOW_TOUR),
+            pressed: ctx.pressed == HitTarget::Control(FOCUS_SHOW_TOUR),
+            focused: ctx.has_focus && ctx.focus == FOCUS_SHOW_TOUR,
+            ..ControlState::normal()
+        };
+        paint_kit_button(
+            ctx,
+            scene,
+            show_tour_rect(),
+            i18n::tr(ctx.lang, i18n::TOUR_SHOW),
+            ButtonVariant::Secondary,
+            state,
+            Some(Icon::Settings),
+            None,
+        );
+    }
+
     fn paint_footer(ctx: &SettingsContext, scene: &mut Scene) {
         let palette = &ctx.palette;
         scene.fill_round_rect(footer_line_rect(), 1, palette.card_border, None);
@@ -5071,6 +6223,7 @@ mod platform {
                 paint_behaviour_card(ctx, &mut scene);
                 paint_language_card(ctx, &mut scene);
                 paint_history_card(ctx, &mut scene);
+                paint_show_tour_button(ctx, &mut scene);
             }
             SettingsTab::Palettes => {
                 paint_palettes_card(ctx, &mut scene);
@@ -5180,6 +6333,15 @@ mod platform {
                             );
                             picker_scene.paint_overlay(mem_dc);
                         }
+                        if let Some(tour_scene) = paint_tour_scene(ctx, width, height) {
+                            composite_canvas_over_bits(
+                                bits as *mut u8,
+                                width,
+                                height,
+                                &tour_scene.canvas,
+                            );
+                            tour_scene.paint_overlay(mem_dc);
+                        }
                         let _ = BitBlt(hdc, 0, 0, width, height, mem_dc, 0, 0, SRCCOPY);
                         SelectObject(mem_dc, old);
                         let _ = DeleteDC(mem_dc);
@@ -5228,6 +6390,7 @@ mod platform {
                 }
                 WM_KILLFOCUS => {
                     ctx.has_focus = false;
+                    ctx.tour_pressed = TourHit::None;
                     disarm_destructive(ctx);
                     if ctx.picker.is_some() {
                         close_color_picker(ctx, true);
@@ -5241,6 +6404,24 @@ mod platform {
                 }
                 WM_MOUSEMOVE => {
                     let (x, y) = lparam_xy(lparam);
+                    if ctx.tour.is_some() {
+                        let hit = tour_hit_test(x, y);
+                        if ctx.tour_hover != hit {
+                            ctx.tour_hover = hit;
+                            ctx.repaint();
+                        }
+                        if !ctx.tracking_mouse {
+                            let mut track = TRACKMOUSEEVENT {
+                                cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
+                                dwFlags: TME_LEAVE,
+                                hwndTrack: hwnd,
+                                dwHoverTime: 0,
+                            };
+                            let _ = unsafe { TrackMouseEvent(&mut track) };
+                            ctx.tracking_mouse = true;
+                        }
+                        return LRESULT(0);
+                    }
                     if let Some(drag) = ctx.picker.as_ref().and_then(|picker| picker.drag) {
                         let layout = current_picker_layout(ctx);
                         match drag {
@@ -5268,8 +6449,16 @@ mod platform {
                 }
                 WM_MOUSELEAVE => {
                     ctx.tracking_mouse = false;
+                    let mut changed = false;
                     if ctx.hover != HitTarget::None {
                         ctx.hover = HitTarget::None;
+                        changed = true;
+                    }
+                    if ctx.tour_hover != TourHit::None {
+                        ctx.tour_hover = TourHit::None;
+                        changed = true;
+                    }
+                    if changed {
                         ctx.repaint();
                     }
                     return LRESULT(0);
@@ -5277,6 +6466,10 @@ mod platform {
                 WM_LBUTTONDOWN => {
                     let (x, y) = lparam_xy(lparam);
                     let _ = unsafe { SetFocus(hwnd) };
+                    if ctx.tour.is_some() {
+                        handle_tour_click(ctx, x, y);
+                        return LRESULT(0);
+                    }
                     if ctx.picker.is_some() {
                         handle_picker_click(ctx, x, y);
                         return LRESULT(0);
@@ -5351,6 +6544,14 @@ mod platform {
                     return LRESULT(0);
                 }
                 WM_LBUTTONUP => {
+                    if ctx.tour.is_some() {
+                        let changed = ctx.tour_pressed != TourHit::None;
+                        ctx.tour_pressed = TourHit::None;
+                        if changed {
+                            ctx.repaint();
+                        }
+                        return LRESULT(0);
+                    }
                     let mut changed = false;
                     if let Some(picker) = ctx.picker.as_mut()
                         && picker.drag.take().is_some()
@@ -5370,6 +6571,9 @@ mod platform {
                     let (x, y) = lparam_xy(lparam);
                     let target = current_hit_target(ctx, x, y);
                     let _ = unsafe { SetFocus(hwnd) };
+                    if ctx.tour.is_some() {
+                        return LRESULT(0);
+                    }
                     if ctx.picker.is_some() {
                         return LRESULT(0);
                     }
@@ -5388,6 +6592,10 @@ mod platform {
                 WM_KEYDOWN => {
                     let vk = wparam.0 as u32;
                     let repeat = key_press_is_repeat(lparam.0);
+                    if ctx.tour.is_some() {
+                        handle_tour_key(ctx, vk, repeat);
+                        return LRESULT(0);
+                    }
                     if ctx.recording {
                         let _ = handle_recorder_key(ctx, vk);
                         return LRESULT(0);
@@ -5489,17 +6697,23 @@ mod platform {
                     return LRESULT(0);
                 }
                 WM_SYSKEYDOWN => {
+                    if ctx.tour.is_some() {
+                        return LRESULT(0);
+                    }
                     if ctx.recording {
                         let _ = handle_recorder_key(ctx, wparam.0 as u32);
                         return LRESULT(0);
                     }
                 }
                 WM_KEYUP | WM_SYSKEYUP => {
-                    if ctx.recording {
+                    if ctx.tour.is_some() || ctx.recording {
                         return LRESULT(0);
                     }
                 }
                 WM_CHAR | WM_SYSCHAR => {
+                    if ctx.tour.is_some() {
+                        return LRESULT(0);
+                    }
                     if ctx.picker.is_some() {
                         let code = wparam.0 as u32;
                         if let Some(ch) = char::from_u32(code)
@@ -5537,10 +6751,18 @@ mod platform {
                     }
                     return LRESULT(0);
                 }
+                WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
+                    if ctx.tour.is_some() {
+                        return LRESULT(0);
+                    }
+                }
                 WM_CLOSE => {
                     ctx.recording = false;
                     disarm_destructive(ctx);
                     ctx.picker = None;
+                    ctx.tour = None;
+                    ctx.tour_hover = TourHit::None;
+                    ctx.tour_pressed = TourHit::None;
                     ctx.hover = HitTarget::None;
                     ctx.pressed = HitTarget::None;
                     unsafe {
@@ -5604,6 +6826,11 @@ mod platform {
                 let ctx = &mut *ctx_ptr;
                 ctx.recording = false;
                 refresh_from_state(ctx);
+                let requested = crate::tray::take_tour_request();
+                let should_start = requested || (!ctx.host().config.tour_seen && ctx.tour.is_none());
+                if should_start {
+                    start_tour(ctx);
+                }
                 let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
                 let _ = SetForegroundWindow(hwnd);
                 let _ = SetFocus(hwnd);
@@ -5611,6 +6838,8 @@ mod platform {
             return;
         }
 
+        let requested_tour = crate::tray::take_tour_request();
+        let auto_tour = tour_auto_show(state.config.tour_seen, requested_tour);
         let host_state = state as *mut HostState;
         let small_icon = crate::appicon::app_icon_small();
         let big_icon = crate::appicon::app_icon_big();
@@ -5620,6 +6849,9 @@ mod platform {
             small_icon,
             big_icon,
         ));
+        if auto_tour {
+            ctx.tour = Some(TourState::new());
+        }
         let ctx_ptr = &mut *ctx as *mut SettingsContext;
 
         let Ok(hinstance) = (unsafe { GetModuleHandleW(None) }) else {
@@ -6035,6 +7267,10 @@ mod tests {
         assert_eq!(
             control_action(HitTarget::Control(FOCUS_CLEAR_HISTORY)),
             ControlAction::ClearHistory
+        );
+        assert_eq!(
+            control_action(HitTarget::Control(FOCUS_SHOW_TOUR)),
+            ControlAction::ShowTour
         );
         assert_eq!(
             control_action(HitTarget::HistoryTile(0)),
@@ -6610,11 +7846,15 @@ mod tests {
         );
         assert_eq!(
             next_general_focus(FOCUS_CLEAR_HISTORY, false, 3),
+            FOCUS_SHOW_TOUR
+        );
+        assert_eq!(
+            next_general_focus(FOCUS_SHOW_TOUR, false, 3),
             FOCUS_TAB_GENERAL
         );
         assert_eq!(
             next_general_focus(FOCUS_TAB_GENERAL, true, 0),
-            FOCUS_CLEAR_HISTORY
+            FOCUS_SHOW_TOUR
         );
         assert_eq!(
             sync_general_focus(FOCUS_CLEAR_HISTORY, 0),
@@ -6638,6 +7878,7 @@ mod tests {
         assert!(general_focus_enabled(FOCUS_HISTORY_GRID, 1));
         assert!(general_focus_enabled(FOCUS_TAB_GENERAL, 0));
         assert!(general_focus_enabled(FOCUS_TAB_PALETTES, 0));
+        assert!(general_focus_enabled(FOCUS_SHOW_TOUR, 0));
     }
 
     #[test]
@@ -6817,6 +8058,7 @@ mod tests {
             ("autostart row", autostart_hit_rect()),
             ("autostart toggle", toggle_rect()),
             ("clear history", clear_history_rect()),
+            ("show tour", show_tour_rect()),
             ("palette new", palette_new_rect()),
             ("palette rename", palette_rename_rect()),
             ("palette delete", palette_delete_rect()),
@@ -7247,6 +8489,7 @@ mod tests {
                 FOCUS_LANG_SPANISH,
                 FOCUS_HISTORY_GRID,
                 FOCUS_CLEAR_HISTORY,
+                FOCUS_SHOW_TOUR,
             ]
         );
         assert_eq!(
@@ -7300,5 +8543,281 @@ mod tests {
             disarm_timer_step(&mut confirm, 6_000),
             DisarmTimerAction::Stop
         );
+    }
+
+    #[test]
+    fn tour_layout_stays_inside_client_without_overlap_and_large_targets() {
+        let client = UiRect::new(0, 0, CLIENT_W, CLIENT_H);
+        let shell = window_shell_rect();
+        let card = tour_card_rect();
+        assert_inside(card, shell, "tour card inside shell");
+        assert_inside(card, client, "tour card inside client");
+        assert!(card.width >= 480 && card.height >= 560);
+
+        let progress = tour_progress_rect();
+        let illustration = tour_illustration_rect();
+        let title = tour_title_rect();
+        let body = tour_body_rect();
+        let tips = tour_tips_rect();
+        let line = tour_footer_line_rect();
+        assert_inside(progress, card, "tour progress");
+        assert_inside(illustration, card, "tour illustration");
+        assert_inside(title, card, "tour title");
+        assert_inside(body, card, "tour body");
+        assert_inside(tips, card, "tour tips");
+        assert_inside(line, card, "tour footer line");
+        assert!(progress.bottom() <= illustration.top);
+        assert!(illustration.bottom() <= title.top);
+        assert!(title.bottom() <= body.top);
+        assert!(body.bottom() <= tips.top);
+        assert!(tips.bottom() <= line.top);
+
+        for index in 0..TOUR_STEP_COUNT {
+            let dot = tour_dot_rect(index);
+            assert_inside(dot, card, "tour dot");
+            assert!(dot.top >= progress.top && dot.bottom() <= progress.bottom());
+            if index + 1 < TOUR_STEP_COUNT {
+                assert!(dot.right() + 4 <= tour_dot_rect(index + 1).left);
+            }
+        }
+        for index in 0..3 {
+            let row = tour_tip_row_rect(index);
+            let text = tour_tip_text_rect(index);
+            assert_inside(row, tips, "tour tip row");
+            assert_inside(text, tips, "tour tip text");
+            assert!(text.left >= row.left && text.right() <= row.right());
+            if index < 2 {
+                assert!(row.bottom() + 2 <= tour_tip_row_rect(index + 1).top);
+            }
+        }
+
+        let skip = tour_skip_rect();
+        let back = tour_back_rect();
+        let primary = tour_primary_rect();
+        for (label, rect) in [
+            ("tour skip", skip),
+            ("tour back", back),
+            ("tour primary", primary),
+        ] {
+            assert_inside(rect, card, label);
+            assert!(rect.width >= 24 && rect.height >= 24, "{label} target");
+            assert!(rect.top >= line.bottom());
+        }
+        assert!(skip.right() + 8 <= back.left);
+        assert!(back.right() + 8 <= primary.left);
+
+        let show = show_tour_rect();
+        assert_inside(show, client, "show tour button");
+        assert_inside(show, shell, "show tour inside shell");
+        assert!(show.width >= 24 && show.height >= 24);
+        assert!(history_card_rect().bottom() < show.top);
+        assert!(show.bottom() < footer_line_rect().top);
+        assert!(show.right() <= history_card_rect().right());
+        assert_eq!(
+            hit_test(show.left + 4, show.top + 4, 0),
+            HitTarget::Control(FOCUS_SHOW_TOUR)
+        );
+    }
+
+    #[test]
+    fn tour_state_navigates_wraps_clamps_and_actions() {
+        let mut state = TourState::new();
+        assert_eq!(state.step, 0);
+        assert_eq!(state.focus, TOUR_FOCUS_PRIMARY);
+        assert_eq!(state.progress(), (1, TOUR_STEP_COUNT));
+        assert!(!state.is_last());
+        assert_eq!(TourState::clamp_step(99), TOUR_STEP_COUNT - 1);
+
+        assert_eq!(tour_key_action(&mut state, TourKey::Left), TourAction::None);
+        assert_eq!(state.step, 0, "Back clamps at the first step");
+        assert_eq!(tour_key_action(&mut state, TourKey::Right), TourAction::Next);
+        assert_eq!(state.step, 1);
+        assert_eq!(tour_key_action(&mut state, TourKey::Up), TourAction::Previous);
+        assert_eq!(state.step, 0);
+        for _ in 0..TOUR_STEP_COUNT + 2 {
+            let _ = tour_key_action(&mut state, TourKey::Right);
+        }
+        assert_eq!(state.step, TOUR_STEP_COUNT - 1);
+        assert!(state.is_last());
+        assert_eq!(state.progress(), (TOUR_STEP_COUNT, TOUR_STEP_COUNT));
+        assert_eq!(tour_key_action(&mut state, TourKey::Right), TourAction::None);
+        assert_eq!(state.step, TOUR_STEP_COUNT - 1, "Next clamps at the last step");
+        assert_eq!(tour_key_action(&mut state, TourKey::Enter), TourAction::Finish);
+
+        let mut keys = TourState::new();
+        assert_eq!(tour_key_action(&mut keys, TourKey::Tab), TourAction::None);
+        assert_eq!(keys.focus, TOUR_FOCUS_SKIP);
+        assert_eq!(tour_key_action(&mut keys, TourKey::Enter), TourAction::Close);
+        assert_eq!(tour_key_action(&mut keys, TourKey::Tab), TourAction::None);
+        assert_eq!(keys.focus, TOUR_FOCUS_BACK);
+        assert_eq!(tour_key_action(&mut keys, TourKey::Enter), TourAction::None);
+        assert_eq!(tour_key_action(&mut keys, TourKey::BackTab), TourAction::None);
+        assert_eq!(keys.focus, TOUR_FOCUS_SKIP);
+        assert_eq!(tour_key_action(&mut keys, TourKey::Escape), TourAction::Close);
+        let mut space = TourState::new();
+        assert_eq!(tour_key_action(&mut space, TourKey::Space), TourAction::Next);
+        assert_eq!(space.step, 1);
+
+        let mut clicks = TourState::new();
+        assert_eq!(
+            tour_hit_test(tour_back_rect().left + 4, tour_back_rect().top + 4),
+            TourHit::Back
+        );
+        assert_eq!(
+            tour_hit_test(tour_primary_rect().left + 4, tour_primary_rect().top + 4),
+            TourHit::Primary
+        );
+        assert_eq!(
+            tour_hit_test(tour_skip_rect().left + 4, tour_skip_rect().top + 4),
+            TourHit::Skip
+        );
+        assert_eq!(
+            tour_hit_test(tour_card_rect().left + 8, tour_card_rect().top + 8),
+            TourHit::None
+        );
+        assert_eq!(tour_hit_action(TourHit::None, &mut clicks), TourAction::None);
+        assert_eq!(tour_hit_action(TourHit::Back, &mut clicks), TourAction::None);
+        assert_eq!(clicks.focus, TOUR_FOCUS_BACK);
+        assert_eq!(tour_hit_action(TourHit::Primary, &mut clicks), TourAction::Next);
+        assert_eq!(clicks.step, 1);
+        assert_eq!(clicks.focus, TOUR_FOCUS_PRIMARY);
+        assert_eq!(tour_hit_action(TourHit::Skip, &mut clicks), TourAction::Close);
+        assert_eq!(clicks.focus, TOUR_FOCUS_SKIP);
+        clicks.step = TOUR_STEP_COUNT - 1;
+        assert_eq!(tour_hit_action(TourHit::Primary, &mut clicks), TourAction::Finish);
+    }
+
+    #[test]
+    fn tour_content_has_five_localized_steps_with_expected_behavior() {
+        assert_eq!(TOUR_STEP_COUNT, 5);
+        for step in 0..TOUR_STEP_COUNT {
+            for lang in [Lang::En, Lang::Es] {
+                let title = tour_step_title(lang, step);
+                let body = tour_step_body(lang, step);
+                let tips = tour_step_tips(lang, step);
+                assert!(!title.is_empty(), "step {step} title");
+                assert!(!body.is_empty(), "step {step} body");
+                assert!(body.chars().count() <= 440, "step {step} body stays concise");
+                for tip in tips {
+                    assert!(!tip.is_empty(), "step {step} tip");
+                    assert!(tip.chars().count() <= 90, "step {step} tip stays concise");
+                }
+            }
+        }
+        let combined = |step: usize| {
+            let tips = tour_step_tips(Lang::En, step);
+            format!(
+                "{} {} {} {} {}",
+                tour_step_title(Lang::En, step),
+                tour_step_body(Lang::En, step),
+                tips[0],
+                tips[1],
+                tips[2]
+            )
+        };
+        let step1 = combined(0);
+        for token in ["Ctrl+Alt+C", "loupe", "Esc", "right-click"] {
+            assert!(step1.contains(token), "step 1 describes {token}");
+        }
+        let step2 = combined(1);
+        for token in ["Alt", "48 px", "8×4", "Tab", "wheel", "1–9", "0"] {
+            assert!(step2.contains(token), "step 2 describes {token}");
+        }
+        let step3 = combined(2);
+        for token in [
+            "Harmony",
+            "reference",
+            "Copy reference",
+            "Add reference",
+            "Add all",
+            "scheme",
+            "H",
+            "A",
+        ] {
+            assert!(step3.contains(token), "step 3 describes {token}");
+        }
+        let step4 = combined(3);
+        for token in [
+            "hotkey",
+            "HEX",
+            "RGB",
+            "HSL",
+            "autostart",
+            "language",
+            "20-colour",
+            "OKLCH",
+            "HSV",
+            "Add colour",
+            "Apply",
+            "Cancel",
+        ] {
+            assert!(step4.contains(token), "step 4 describes {token}");
+        }
+        let step5 = combined(4);
+        for token in ["Show tour", "Settings", "tray"] {
+            assert!(step5.contains(token), "step 5 describes {token}");
+        }
+        let es5 = format!(
+            "{} {}",
+            tour_step_body(Lang::Es, 4),
+            tour_step_tips(Lang::Es, 4)[0]
+        );
+        assert!(es5.contains("Ver tour"));
+        assert!(es5.contains("bandeja"));
+
+        assert_eq!(tour_progress_text(Lang::En, 0), "Step 1 of 5");
+        assert_eq!(tour_progress_text(Lang::Es, 4), "Paso 5 de 5");
+        assert_eq!(tour_progress_text(Lang::En, 99), "Step 5 of 5");
+        assert_eq!(tour_primary_label(Lang::En, 0), "Next");
+        assert_eq!(tour_primary_label(Lang::En, 4), "Finish");
+        assert_eq!(tour_primary_label(Lang::Es, 4), "Finalizar");
+        assert_eq!(tour_skip_label(Lang::En, 0), "Skip");
+        assert_eq!(tour_skip_label(Lang::En, 4), "Close");
+        assert_eq!(tour_skip_label(Lang::Es, 4), "Cerrar");
+        assert_eq!(tour_step_title_key(99), i18n::TOUR_STEP5_TITLE);
+    }
+
+    #[test]
+    fn first_run_tour_decision_and_config_marking_preserve_other_fields() {
+        assert!(tour_auto_show(false, false));
+        assert!(!tour_auto_show(true, false));
+        assert!(tour_auto_show(false, true));
+        assert!(tour_auto_show(true, true));
+
+        let mut config = crate::config::Config {
+            default_format: ColorFormat::Hsl,
+            hotkey: "Ctrl+Shift+H".to_string(),
+            language: Some("es".to_string()),
+            autostart: true,
+            show_name: true,
+            tour_seen: false,
+        };
+        assert!(mark_tour_seen(&mut config));
+        assert!(config.tour_seen);
+        assert_eq!(config.default_format, ColorFormat::Hsl);
+        assert_eq!(config.hotkey, "Ctrl+Shift+H");
+        assert_eq!(config.language.as_deref(), Some("es"));
+        assert!(config.autostart);
+        assert!(config.show_name);
+        assert!(!mark_tour_seen(&mut config), "already seen is not rewritten");
+        let text = crate::config::serialize_config(&config);
+        assert!(text.contains("tour_seen = true"));
+        assert_eq!(crate::config::parse_config(&text).expect("roundtrip"), config);
+    }
+
+    #[test]
+    fn tour_repeat_entry_points_reset_to_step_one_and_controls_are_reachable() {
+        assert_eq!(TourState::new().step, 0);
+        assert_eq!(TourState::new().step, 0, "repeat always restarts at step 1");
+        assert_eq!(
+            control_action(HitTarget::Control(FOCUS_SHOW_TOUR)),
+            ControlAction::ShowTour
+        );
+        assert!(general_focus_enabled(FOCUS_SHOW_TOUR, 0));
+        let mut focus = FOCUS_CLEAR_HISTORY;
+        focus = next_general_focus(focus, false, 0);
+        assert_eq!(focus, FOCUS_SHOW_TOUR);
+        assert_eq!(next_general_focus(focus, false, 0), FOCUS_TAB_GENERAL);
+        assert_eq!(next_general_focus(FOCUS_TAB_GENERAL, true, 0), FOCUS_SHOW_TOUR);
     }
 }

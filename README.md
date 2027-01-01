@@ -49,6 +49,11 @@ all to <palette> action pills.*
 *Expressive ColorPicker dialog in Settings › Palettes with the `OKLCH | HSV`
 toggle, field/hue controls, previews, HEX validation and readouts.*
 
+![mrpicker onboarding tour](docs/tour.png)
+
+*The five-step onboarding tour (shown automatically on first Settings open and
+repeatable from Settings › General › Show tour or the tray's Show tour item).*
+
 The screenshots use a synthetic colour backdrop and isolated settings; no
 desktop or personal data is shown. All five are refreshed for the Material 3
 Expressive Canvas redesign covering the overlay, Settings, Palettes, Harmony
@@ -136,9 +141,9 @@ and ColorPicker.
   at least one palette (deleting the last one is refused), deleting the target
   selects the next remaining palette, names are 1–32 characters, up to 20
   palettes, and each palette holds up to 64 colours.
-- Tray icon with left-click pick and a menu for Pick color, History, Settings
-  and Quit. If the pick hotkey cannot be registered, a tray notification warns
-  the user and Settings lets them record another chord.
+- Tray icon with left-click pick and a menu for Pick color, History, Settings,
+  Show tour and Quit. If the pick hotkey cannot be registered, a tray
+  notification warns the user and Settings lets them record another chord.
 - Expressive Settings window (native Win32, custom-drawn with anti-aliased
   shapes, Material 3 Expressive rounded tonal surfaces, larger typography,
   filled pill tabs and pill controls, 560×700 client size): logo header, General
@@ -149,6 +154,13 @@ and ColorPicker.
   Clear and click-to-copy, and About. It follows the rustyfiles look (theme,
   accent and font/text scale) and language, and is keyboard-navigable
   (Tab/Shift+Tab, Enter/Space, arrow keys, Esc, Ctrl+Tab to switch tabs).
+- Onboarding tour: a 5-step modal tour inside Settings (illustrations plus
+  concise EN/ES copy) explains the picker-only overlay, `Alt`-revealed menus and
+  palette, Harmony reference selection, Settings and ColorPicker. It appears
+  automatically once on a new user's first Settings open (`tour_seen` persisted
+  in `settings.toml`), and is repeatable at any time from the **Show tour**
+  button in General or the tray's **Show tour** item; Left/Right or buttons
+  move between steps, Enter advances/finishes, Esc skips/closes.
 - Settings › Palettes: palette chips with a **Target** badge and full names,
   `+ New`, `Rename`, `Delete`, and click-to-select (selection = target; there is
   no separate Set active button). Deleting a palette is guarded by a two-step
@@ -305,8 +317,8 @@ $env:MRPICKER_MULTI_INSTANCE = "1"
    full` or `· Could not save palette`) and closes. The `Alt` release from the
    initial `Ctrl+Alt+C` hotkey and key auto-repeat do not toggle the menus.
    `Esc`, right-click or pressing the hotkey again closes the overlay.
-6. Right-click the tray icon for **Pick color**, **History**, **Settings** and
-   **Quit**.
+6. Right-click the tray icon for **Pick color**, **History**, **Settings**,
+   **Show tour** and **Quit**.
 
 Open the expressive **Settings** window from the tray menu or the add-ons page.
 In **General** you can record a new pick hotkey, choose the default format
@@ -319,6 +331,11 @@ button beside the HEX field opens the expressive ColorPicker dialog with
 `OKLCH | HSV` described above. The 560×700 settings window uses the resolved
 rustyfiles theme (light/dark/black or Windows system mode), accent and
 font/text scale when available.
+
+On first launch the Settings window shows the 5-step onboarding tour
+(illustrated picker, `Alt` menus/palette, Harmony, Settings/ColorPicker and
+finish). Finish or skip it to mark it seen (`tour_seen = true`); repeat it any
+time from **General › Show tour** or the tray's **Show tour** item.
 
 ## Command line
 
@@ -389,10 +406,13 @@ rustyfiles' settings when `RUSTYFILES_CONFIG_DIR` is set, otherwise
   autostart in Settings.
 - `show_name` — bool persisted for forward compatibility; this version has no
   colour-name UI.
+- `tour_seen` — bool, default `false`; set to `true` when the onboarding tour is
+  finished or skipped, so it auto-opens only once and stays repeatable from
+  Settings/tray.
 
-Harmony mode and the ColorPicker dialog add no new settings keys or state
+Harmony mode, the ColorPicker dialog and the onboarding tour add no new state
 files; the existing `settings.toml` keys and palette/history JSON formats are
-unchanged, and the version remains `0.2.0` (local, unpublished).
+backward compatible, and the version remains `0.2.0` (local, unpublished).
 
 The former `palette_hotkey` setting was removed with the unified overlay; older
 `settings.toml` files that still contain it are accepted, the key is ignored on
@@ -569,7 +589,7 @@ Parameters and outputs:
    URL) and open the update PR using the template in `store/listing.md`.
 3. Screenshots in `docs/` cover the Material 3 Expressive Canvas 0.2.0 state:
    `docs/overlay.png`, `docs/settings.png`, `docs/palettes.png`,
-   `docs/harmony.png` and `docs/picker.png` (Harmony orbit click-to-reference
+   `docs/harmony.png`, `docs/picker.png` and `docs/tour.png` (Harmony orbit click-to-reference
    selection and the ColorPicker dialog included).
 
 ## Community listing status

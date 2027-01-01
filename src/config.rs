@@ -23,6 +23,7 @@ pub struct Config {
     pub language: Option<String>,
     pub autostart: bool,
     pub show_name: bool,
+    pub tour_seen: bool,
 }
 
 impl Default for Config {
@@ -33,6 +34,7 @@ impl Default for Config {
             language: None,
             autostart: false,
             show_name: false,
+            tour_seen: false,
         }
     }
 }
@@ -62,6 +64,9 @@ pub fn parse_config(input: &str) -> Result<Config, toml::de::Error> {
     if let Some(value) = table.get("show_name").and_then(toml::Value::as_bool) {
         config.show_name = value;
     }
+    if let Some(value) = table.get("tour_seen").and_then(toml::Value::as_bool) {
+        config.tour_seen = value;
+    }
     Ok(config)
 }
 
@@ -83,6 +88,7 @@ pub fn serialize_config(config: &Config) -> String {
     }
     table.insert("autostart".to_string(), toml::Value::Boolean(config.autostart));
     table.insert("show_name".to_string(), toml::Value::Boolean(config.show_name));
+    table.insert("tour_seen".to_string(), toml::Value::Boolean(config.tour_seen));
     toml::to_string(&table).unwrap_or_default()
 }
 
@@ -169,6 +175,7 @@ mod tests {
         assert_eq!(config.language, None);
         assert!(!config.autostart);
         assert!(!config.show_name);
+        assert!(!config.tour_seen);
     }
 
     #[test]
@@ -179,6 +186,7 @@ hotkey = " alt + shift + x "
 language = "es-CO"
 autostart = true
 show_name = true
+tour_seen = true
 "#;
         let config = parse_config(input).expect("valid toml");
         assert_eq!(config.default_format, ColorFormat::Hsl);
@@ -186,6 +194,7 @@ show_name = true
         assert_eq!(config.language.as_deref(), Some("es-CO"));
         assert!(config.autostart);
         assert!(config.show_name);
+        assert!(config.tour_seen);
     }
 
     #[test]
@@ -221,6 +230,7 @@ hotkey = "Ctrl+Alt"
 language = 42
 autostart = "yes"
 show_name = 1
+tour_seen = "yes"
 "#;
         let config = parse_config(input).expect("valid toml with bad value types");
         assert_eq!(config, Config::default());
@@ -231,6 +241,7 @@ hotkey = "Ctrl+Alt+X"
 language = ""
 autostart = true
 show_name = "nope"
+tour_seen = 1
 "#;
         let config = parse_config(input).expect("valid toml");
         assert_eq!(config.default_format, ColorFormat::Hex);
@@ -274,6 +285,7 @@ show_name = "nope"
             language: Some("es".to_string()),
             autostart: true,
             show_name: true,
+            tour_seen: true,
         };
 
         save_to_path(&path, &config).expect("save");
@@ -285,6 +297,7 @@ show_name = "nope"
         assert!(text.contains("language = \"es\""));
         assert!(text.contains("autostart = true"));
         assert!(text.contains("show_name = true"));
+        assert!(text.contains("tour_seen = true"));
         assert!(
             !path.with_file_name("settings.toml.tmp").exists(),
             "temp file must be renamed away"
@@ -308,6 +321,7 @@ show_name = "nope"
             language: Some("fr".to_string()),
             autostart: false,
             show_name: true,
+            tour_seen: true,
         };
         let text = serialize_config(&config);
         assert_eq!(parse_config(&text).expect("valid toml"), config);
@@ -345,5 +359,24 @@ show_name = true
         save_to_path(&path, &loaded).expect("save");
         let saved = std::fs::read_to_string(&path).expect("read saved config");
         assert!(!saved.contains("palette_hotkey"));
+    }
+
+    #[test]
+    fn missing_tour_seen_is_backward_compatible_and_roundtrips() {
+        let legacy = "default_format = \"rgb\"\nhotkey = \"Ctrl+Alt+C\"";
+        let loaded = parse_config(legacy).expect("legacy config without tour_seen");
+        assert_eq!(loaded.default_format, ColorFormat::Rgb);
+        assert!(!loaded.tour_seen, "missing tour_seen defaults to false");
+
+        let mut updated = loaded.clone();
+        updated.tour_seen = true;
+        let text = serialize_config(&updated);
+        assert!(text.contains("tour_seen = true"));
+        let reparsed = parse_config(&text).expect("roundtrip");
+        assert_eq!(reparsed, updated);
+        assert!(reparsed.tour_seen);
+
+        let bad = parse_config("tour_seen = \"yes\"").expect("valid toml, bad type");
+        assert!(!bad.tour_seen);
     }
 }

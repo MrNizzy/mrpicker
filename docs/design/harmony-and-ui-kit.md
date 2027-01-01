@@ -3,7 +3,7 @@
 Status: T12a–T12d implemented locally in mrpicker 0.2.0; T12e documentation and
 manifest updated locally. T13a/T13b implement the Material 3 Expressive Canvas
 chosen artboard `design/mrpicker-material3/02-expressive-canvas.html`, and T13d
-refreshes docs/manifest locally: 312 tests pass, clippy is clean, and the
+refreshes docs/manifest locally: 326 tests pass, clippy is clean, and the
 screenshots `docs/overlay.png`, `docs/settings.png`, `docs/palettes.png`,
 `docs/harmony.png` and `docs/picker.png` are refreshed. Pending user test and
 deploy: 0.2.0 is not published yet (L32, local only).
@@ -257,7 +257,7 @@ ring with contrast halo, semantic `UiTheme` colours from the look palette) and r
   and expressive ColorPicker dialog (OKLCH/HSV, validation, keyboard/pointer drag, clamping) with existing
   behaviour preserved.
 - **T13d** — parent visual verification plus docs/screenshots/manifest refresh for the expressive 0.2.0
-  build; 312 tests pass, clippy clean; local only pending user test and deploy (L32).
+  build; 326 tests pass, clippy clean; local only pending user test and deploy (L32).
 (Existing unfinished deploy of 0.2.0 and RDD escalation of T10e remain tracked separately.)
 
 ## 6. Resolved decisions (from user review)
@@ -275,3 +275,9 @@ ring with contrast halo, semantic `UiTheme` colours from the look palette) and r
 Status: T12a–T12d plus T13 Expressive Canvas implemented locally in 0.2.0; T12e/T13d docs/manifest and
 screenshots refreshed locally (312 tests, clippy clean). 0.2.0 remains unpublished; pending user test and
 deploy (L32, local only).
+
+## 7. Onboarding tour (T14b)
+
+- Settings hosts a 5-step modal onboarding tour (560x700) with custom AA illustrations, EN/ES copy, progress dots, Back/Next/Finish, Skip/Close, Left/Right/Enter/Esc keyboard support and blocked background interaction. Steps cover picker-only overlay, Alt-revealed menus/palette, Harmony reference selection, Settings/ColorPicker, and finish/repeat.
+- `Config.tour_seen` (default false, backward-compatible) auto-shows the tour once on first Settings open and persists on Finish/Skip/Esc; `--pick` never auto-opens it.
+- Repeatable via General › Show tour and tray › Show tour. T14a also applied the T13g/T13h review advisories (single menu visibility authority, MenuReveal naming, explicit key-mapping contract, post-hook initial Alt sample). 326 tests, clippy clean.

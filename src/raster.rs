@@ -377,6 +377,47 @@ impl Canvas {
         }
     }
 
+    /// Source-over blends a translucent rounded rectangle over existing pixels.
+    /// `opacity` is clamped to `0..=1`; edges keep the same AA coverage as fills.
+    #[allow(clippy::too_many_arguments)]
+    pub fn blend_round_rect(
+        &mut self,
+        left: i32,
+        top: i32,
+        width: i32,
+        height: i32,
+        radius: i32,
+        color: Rgb,
+        opacity: f32,
+    ) {
+        let opacity = opacity.clamp(0.0, 1.0);
+        if width <= 0 || height <= 0 || opacity <= 0.0 || self.width <= 0 || self.height <= 0 {
+            return;
+        }
+        let half_width = width as f32 / 2.0;
+        let half_height = height as f32 / 2.0;
+        let center_x = left as f32 + half_width;
+        let center_y = top as f32 + half_height;
+        let radius = (radius.max(0) as f32).min(half_width).min(half_height);
+        let x_start = left.max(0);
+        let y_start = top.max(0);
+        let x_end = (left + width).min(self.width);
+        let y_end = (top + height).min(self.height);
+        for y in y_start..y_end {
+            let py = y as f32 + 0.5;
+            for x in x_start..x_end {
+                let px = x as f32 + 0.5;
+                let distance =
+                    rounded_rect_sdf(px, py, center_x, center_y, half_width, half_height, radius);
+                let coverage = coverage(distance);
+                if coverage <= 0.0 {
+                    continue;
+                }
+                self.blend_pixel(x, y, color, coverage * opacity);
+            }
+        }
+    }
+
     /// Fills (and optionally strokes) a rounded rectangle with a per-pixel
     /// sampled colour. `sample` receives normalised pixel-centre coordinates
     /// `(u, v)` in `0..=1` relative to the rect.
@@ -678,6 +719,21 @@ mod tests {
             dashed_ring_coverage(20.5, 20.5, 20.5, 20.5, 10.0, 2.0, 8, 0.55, 0.0),
             0.0
         );
+    }
+
+    #[test]
+    fn blend_round_rect_blends_semi_transparently_and_clips() {
+        let mut canvas = Canvas::new(12, 12, Rgb::new(0, 0, 0));
+        canvas.blend_round_rect(2, 2, 8, 8, 2, Rgb::new(255, 255, 255), 0.5);
+        assert_eq!(canvas.pixel(6, 6).unwrap(), [128, 128, 128, 255]);
+        assert_eq!(canvas.pixel(1, 1).unwrap(), [0, 0, 0, 255]);
+        assert_eq!(canvas.pixel(1, 1).unwrap(), [0, 0, 0, 255]);
+        let corner = canvas.pixel(2, 2).unwrap()[0];
+        assert!(corner > 0 && corner < 128, "rounded corner keeps AA: {corner}");
+        let edge = canvas.pixel(2, 6).unwrap()[0];
+        assert!(edge > 0 && edge <= 128, "AA edge blends: {edge}");
+        canvas.blend_round_rect(-3, -3, 30, 30, 0, Rgb::new(0, 0, 0), 0.0);
+        assert_eq!(canvas.pixel(6, 6).unwrap(), [128, 128, 128, 255]);
     }
 
     #[test]
